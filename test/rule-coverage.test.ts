@@ -15,7 +15,7 @@ const range = (prefix: string, last: number) =>
 
 const PINNED = {
   recommend: [...range("REC", 10), ...range("REF", 5), "HELD-001", "DUP-004"],
-  regenerate_recommendations: ["REGEN-001", "REGEN-002", "HELD-001", "DUP-004"],
+  regenerate_recommendations: [...range("REGEN", 4), "HELD-001", "DUP-004"],
 } as const;
 
 interface Case {
