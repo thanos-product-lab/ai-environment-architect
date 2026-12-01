@@ -635,6 +635,13 @@ function listedNames(context: RecommendContext): ReadonlySet<string> {
   return names;
 }
 
+/**
+ * A reference as a REF-001 detail names it: its kind and its value as a JSON string. The value is
+ * the model's, but it is a path or command the detector found in, or the model declared for, the
+ * item whose text the failed record keeps as written (IMPL §3.5, §4.4.3).
+ */
+const named = (kind: string, value: string) => `${kind} ${JSON.stringify(value)}`;
+
 const referenceCheck: Check = (value, context) => {
   const detection = detectWithSources(value.content ?? "", { names: listedNames(context) });
   const detected = detection.references;
@@ -648,10 +655,18 @@ const referenceCheck: Check = (value, context) => {
   const scripts = commandNames(context);
   const either = (d: DetectedReference) => detection.namedPaths.has(d) && scripts.has(d.match);
   const undeclared = detected.filter((d) => !declared.some((r) => same(d, r)));
-  if (!undeclared.every(either))
-    return reject("REF-001", "a path or command in the content is not declared");
-  if (!declared.every((r) => detected.some((d) => same(d, r))))
-    return reject("REF-001", "a declared reference is not in the content");
+  const missing = undeclared.find((d) => !either(d));
+  if (missing !== undefined)
+    return reject(
+      "REF-001",
+      `a path or command in the content is not declared: ${named(missing.kind, missing.match)}`,
+    );
+  const absent = declared.find((r) => !detected.some((d) => same(d, r)));
+  if (absent !== undefined)
+    return reject(
+      "REF-001",
+      `a declared reference is not in the content: ${named(absent.kind, absent.value)}`,
+    );
 
   // REF-002: paths are listed and not withheld, after normalisation (§1.11).
   for (const r of declared)
@@ -678,7 +693,7 @@ const referenceCheck: Check = (value, context) => {
     if (!evidence.some((e) => commandExcerpt(e, r.value)))
       return reject(
         "REF-003",
-        "a command that is not a known command, in a documentation or guidance excerpt, or stated by its decision",
+        `the command ${JSON.stringify(r.value)} is not a known command of its finding, in a documentation or guidance excerpt of it, or stated by its decision`,
       );
   }
 

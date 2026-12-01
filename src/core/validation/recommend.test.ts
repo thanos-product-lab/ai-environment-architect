@@ -607,6 +607,24 @@ describe("recommend validation (IMPL §3.3.5)", () => {
       expect(one(withRefs("Code is in `src/a.ts`.", [path("src/a.ts")]))).toEqual([]);
     });
 
+    /** The detail of the item's one event. */
+    const detail = (rec: Rec): string | undefined => run([rec]).result.events[0]?.detail;
+
+    it("REF-001 names the first undeclared reference, or the first declared one not found", () => {
+      expect(detail(withRefs("Code is in `src/a.ts` and `src/b.ts`.", [path("src/a.ts")]))).toBe(
+        'a path or command in the content is not declared: path "src/b.ts"',
+      );
+      expect(detail(withRefs("Code is in TypeScript.", [path("src/a.ts")]))).toBe(
+        'a declared reference is not in the content: path "src/a.ts"',
+      );
+    });
+
+    it("REF-003 names the command it rejects, as a JSON string", () => {
+      expect(detail(withRefs("Lint with `pnpm lint`.", [command("pnpm lint")]))).toBe(
+        'the command "pnpm lint" is not a known command of its finding, in a documentation or guidance excerpt of it, or stated by its decision',
+      );
+    });
+
     it("REF-001 compares the declared kind: ./scripts/build.sh is a path, with flags a command", () => {
       const support = ["F-11"];
       expect(
