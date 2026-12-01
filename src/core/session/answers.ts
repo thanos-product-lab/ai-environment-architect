@@ -50,6 +50,26 @@ export function answerQuestion(log: SessionLog, request: AnswerRequest): Answer 
   return { decision, question };
 }
 
+/**
+ * Marks an open question skipped (DM §8.1): the developer saw it and chose not to answer, so
+ * what depends on it is held back. It records no decision, and the question can still be
+ * answered later. Skipping a question in any other state, or one that doesn't exist, is a bug in
+ * the caller.
+ */
+export function skipQuestion(
+  log: SessionLog,
+  request: { readonly questionId: string },
+): Revised<"question"> {
+  const current = log
+    .revisions("question", request.questionId)
+    .filter((r) => r.status !== "failed_validation" && !log.isSuperseded(r.id))
+    .at(-1);
+  if (current === undefined) throw new Error(`no current question ${request.questionId}`);
+  if (current.status !== "open")
+    throw new Error(`${request.questionId} is ${current.status}, so it can't be skipped`);
+  return log.revise("question", request.questionId, { status: "skipped" });
+}
+
 export interface CorrectionRequest {
   /** The decision being corrected, by record ID. */
   readonly supersedes: string;

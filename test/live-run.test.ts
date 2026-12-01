@@ -323,6 +323,25 @@ describe("recommend and regenerate (M6 live-run protocol)", () => {
     ]);
   });
 
+  it("records a question whose answer is null as skipped, so it can block a held-back entry", async () => {
+    const r = liveRun();
+    const one = await analyse(r.phase(ANALYSE_SCRIPT), SETTINGS);
+    if (!one.ok || one.answers === undefined) throw new Error("analyse failed");
+    const unanswered = one.answers.questions.map((q) => q.questionId);
+    expect(unanswered).not.toEqual([]);
+    await recommendPhase(r.phase([recorded("recommend")]), one.answers);
+    const file = await savedFile(r.store);
+    const statuses = unanswered.map((id) => {
+      const revisions = file.records.filter(
+        (x): x is Extract<RecordOf<"question">, { questionId: string }> =>
+          x.type === "question" && "questionId" in x && x.questionId === id,
+      );
+      return revisions.at(-1)?.status;
+    });
+    expect(statuses).toEqual(unanswered.map(() => "skipped"));
+    expect(file.records.some((x) => x.type === "decision")).toBe(false);
+  });
+
   it("refuses recommend before call 3 has completed", async () => {
     const r = liveRun();
     const one = await analyse(r.phase(ANALYSE_SCRIPT), { ...SETTINGS, maxCostUsd: 0.0001 });

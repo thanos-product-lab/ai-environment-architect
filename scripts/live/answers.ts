@@ -4,6 +4,11 @@ import { type SessionRecord, scope } from "../../src/core/session/records.js";
 
 // The answers file (`answers.json` in the run directory): `analyse` writes the open questions
 // with empty answers; the developer fills in some, and `correction` before `regenerate`.
+//
+// An answer left `null` is a skip: `recommend` records the question as `skipped` (DM §8.1), as
+// the clarify screen's Skip does (IMPL §2.6). The developer has seen the question here and chosen
+// not to answer it, so it blocks what depends on it, and a held-back entry may name it. It is
+// never left `open`: the CLI ends clarify with no question open, so call 4 never sees one.
 
 const answer = z.strictObject({
   statement: z.string().min(1),
@@ -15,7 +20,7 @@ export type AnswerFields = z.infer<typeof answer>;
 
 const answersFile = z.strictObject({
   runId: z.string(),
-  /** Leave `answer` null to leave a question unanswered. */
+  /** Leave `answer` null to skip a question: it is recorded as `skipped`. */
   questions: z.array(
     z.strictObject({
       questionId: z.string(),

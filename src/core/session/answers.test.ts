@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { newLog } from "../../../test/support/session.js";
-import { answerQuestion, correctDecision, unmarkFinding } from "./answers.js";
+import { answerQuestion, correctDecision, skipQuestion, unmarkFinding } from "./answers.js";
 import { currentState } from "./current.js";
 import type { SessionLog } from "./log.js";
 import type { RecordOf } from "./records.js";
@@ -39,6 +39,34 @@ const correction = (supersedes: string) => ({
   exceptions: ["scripts/"],
   actor: "developer",
   decidedAt: "2026-11-01T10:30:00.000Z",
+});
+
+describe("skipQuestion (DM §8.1)", () => {
+  it("marks an open question skipped, with no decision", () => {
+    const log = newLog();
+    const q = question(log);
+    skipQuestion(log, { questionId: q.questionId });
+    expect(log.revisions("question", q.questionId).at(-1)?.status).toBe("skipped");
+    expect(log.records.some((r) => r.type === "decision")).toBe(false);
+  });
+
+  it("leaves a skipped question answerable later", () => {
+    const log = newLog();
+    const q = question(log);
+    skipQuestion(log, { questionId: q.questionId });
+    answer(log, q.questionId);
+    expect(log.revisions("question", q.questionId).at(-1)?.status).toBe("answered");
+  });
+
+  it("refuses a question that isn't open, appending nothing", () => {
+    const log = newLog();
+    const q = question(log);
+    answer(log, q.questionId);
+    const before = log.records.length;
+    expect(() => skipQuestion(log, { questionId: q.questionId })).toThrow(/answered/);
+    expect(() => skipQuestion(log, { questionId: "q_9999" })).toThrow(/q_9999/);
+    expect(log.records).toHaveLength(before);
+  });
 });
 
 describe("correctDecision (DM §8.2)", () => {

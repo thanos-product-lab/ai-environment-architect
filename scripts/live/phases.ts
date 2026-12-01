@@ -17,7 +17,7 @@ import {
   runRecommend,
 } from "../../src/core/run/clarify.js";
 import { runRegeneration } from "../../src/core/run/regenerate.js";
-import { answerQuestion, correctDecision } from "../../src/core/session/answers.js";
+import { answerQuestion, correctDecision, skipQuestion } from "../../src/core/session/answers.js";
 import { proposeArtifact } from "../../src/core/session/artifacts.js";
 import { currentState } from "../../src/core/session/current.js";
 import { type LogPorts, SessionLog } from "../../src/core/session/log.js";
@@ -242,12 +242,17 @@ export async function recommendPhase(deps: PhaseDeps, answers: AnswersFile): Pro
   const filled = answers.questions.flatMap((q) =>
     q.answer === null ? [] : [{ ...q.answer, questionId: q.questionId }],
   );
+  // A null answer is a skip (answers.ts), of a question still open.
+  const skipped = answers.questions.flatMap((q) => (q.answer === null ? [q.questionId] : []));
   for (const answer of filled) {
     const question = open.get(answer.questionId);
     if (question === undefined || (question.status !== "open" && question.status !== "skipped"))
       return refuse(`${answer.questionId} isn't an open question of this run`);
   }
-  if (filled.length > 0)
+  for (const questionId of skipped)
+    if (open.get(questionId)?.status !== "open")
+      return refuse(`${questionId} isn't an open question of this run`);
+  if (filled.length > 0 || skipped.length > 0)
     await session.change((log) => {
       for (const answer of filled)
         answerQuestion(log, {
@@ -255,6 +260,7 @@ export async function recommendPhase(deps: PhaseDeps, answers: AnswersFile): Pro
           actor: ACTOR,
           decidedAt: deps.ports.clock.now().toISOString(),
         });
+      for (const questionId of skipped) skipQuestion(log, { questionId });
     });
 
   const four = await runRecommend(session, deps.run, run);
