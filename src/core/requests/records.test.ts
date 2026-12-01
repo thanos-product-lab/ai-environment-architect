@@ -632,6 +632,46 @@ describe("record lines (IMPL §3.2.6)", () => {
       ]);
     });
 
+    it("sees records appended to the same log after an earlier render", () => {
+      const { s, first, recommendation } = renumbered();
+      const r = recommendation(`${first.id} and ${first.id} again.`);
+      rationaleLine(s, [r]);
+      const later = decision(s, { statement: "A newer decision." });
+      const r2 = recommendation(`${later.id} is new.`);
+      expect(rationaleLine(s, [r2])).toEqual(["     rationale: D-3 is new."]);
+    });
+
+    it("keeps a hyphen after a stored ID out of the ID, so no raw ID is sent", () => {
+      const { s, second, recommendation } = renumbered();
+      const r = recommendation(`A ${second.id}-based rule.`);
+      expect(rationaleLine(s, [r])).toEqual(["     rationale: A D-1-based rule."]);
+    });
+
+    it("writes a finding lineage as its alias, and a block by its occurrence among equal blocks", () => {
+      const s = session("# Guide\n\nUse pnpm.\n\n## Other\n\nUse pnpm.\n");
+      const blocks = parseGuidanceBlocks(s.bytes).blocks;
+      const ev = lines(s, "src/a.ts", "await fetch(url);");
+      const f = claim(s, "Some files use fetch.", [ev.id]);
+      const hash = blocks[3]?.hash as string;
+      expect(blocks[1]?.hash).toBe(hash);
+      const r = s.log.start({
+        type: "recommendation_revision",
+        kind: "fact",
+        operation: "add",
+        target: { kind: "after", blockId: blocks[3]?.blockId, blockHash: hash },
+        content: "Fetch is used.",
+        rationale: `${f.id} sits after ${hash}#2; sha256:${"a".repeat(64)}#1 is gone.`,
+        support: [{ kind: "finding", findingId: f.findingId }],
+        references: [],
+        scope: { kind: "repository" },
+        producedBy: "call_0003",
+        status: "valid",
+      } as never) as { recommendationId: string };
+      expect(rationaleLine(s, [r.recommendationId])).toEqual([
+        "     rationale: F-1 sits after B-4; [block: not in the file] is gone.",
+      ]);
+    });
+
     it("labels record IDs for the developer with the record's own text", () => {
       const { s, first, second } = renumbered();
       expect(

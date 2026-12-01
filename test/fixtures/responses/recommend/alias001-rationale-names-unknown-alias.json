@@ -1,0 +1,43 @@
+{
+  "description": "A rationale naming F-99, an alias not in this call's table, fails ALIAS-001 like any other alias, so a later call can't read it as another record.",
+  "section": "IMPL §3.2.1 (aliases in free text: ALIAS-001)",
+  "response": {
+    "recommendations": [
+      {
+        "key": "r1",
+        "kind": "fact",
+        "operation": "add",
+        "target": {
+          "kind": "after",
+          "block": "B-2"
+        },
+        "content": "Retries are handled by the shared client.",
+        "rationale": "F-99 shows the client handles retries.",
+        "support": [
+          "F-9"
+        ],
+        "references": [],
+        "scope": {
+          "kind": "repository"
+        }
+      }
+    ],
+    "heldBack": []
+  },
+  "expect": {
+    "status": "validated",
+    "events": [
+      {
+        "itemKey": "r1",
+        "stage": "item",
+        "rule": "ALIAS-001",
+        "outcome": "rejected"
+      }
+    ],
+    "accepted": {
+      "recommendations": [],
+      "heldBack": [],
+      "noChangeReason": []
+    }
+  }
+}

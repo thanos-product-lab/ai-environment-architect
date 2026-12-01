@@ -204,7 +204,7 @@ Every run that calls the real API follows these steps.
 
 **Goal:** a complete, honest first slice that the evaluation pilot can use.
 
-- [ ] Session export, mapped to the Evaluation Requirements (DM §14, IMPL §4), with text withheld for a secret match given as hashes (IMPL §4.10), with retained exchanges only under `--include-inputs`, and saying when they were purged (IMPL §4.8).
+- [ ] Session export, mapped to the Evaluation Requirements (DM §14, IMPL §4), with text withheld for a secret match given as hashes, including the value a `REF-001` or `REF-003` detail names (IMPL §4.10), with each rationale's record references shown as labels (IMPL §3.2.6), with retained exchanges only under `--include-inputs`, and saying when they were purged (IMPL §4.8).
 - [ ] Check every item of ADR 0001's definition of done.
 - [ ] Dogfood: run the tool on this repository and compare its proposal with the hand-written setup. Write up the comparison.
 - [ ] Update the README status, and tag `v0.1.0`.

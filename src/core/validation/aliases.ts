@@ -163,38 +163,62 @@ function keyPrefix(key: string): string {
   return /^[a-z]*/.exec(key)?.[0] ?? "";
 }
 
-/**
- * An alias written in free text, such as a rationale (IMPL §3.2.1): well formed, and not part of
- * a longer word, so `COVID-19` and `F-1x` are not aliases.
- */
-export const TEXT_ALIAS =
-  /(?<![\p{L}\p{N}_-])(?:T[1235]-[0-9]{3,}|[EFCQDRB]-[1-9][0-9]*)(?![\p{L}\p{N}_])/gu;
+const KIND_PATTERNS: Readonly<Record<AliasKind, string>> = {
+  T: "T[1235]-[0-9]{3,}",
+  E: "E-[1-9][0-9]*",
+  F: "F-[1-9][0-9]*",
+  C: "C-[1-9][0-9]*",
+  Q: "Q-[1-9][0-9]*",
+  D: "D-[1-9][0-9]*",
+  R: "R-[1-9][0-9]*",
+  B: "B-[1-9][0-9]*",
+};
 
-/** What an alias in text is stored as: its record's or item's ID, or its block's hash. */
-export function storedReference(target: AliasTarget): string {
-  if (target.kind === "record") return target.recordId;
-  if (target.kind === "block") return target.hash;
-  return target.itemId;
+/**
+ * An alias of one of `kinds` written in free text, such as a rationale (IMPL §3.2.1): not part of
+ * a longer word, so `COVID-19` and `F-1x` are not aliases. A hyphen may come before or after it,
+ * so both of `F-3-F-5` are aliases, and `D-1-based` holds `D-1`.
+ */
+export function textAliasPattern(kinds: readonly AliasKind[]): RegExp {
+  const alternatives = kinds.map((kind) => KIND_PATTERNS[kind]).join("|");
+  return new RegExp(`(?<![\\p{L}\\p{N}_])(?:${alternatives})(?![\\p{L}\\p{N}_])`, "gu");
 }
 
 /**
- * Replaces every alias in free text with what it names in `table` (`storedReference`), so the
- * text keeps meaning the same records in a later call, where the aliases are numbered again. An
- * alias not in the table fails, as ALIAS-001.
+ * What an alias in text is stored as: a record's or item's ID, or for a block, its hash and which
+ * occurrence of that hash it is among the call's blocks, `sha256:<hex>#2`, since equal blocks
+ * share a hash and a block ID is a heading path that can't be told apart from text.
+ */
+export function storedReferences(table: AliasTable): ReadonlyMap<string, string> {
+  const stored = new Map<string, string>();
+  const seen = new Map<string, number>();
+  for (const { alias, target } of table.entries) {
+    if (target.kind === "record") stored.set(alias, target.recordId);
+    else if (target.kind === "item") stored.set(alias, target.itemId);
+    else {
+      const occurrence = (seen.get(target.hash) ?? 0) + 1;
+      seen.set(target.hash, occurrence);
+      stored.set(alias, `${target.hash}#${occurrence}`);
+    }
+  }
+  return stored;
+}
+
+/**
+ * Replaces every alias of the call's kinds in free text with what it names (`storedReferences`),
+ * so the text keeps meaning the same records in a later call, where the aliases are numbered
+ * again. An alias not in the table fails, as ALIAS-001.
  */
 export function aliasesToIds(
   text: string,
   table: AliasTable,
 ): { readonly ok: true; readonly text: string } | { readonly ok: false } {
-  const targets = new Map(table.entries.map((e) => [e.alias, e.target]));
+  const stored = storedReferences(table);
   let unknown = false;
-  const replaced = text.replace(TEXT_ALIAS, (alias) => {
-    const target = targets.get(alias);
-    if (target === undefined) {
-      unknown = true;
-      return alias;
-    }
-    return storedReference(target);
+  const replaced = text.replace(textAliasPattern(CALL_ALIAS_KINDS[table.call]), (alias) => {
+    const value = stored.get(alias);
+    if (value === undefined) unknown = true;
+    return value ?? alias;
   });
   return unknown ? { ok: false } : { ok: true, text: replaced };
 }

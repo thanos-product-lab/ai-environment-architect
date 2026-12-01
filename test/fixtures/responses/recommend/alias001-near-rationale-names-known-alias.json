@@ -1,0 +1,39 @@
+{
+  "description": "A rationale naming F-9 and B-2, both in the table, and words that only look like aliases (COVID-19, R-2, E-1, F-1x), is accepted with no events.",
+  "section": "IMPL §3.2.1 (aliases in free text)",
+  "nearMissOf": "alias001-rationale-names-unknown-alias.json",
+  "response": {
+    "recommendations": [
+      {
+        "key": "r1",
+        "kind": "fact",
+        "operation": "add",
+        "target": {
+          "kind": "after",
+          "block": "B-2"
+        },
+        "content": "Retries are handled by the shared client.",
+        "rationale": "F-9 shows retries after B-2; not COVID-19, R-2, E-1 or F-1x.",
+        "support": [
+          "F-9"
+        ],
+        "references": [],
+        "scope": {
+          "kind": "repository"
+        }
+      }
+    ],
+    "heldBack": []
+  },
+  "expect": {
+    "status": "validated",
+    "events": [],
+    "accepted": {
+      "recommendations": [
+        "r1"
+      ],
+      "heldBack": [],
+      "noChangeReason": []
+    }
+  }
+}

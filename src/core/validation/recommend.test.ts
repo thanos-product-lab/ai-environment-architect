@@ -278,8 +278,20 @@ describe("recommend validation (IMPL §3.3.5)", () => {
         run([base({ rationale: "F-1 (see B-2) is what D-1 describes; C-2 too." })], {}, ctx),
       );
       expect(item?.value.rationale).toBe(
-        `record:F-1 (see ${hash}) is what record:D-1 describes; record:C-2 too.`,
+        `record:F-1 (see ${hash}#1) is what record:D-1 describes; record:C-2 too.`,
       );
+    });
+
+    it("checks an alias after a hyphen, and keeps a hyphen after one", () => {
+      expect(one(base({ rationale: "F-1-F-99 agree." }))).toEqual(["r1:ALIAS-001"]);
+      const [item] = accepted(run([base({ rationale: "A D-1-based rule." })]));
+      expect(item?.value.rationale).toBe("A record:D-1-based rule.");
+    });
+
+    it("matches only the alias kinds the call has: R-2 and E-1 are words in recommend", () => {
+      const rationale = "Not R-2 or E-1 or T5-007.";
+      const [item] = accepted(run([base({ rationale })]));
+      expect(item?.value.rationale).toBe(rationale);
     });
 
     it("leaves words that only look like aliases alone: COVID-19, X-1, F-1x, B-0", () => {

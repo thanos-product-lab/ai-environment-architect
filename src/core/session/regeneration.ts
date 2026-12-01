@@ -2,6 +2,7 @@ import type { z } from "zod";
 import type { AssemblyDestination } from "../assembly/assemble.js";
 import { scanText } from "../context/secrets.js";
 import { parseGuidanceBlocks } from "../destination/guidance-blocks.js";
+import { withoutStoredReferences } from "../requests/record-text.js";
 import type { AliasTable } from "../validation/aliases.js";
 import { aloneFailure } from "../validation/recommend.js";
 import type {
@@ -132,7 +133,8 @@ export function scanAffectedRecommendations(
     const texts = [
       revision.content ?? "",
       revision.target.kind === "newSection" ? revision.target.heading : "",
-      revision.rationale,
+      // Its record references are code's IDs and hashes, never sent (§3.2.6).
+      withoutStoredReferences(revision.rationale),
       ...revision.references.map((reference) => reference.value),
     ];
     const rule = texts.map((text) => scanText(text)).find((r) => r !== undefined);

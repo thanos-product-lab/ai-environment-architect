@@ -2,7 +2,12 @@ import { currentState } from "../session/current.js";
 import { activeDestination } from "../session/exclusion.js";
 import { lineageOf } from "../session/log.js";
 import type { RecordOf, SessionRecord } from "../session/records.js";
-import { blockAlias, storedReference, TEXT_ALIAS } from "../validation/aliases.js";
+import {
+  blockAlias,
+  CALL_ALIAS_KINDS,
+  storedReferences,
+  textAliasPattern,
+} from "../validation/aliases.js";
 
 // Record references inside model-written text (IMPL §3.2.6). Validation stores each alias a
 // rationale names as the record ID, or block hash, it named (§3.2.1), because aliases are
@@ -16,8 +21,12 @@ export interface TextRecords {
   readonly destination: Uint8Array | undefined;
 }
 
-/** A record ID, matched only when it names a record; or a block's hash. */
-const STORED = /(?<![\p{L}\p{N}_-])(?:[a-z]+_[0-9A-Za-z-]+|sha256:[0-9a-f]{64})/gu;
+/**
+ * A stored reference: a record ID, its prefix and a UUID (or, in tests, a number), never a hyphen
+ * after it, so `dec_<uuid>-based` is the ID and `-based`; or a block's hash and occurrence.
+ */
+const STORED =
+  /(?<![\p{L}\p{N}_-])(?:[a-z]+_(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9]+)|sha256:[0-9a-f]{64}#[1-9][0-9]*)(?![\p{L}\p{N}_])/gu;
 
 /** The first validator version that stores aliases in text as IDs. */
 const IDS_SINCE = [0, 22, 0] as const;
@@ -47,11 +56,13 @@ interface Index {
   stale(kind: Kind, id: string): StaleReason | undefined;
 }
 
-const indexes = new WeakMap<readonly SessionRecord[], Index>();
+// By the array and its length: a log appends to one array in place, and records are never
+// changed or removed, so its length says which records it holds.
+const indexes = new WeakMap<readonly SessionRecord[], { length: number; index: Index }>();
 
 function indexOf(records: readonly SessionRecord[]): Index {
   const cached = indexes.get(records);
-  if (cached !== undefined) return cached;
+  if (cached !== undefined && cached.length === records.length) return cached.index;
   const byId = new Map(records.map((r) => [r.id, r]));
   const state = currentState(records);
   const superseded = new Set<string>();
@@ -82,7 +93,7 @@ function indexOf(records: readonly SessionRecord[]): Index {
       return "not current";
     },
   };
-  indexes.set(records, index);
+  indexes.set(records, { length: records.length, index });
   return index;
 }
 
@@ -122,19 +133,32 @@ export function storedText(
     (r): r is RecordOf<"model_call"> => r.type === "model_call" && r.modelCallId === producedBy,
   );
   if (call === undefined || !versionBefore(call.validatorVersion, IDS_SINCE)) return text;
-  const targets = new Map(call.aliases.entries.map((e) => [e.alias, e.target]));
-  return text.replace(TEXT_ALIAS, (alias) => {
-    const target = targets.get(alias);
-    return target === undefined ? alias : storedReference(target);
+  const stored = storedReferences(call.aliases);
+  return text.replace(textAliasPattern(CALL_ALIAS_KINDS[call.aliases.call]), (alias) => {
+    return stored.get(alias) ?? alias;
   });
 }
 
-/** Replaces each stored reference: `record` for a known record, `block` for a block hash. */
+/** The block a stored block reference names: the occurrence-th block with that hash. */
+function blockOf<B extends { readonly hash: string }>(blocks: readonly B[], token: string) {
+  const [hash, occurrence] = token.split("#");
+  return blocks.filter((b) => b.hash === hash)[Number(occurrence) - 1];
+}
+
+/**
+ * The text with each stored reference as a neutral placeholder: what the secret scan reads
+ * before the call's aliases are known, since the IDs and hashes are code's, never sent (§1.7).
+ */
+export function withoutStoredReferences(text: string): string {
+  return text.replace(STORED, "[ref]");
+}
+
+/** Replaces each stored reference: `record` for a known record, `block` for a block. */
 function replaceStored(
   text: string,
   records: readonly SessionRecord[],
   record: (kind: Kind, id: string, value: SessionRecord) => string,
-  block: (hash: string) => string,
+  block: (token: string) => string,
 ): string {
   const { byId } = indexOf(records);
   return text.replace(STORED, (token) => {
@@ -162,9 +186,11 @@ export function textForCall(
     storedText(text, producedBy, records),
     records,
     (kind, id) => aliasOf(id) ?? `[${kind}: ${indexOf(records).stale(kind, id) ?? "not sent"}]`,
-    (hash) => {
-      const at = blocks.findIndex((b) => b.hash === hash);
-      return at < 0 ? "[block: not in the file]" : blockAlias(at + 1);
+    (token) => {
+      const block = blockOf(blocks, token);
+      return block === undefined
+        ? "[block: not in the file]"
+        : blockAlias(blocks.indexOf(block) + 1);
     },
   );
 }
@@ -201,8 +227,8 @@ export function textForDeveloper(text: string, context: TextRecords, producedBy?
       const reason = indexOf(records).stale(kind, id);
       return `[${kind}${reason === undefined ? "" : `, ${reason}`}: ${JSON.stringify(excerpt(ownText(value)))}]`;
     },
-    (hash) => {
-      const block = blocks.find((b) => b.hash === hash);
+    (token) => {
+      const block = blockOf(blocks, token);
       if (block === undefined || context.destination === undefined)
         return "[block: not in the file]";
       const { start, end } = block.sourceSpan;

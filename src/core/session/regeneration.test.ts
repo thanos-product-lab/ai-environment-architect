@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { callDraft, completedCall, newLog } from "../../../test/support/session.js";
+import { scanText } from "../context/secrets.js";
 import { parseGuidanceBlocks } from "../destination/guidance-blocks.js";
 import { sha256 } from "../hash.js";
 import { buildExclusionRules } from "../snapshot/exclusions.js";
@@ -1038,5 +1039,26 @@ describe("the scan of the affected set before the call (IMPL §3.3.6, §1.7)", (
       status: "valid",
     });
     expect(scanAffectedRecommendations(s.log, [r.recommendationId])).toHaveLength(1);
+  });
+
+  it("doesn't scan the record IDs a rationale stores for its aliases, which are never sent", () => {
+    const s = session();
+    const f = finding(s);
+    const id = "dec_0a1b2c3d-1111-4222-8333-444455556666";
+    expect(scanText(`api_key = ${id}`)).toBe("generic-assignment");
+    const r = s.log.start({
+      type: "recommendation_revision",
+      kind: "fact",
+      operation: "add",
+      target: { kind: "after", ...block(s, "Guide/paragraph-1") },
+      content: "Code is in one module.",
+      rationale: `The api_key = ${id} decision says so.`,
+      support: [onFinding(f)],
+      references: [],
+      scope: { kind: "repository" },
+      producedBy: s.callId,
+      status: "valid",
+    });
+    expect(scanAffectedRecommendations(s.log, [r.recommendationId])).toEqual([]);
   });
 });
