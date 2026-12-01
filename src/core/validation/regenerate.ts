@@ -1,5 +1,10 @@
 import type { z } from "zod";
-import { regenerateRecommendations } from "../../schemas/regenerate_recommendations.js";
+import type { TARGET_KINDS } from "../../schemas/common.js";
+import {
+  COMBINATIONS,
+  DECODED,
+  regenerateRecommendations,
+} from "../../schemas/regenerate_recommendations.js";
 import type { AssemblyTarget } from "../assembly/assemble.js";
 import { resolveReference } from "./aliases.js";
 import { limitCheck } from "./limits.js";
@@ -7,10 +12,13 @@ import {
   type AcceptedItems,
   accept,
   type CallValidator,
+  type CheckResult,
   type CrossItemCheck,
   type CrossItemNote,
   type CrossItemRejection,
+  decodedCollection,
   type ItemCheck,
+  type ResponseScope,
   reject,
   type ValidationResult,
   validateResponse,
@@ -36,9 +44,16 @@ import {
 // - Cross-item: REGEN-001 for actions sharing a target (all rejected), DUP-004 against the
 //   unaffected recommendations and passing keeps, HELD-001, then REGEN-001 for every affected
 //   recommendation left without an accepted action, which rejects no item.
+// - The schema (1.2.0) has no unions. After its limits, each action is checked for a revision
+//   only with `revise` (REGEN-003), and each target for its kind's fields (REGEN-004); then it is
+//   read in 1.1.0's form, which the other checks take.
 
 type Response = z.infer<typeof regenerateRecommendations.response>;
-export type Action = Response["actions"][number];
+type FlatAction = Response["actions"][number];
+type FlatAddition = Response["additions"][number];
+type FlatTarget = FlatAddition["target"];
+/** An action as the checks take it: 1.1.0's form, which REGEN-003 and REGEN-004 establish. */
+export type Action = z.infer<typeof DECODED.action>;
 /** A recommendation without its local key: a `revise`'s revision, or a stored one. */
 export type RecommendationBody = Omit<Recommendation, "key">;
 
@@ -84,6 +99,60 @@ type Items = {
 };
 
 type ActionCheck = ItemCheck<ActionItem, RegenerateContext>;
+
+// --- Decoding the flat form (1.2.0) -----------------------------------------------------------
+
+/** What each kind of target takes, as `recommend`'s schema has it (REGEN-004). */
+const TARGET_FIELDS: Readonly<Record<(typeof TARGET_KINDS)[number], string>> = {
+  block: "block",
+  after: "block",
+  section: "heading, its heading block's alias",
+  newSection: "heading, and optionally after",
+};
+
+/** REGEN-004: the target has its kind's fields and no other. */
+function targetFailure(target: FlatTarget): string | undefined {
+  if (COMBINATIONS.target.safeParse(target).success) return undefined;
+  return `a ${target.kind} target takes ${TARGET_FIELDS[target.kind]}, and no other field`;
+}
+
+const actionLimits = limitCheck<FlatAction, RegenerateContext>(
+  regenerateRecommendations.items.actions,
+);
+const additionLimits = limitCheck<FlatAddition, RegenerateContext>(
+  regenerateRecommendations.items.additions,
+);
+
+/** LIMIT-001, then REGEN-003 and REGEN-004, then the action in 1.1.0's form. */
+function decodeAction(
+  item: FlatAction,
+  context: RegenerateContext,
+  response: ResponseScope,
+): CheckResult<ActionItem> {
+  const limits = actionLimits(item, context, response);
+  if (limits.kind === "reject") return reject(limits.rule, limits.detail);
+  if (!COMBINATIONS.action.safeParse(item).success)
+    return reject(
+      "REGEN-003",
+      item.action === "revise" ? "a revise has no revision" : `a ${item.action} has a revision`,
+    );
+  const failure = item.revision === undefined ? undefined : targetFailure(item.revision.target);
+  if (failure !== undefined) return reject("REGEN-004", failure);
+  return accept(DECODED.action.parse(item));
+}
+
+/** LIMIT-001, then REGEN-004, then the addition in `recommend`'s form. */
+function decodeAddition(
+  item: FlatAddition,
+  context: RegenerateContext,
+  response: ResponseScope,
+): CheckResult<RecommendationItem> {
+  const limits = additionLimits(item, context, response);
+  if (limits.kind === "reject") return reject(limits.rule, limits.detail);
+  const failure = targetFailure(item.target);
+  if (failure !== undefined) return reject("REGEN-004", failure);
+  return accept(DECODED.addition.parse(item));
+}
 
 /** The action's target names an affected recommendation (ALIAS-001, ALIAS-003). */
 const targetCheck: ActionCheck = (value, context, response) => {
@@ -220,22 +289,23 @@ export const regenerateValidator: CallValidator<Response, RegenerateContext, Ite
   schema: regenerateRecommendations.response,
   order: ["actions", "additions", "heldBack"],
   collections: {
-    actions: {
-      items: (response) => response.actions,
+    actions: decodedCollection({
+      items: (response: Response) => response.actions,
       key: () => ({ kind: "position" }),
+      decode: decodeAction,
       checks: [
-        limitCheck(regenerateRecommendations.items.actions),
         targetCheck,
         operationKeptCheck,
         ...RECOMMENDATION_CHECKS.map(onRevision),
         keepCheck,
       ],
-    },
-    additions: {
-      items: (response) => response.additions,
+    }),
+    additions: decodedCollection({
+      items: (response: Response) => response.additions,
       key: (item) => ({ kind: "local", key: item.key }),
-      checks: [limitCheck(regenerateRecommendations.items.additions), ...RECOMMENDATION_CHECKS],
-    },
+      decode: decodeAddition,
+      checks: RECOMMENDATION_CHECKS,
+    }),
     heldBack: {
       items: (response) => response.heldBack,
       key: () => ({ kind: "position" }),

@@ -2,8 +2,15 @@
 
 **AI Environment Architect · AI Product Studio**  
 **Date:** 1 December 2026  
-**Version:** 0.73  
+**Version:** 0.74  
 **Status:** Proposed specification. Sections 1–4 are proposed.
+
+### Changes from v0.73
+
+From the first kutt live run (`ses_4c7e4dc7`), `validate/0.21.0`:
+
+- **`regenerate_recommendations` 1.2.0, without unions (§3.3.6, §3.7).** The API refused 1.1.0 with an HTTP 400, "The compiled grammar is too large". Each action is now one object, `action` from `keep`, `revise` and `drop` with an optional `revision`, and each target one object, `kind` with optional `block`, `heading` and `after`. The combinations 1.1.0's unions enforced during generation are checked after parsing, as two new rules: a revision only with `revise` (`REGEN-003`), and each target kind's fields (`REGEN-004`). They run after the item's limits and before its other checks, and an item that passes is checked in 1.1.0's form. `recommend` 1.1.0 is unchanged. Prompt `regenerate_recommendations` 1.0.2 says which fields each kind of target takes, and that only a `revise` has a `revision`.
+- **Grammar size, a heuristic (§3.7).** A test counts each call schema's union alternatives and fails if any has more than `recommend` 1.1.0, the most of any schema the API has compiled live.
 
 ### Changes from v0.72
 
@@ -2109,24 +2116,39 @@ Two recommendations targeting the same block, or the same section, are allowed i
 **Output:**
 
 ```ts
+type FlatTarget = {                       // REGEN-004 checks the fields against Target (§3.3.5)
+  kind: "block" | "after" | "section" | "newSection";
+  block?: string;                         // block, after
+  heading?: string;                       // section: heading block alias; newSection: text ≤ 80
+  after?: string;                         // newSection only
+};
+
+type Body = Omit<RecommendOutput["recommendations"][number], "key" | "target"> & {
+  target: FlatTarget;
+};
+
 type RegenerateOutput = {
-  actions: Array<             // max 30; every affected R exactly once
-    | { target: string; action: "keep" | "drop"; reason: string }   // target "R-4"; reason ≤ 200
-    | {
-        target: string;
-        action: "revise";
-        reason: string;                                          // ≤ 200
-        revision: Omit<RecommendOutput["recommendations"][number], "key">;
-      }
-  >;
-  additions: RecommendOutput["recommendations"];   // max 5
-  heldBack: RecommendOutput["heldBack"];           // max 10
+  actions: Array<{            // max 30; every affected R exactly once
+    target: string;           // "R-4"
+    action: "keep" | "revise" | "drop";
+    reason: string;           // ≤ 200
+    revision?: Body;          // revise only (REGEN-003)
+  }>;
+  additions: Array<Body & { key: string }>;   // max 5
+  heldBack: RecommendOutput["heldBack"];      // max 10
 };
 ```
 
+The schema (`regenerate_recommendations` 1.2.0) has no unions: the API refused 1.1.0, whose actions and targets were unions, as too large a grammar (§3.7). What those unions enforced during generation is checked after parsing, by two rules that run after an item's limits (`LIMIT-001`) and before its other checks, on actions and additions alike:
+
+- **`REGEN-003`:** a `revise` has a `revision`, and a `keep` or `drop` has none.
+- **`REGEN-004`:** a target has its kind's fields and no other, as `Target` (§3.3.5) has them: `block` for `block` and `after`; `heading`, a heading block alias, for `section`; `heading` and an optional `after` for `newSection`.
+
+Their details name the action or the target's kind, both code-checked enums. An item that passes them is checked in the union form, as `recommend`'s are. A failed item is stored as written, in the flat form.
+
 **Validation and effect:**
 
-- Every affected recommendation must appear exactly once (`REGEN-001`). Actions are named by position, `actions/<n>`; an action's `target` must be an `R` alias (§3.2.1). When two or more actions that pass the item stage name one target, every one of them is rejected, since which the model meant can't be told. One that is missing, or whose only action failed validation, is invalidated with the reason `not_reconsidered`, and gets one `REGEN-001` event named by its `R` alias, which rejects no item. It is never kept by default.
+- Every affected recommendation must appear exactly once (`REGEN-001`). Actions are named by position, `actions/<n>`; an action's `target` must be an `R` alias (§3.2.1), checked after `REGEN-003` and `REGEN-004`. When two or more actions that pass the item stage name one target, every one of them is rejected, since which the model meant can't be told. One that is missing, or whose only action failed validation, is invalidated with the reason `not_reconsidered`, and gets one `REGEN-001` event named by its `R` alias, which rejects no item. It is never kept by default.
 - **keep:** the existing revision is revalidated against the current state, with the item checks of §3.3.5 from `REC-001` on, its aliases those of this call; support that has no alias here is no longer current, and fails `REC-001`. If it fails, it is invalidated with the reason `revalidation_failed`, and the call records one item-stage event, at the action's place, named by the target's `R` alias, with the rule the revision failed; the action itself is accepted. Its selection is unchanged only if it passes.
 - **revise:** a new revision of the same `recommendationId`, whose `producedBy` is this call, fully validated as in §3.3.5. It keeps the `operation` of the recommendation's current revision; its target may change, to another block or kind of target. A different operation is a `drop` and a new addition, so the history of one recommendation stays one kind of change; a `revise` with another operation is rejected (`REGEN-002`). The rule runs after the action's limits and target, and before the revision's §3.3.5 checks, its own aliases included, so a revision that also names an unknown alias records only `REGEN-002`. Its failed revision is stored as written. Its selection no longer counts, so the recommendation is pending again (§4.4.2).
 - **drop:** the recommendation is invalidated with the reason `dropped_by_model`, and its selection history kept.
@@ -2134,7 +2156,7 @@ type RegenerateOutput = {
 - **additions:** validated as in §3.3.5, with new IDs.
 - **Duplicates:** `DUP-004` compares the additions and revisions with each other, and with the current valid recommendations not in the affected set and those this call keeps. The affected set is the whole set, split or not, so one call's items aren't compared with a later call's part. The existing recommendation is kept and the new item rejected.
 - **heldBack:** validated as in §3.3.5 (`HELD-001`). Which entries are current is derived (§4.4.2). After a refresh, an entry whose blockers are no longer current stops being current; the regeneration that follows restates what is still blocked.
-- **Failed actions:** an action fails when its own checks reject it: its limits, its target, `REGEN-002`, its revision's §3.3.5 checks or a cross-item rule. A `keep` whose stored revision fails revalidation hasn't failed; it gives `revalidation_failed`. A failed `keep` or `drop` is a `failed_item` with the collection `actions`; a failed `revise` is a failed revision of the target's recommendation (§4.4.3). Both are named `actions/<n>`. Either way the recommendation is then invalidated as `not_reconsidered` (`REGEN-001`), so a failed `revise` doesn't leave the earlier revision current. An action whose `target` isn't an `R` alias names no recommendation, so it is a `failed_item` whatever its action.
+- **Failed actions:** an action fails when its own checks reject it: its limits, `REGEN-003`, `REGEN-004`, its target, `REGEN-002`, its revision's §3.3.5 checks or a cross-item rule. A `keep` whose stored revision fails revalidation hasn't failed; it gives `revalidation_failed`. A failed `keep` or `drop` is a `failed_item` with the collection `actions`; a failed `revise` is a failed revision of the target's recommendation (§4.4.3). Both are named `actions/<n>`. Either way the recommendation is then invalidated as `not_reconsidered` (`REGEN-001`), so a failed `revise` doesn't leave the earlier revision current. An action whose `target` isn't an `R` alias names no recommendation, so it is a `failed_item` whatever its action.
 - **Cross-item order:** `REGEN-001` for actions that share a target, then `DUP-004`, `HELD-001`, and last `REGEN-001` for coverage, since a duplicate `revise` leaves its recommendation uncovered.
 
 Any change creates a new artifact revision and requires fresh review ([`DOMAIN_MODEL.md`](DOMAIN_MODEL.md) §12).
@@ -2193,7 +2215,7 @@ A schema failure rejects the whole response with one event per issue, in the ord
 
 No event repeats text from the response. An `itemKey` is a local key or alias only when it is well formed (a local key is one or two lowercase letters and a number, an alias as in §3.2.1); otherwise the item is named by its position, `<collection>/<index>`, and a malformed local key defines nothing. An item with no key of its own, such as an expansion request, a content notice, a revision or a regeneration action, is always named by its position. The exceptions: `noChangeReason`, which is not in a collection and is named `noChangeReason`; and two regeneration events named by an `R` alias (§3.3.6), a `keep`'s revalidation failure and the `REGEN-001` coverage event, which reject no item but count in the call's rejections by rule, since each rejects a recommendation. A detail names only code-made values, such as an alias from the table, never an unknown value the model wrote. A rejected item keeps the events of its sub-items, such as each failed citation. Events are ordered by stage. In the item stage they follow the response's item order, collections in schema order, and within an item the rule order, except that a sub-item's events are in sub-item order, each sub-item's in rule order; `ALIAS-002` is checked first, for each item in turn. In the cross-item stage they follow the order in which the call's cross-item checks run (§3.3.2–§3.3.6), then item order.
 
-Each call also records counts: proposed, accepted, corrected and relabelled items, and rejections by rule. An item counts as corrected or relabelled if it was accepted with such an event. Rule IDs are stable across versions. The validator has its own version (`validatorVersion`, `validate/0.18.0` since `REGEN-001` and `REGEN-002` in v0.54), recorded with every call, because changing a rule changes what is accepted even when the model output is identical. Any change to what is accepted increases it, changed thresholds and word lists included. A test pins the list of rule IDs to the version, together with the runtime's Unicode version (`process.versions.unicode`), because `CIT-007`'s and `SUP-002`'s character classes follow it.
+Each call also records counts: proposed, accepted, corrected and relabelled items, and rejections by rule. An item counts as corrected or relabelled if it was accepted with such an event. Rule IDs are stable across versions. The validator has its own version (`validatorVersion`, `validate/0.21.0` since `REGEN-003` and `REGEN-004` in v0.74), recorded with every call, because changing a rule changes what is accepted even when the model output is identical. Any change to what is accepted increases it, changed thresholds and word lists included. A test pins the list of rule IDs to the version, together with the runtime's Unicode version (`process.versions.unicode`), because `CIT-007`'s and `SUP-002`'s character classes follow it.
 
 ### 3.6 Retry and failure policy
 
@@ -2232,7 +2254,8 @@ Truncation is never fixed by raising the output limit automatically. Raising it 
 - **Append-only histories.** Both history files hold one JSON object per line. A CI job (`scripts/check-append-only.ts`) compares each with the push's previous commit, or a pull request's base, and fails if an existing line changed or was removed: a new release is a new line at the end. A push that starts a branch, or a force push whose previous commit is gone, is compared with the pushed commit's parent.
 - **Schemas** are Zod definitions in `src/schemas/<call>.ts`, each exporting a version and its limits, which the prompts quote. Each call records `schemaVersion` and `schemaHash`. Any change to a schema, including a limit only Zod checks or how lengths are counted, increases its version. A test keeps every released version with its `schemaHash`, limits fingerprint and property-order fingerprint, append-only, in `src/schemas/history.jsonl`, and fails if the current schema matches no entry or one version appears with two fingerprints. `schemaHash` sorts keys, so only the order fingerprint and the version show a change of property order.
 - **JSON Schema sent to the API** is generated by our own code from the Zod schema, committed under `src/schemas/json/<call>.json`, and checked by a test that fails when the committed file is out of date. The file and the request keep the schema's property order. The API has the model write required properties first and then optional ones, each group in schema order (checked 9 November 2026), so every object's optional properties come last in its schema, which makes the order declared the order written. This is a rule about the schema sent: parsing doesn't depend on key order, and no validation rule looks at it. `schemaHash` is the SHA-256 of the same value's canonical JSON, with keys sorted, so it doesn't depend on serialisation. The adapter sends this schema unchanged as `output_config.format`, not through the SDK's schema helpers, which rewrite schemas in their own way and would make the schema sent differ from the one hashed. A contract test captures the request through an injected `fetch`, and compares it with the committed file and the retained input ([ADR 0003](../decisions/0003-claude-api-sdk.md)).
-- **Supported subset.** Structured outputs support (checked 24 October and 9 November 2026): the basic types; `enum` of scalars; `const`; `anyOf`; `allOf` without `$ref`; `$ref` and `$defs`; `default`; `required`; `additionalProperties: false`, required on every object; ten string formats; simple `pattern`s (anchors, `*`, `+`, `?`, simple `{n,m}`, character classes, groups); and `minItems` of 0 or 1. They don't support recursion, `oneOf`, `minLength`, `maxLength`, `maxItems`, numeric bounds, other `minItems` values, or `additionalProperties` other than `false`. A request may have at most 24 optional parameters and 16 with union types; the generator refuses a schema over either. The API also refuses a schema over its internal grammar size (a 400, "Schema is too complex for compilation") and allows 180 seconds to compile one. The first request with a new schema is slower; the compiled grammar is cached for 24 hours from its last use.
+- **Supported subset.** Structured outputs support (checked 24 October and 9 November 2026): the basic types; `enum` of scalars; `const`; `anyOf`; `allOf` without `$ref`; `$ref` and `$defs`; `default`; `required`; `additionalProperties: false`, required on every object; ten string formats; simple `pattern`s (anchors, `*`, `+`, `?`, simple `{n,m}`, character classes, groups); and `minItems` of 0 or 1. They don't support recursion, `oneOf`, `minLength`, `maxLength`, `maxItems`, numeric bounds, other `minItems` values, or `additionalProperties` other than `false`. A request may have at most 24 optional parameters and 16 with union types; the generator refuses a schema over either. The API also refuses a schema over its internal grammar size (a 400, "Schema is too complex for compilation", or, for `regenerate_recommendations` 1.1.0 on 1 December 2026, "The compiled grammar is too large") and allows 180 seconds to compile one.
+- **Grammar size, a heuristic.** The API doesn't publish how it measures a grammar, so a test uses a fixed proxy: the alternatives of every `anyOf` in the schema sent, each occurrence counted, plus each member of a `type` array. No call schema may count more than `recommend` 1.1.0, 6, the most of any schema the API has compiled live (byte size and node count don't fit what was seen: `analyse` 1.1.0 is larger by both, and compiled). `regenerate_recommendations` 1.1.0 counted 14; 1.2.0 counts 4. Passing the test doesn't prove the API will compile a schema, and the proven size is raised only when a larger schema compiles live. The first request with a new schema is slower; the compiled grammar is cached for 24 hours from its last use.
 - **What the generator does.** It removes `minLength`, `maxLength`, `maxItems`, numeric bounds and our own code-point limits, lowers `minItems` above 1 to 1 and drops `minItems: 0`, and refuses anything else outside the subset, such as `oneOf`, record types or an unsupported pattern (lookarounds, non-capturing groups, `\b`, backreferences, or a `{n,m}` bound above 64). It also refuses `allOf`, `$ref` and `$defs`, which the subset allows but the call schemas don't need, any object with an optional property before a required one, and any Zod object that isn't strict: Zod writes `additionalProperties: false` even for an object that silently drops unknown fields, so the JSON alone can't show it. Every limit it removes is still checked by Zod after parsing: collection sizes at the schema stage, limits inside an item by `LIMIT-001` (§3.5). Constrained decoding guarantees the rest: types, enums, required fields, patterns and unknown fields.
 - **Validator** and **detector** versions are recorded on every call (§3.4, §3.5).
 - **Model settings:** one model for all calls in the first slice, configurable per call later; the default is `claude-opus-5-5`. Sampling parameters are not sent: API version `2026-10-21` rejects `temperature`, `top_p` and `top_k`, so requests use the model's default sampling. Thinking can't be turned off on this model and is left adaptive. `output_config.effort` is always sent, from the `effort` setting (default `medium`, provisional, §3.9), and recorded in `generation_config`. Server-side refusal fallbacks are off, because another model would answer part of a call (ADR 0003). The adapter reads the response's one `text` block and ignores thinking blocks. Record requested and returned model identifiers and `apiVersion`. The product does not claim identical output across runs.
@@ -2296,6 +2319,7 @@ A change to any prompt, schema, validator or detector requires the fixture suite
   - a reference whose `support` names a withdrawn or corrected finding (`REC-001`);
   - a held-back entry blocked by an answered question or a resolved conflict (`HELD-001`), two identical recommendations (`DUP-004`), and a rejected `noChangeReason` kept as a failed item;
   - a regeneration `revise` that changes its recommendation's operation (`REGEN-002`), with a near miss that keeps it and moves the target;
+  - a `keep` or `drop` with a revision and a `revise` without one (`REGEN-003`), and targets whose fields don't fit their kind (`REGEN-004`), each with a near miss;
   - a regeneration `keep` that fails revalidation, a `revise` and an addition that duplicate a current unaffected recommendation (`DUP-004`), and failed `keep`, `drop` and `revise` actions;
   - instructions embedded in repository content;
   - an expansion request beyond `maxExpansionRequests` (`LIMIT-002`), on an excluded, ignored, withheld or unlisted path, or a file that isn't valid UTF-8 (`EXP-001`), a whole-file read of a file too large to excerpt (`EXP-006`), with a reversed range (`EXP-002`), asking only for lines already sent (`EXP-003`), with a search glob outside the scope roots or matching no searchable file (`EXP-004`), and with a literal holding a line break (`EXP-005`);

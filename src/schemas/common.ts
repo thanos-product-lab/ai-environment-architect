@@ -159,6 +159,21 @@ export const target = (l: Limits) =>
     }),
   ]);
 
+export const TARGET_KINDS = ["block", "after", "section", "newSection"] as const;
+
+/**
+ * A target as one object, for `regenerate_recommendations` 1.2.0, whose unions made too large a
+ * grammar (IMPL §3.3.6). Which fields go with which kind, as `target` has them, is checked after
+ * parsing (REGEN-004). `heading` is a `section`'s heading block alias or a `newSection`'s text.
+ */
+export const flatTarget = (l: Limits) =>
+  z.strictObject({
+    kind: z.enum(TARGET_KINDS),
+    block: blockTarget(l).optional(),
+    heading: l.text(L.heading).optional(),
+    after: blockTarget(l).optional(),
+  });
+
 /** A recommendation without its key, as a regeneration's `revision` carries it (IMPL §3.3.6). */
 export const recommendationBody = (l: Limits) =>
   z.strictObject({

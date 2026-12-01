@@ -164,6 +164,29 @@ function join(at: string, name: string): string {
   return at === "" ? name : `${at}.${name}`;
 }
 
+/**
+ * A fixed proxy for the size of the grammar the API compiles from a schema: the alternatives of
+ * every `anyOf`, each occurrence counted, plus one per `type` array member. A heuristic only
+ * (IMPL §3.7): the API doesn't publish its measure, so a test holds every call schema to the
+ * largest schema it has compiled live.
+ */
+export function unionAlternatives(schema: JsonSchema): number {
+  let count = 0;
+  const visit = (node: unknown): void => {
+    if (Array.isArray(node)) node.forEach(visit);
+    else if (typeof node === "object" && node !== null) {
+      const record = node as Record<string, unknown>;
+      if (Array.isArray(record["anyOf"])) count += record["anyOf"].length;
+      if (Array.isArray(record["type"])) count += record["type"].length;
+      for (const [key, child] of Object.entries(record))
+        if (key === "properties") Object.values(child as object).forEach(visit);
+        else if (key === "items" || key === "anyOf") visit(child);
+    }
+  };
+  visit(schema);
+  return count;
+}
+
 export interface SchemaStats {
   /** Object properties that are not required, across the whole schema. */
   readonly optional: number;

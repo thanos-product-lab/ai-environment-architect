@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { apiSchemaFromJson, schemaStats, toApiSchema } from "./api-schema.js";
+import { apiSchemaFromJson, schemaStats, toApiSchema, unionAlternatives } from "./api-schema.js";
 import { LIMITED } from "./common.js";
 
 // The JSON Schema sent to the API (IMPL §3.7): only the subset structured outputs support, with
@@ -187,6 +187,20 @@ describe("schemaStats (IMPL §3.7)", () => {
       a: z.string().optional(),
     });
     expect(schemaStats(toApiSchema(schema))).toEqual({ optional: 2, unions: 2 });
+  });
+});
+
+describe("unionAlternatives (IMPL §3.7)", () => {
+  it("counts every anyOf alternative, nested ones included, and each type-array member", () => {
+    const schema = z.strictObject({
+      a: z.union([
+        z.literal("x"),
+        z.strictObject({ b: z.union([z.literal("y"), z.literal("z"), z.literal("w")]) }),
+      ]),
+      c: z.array(z.string().nullable()),
+    });
+    // 2 for a, 3 nested in it, and 2 for the nullable string.
+    expect(unionAlternatives(toApiSchema(schema))).toBe(7);
   });
 });
 

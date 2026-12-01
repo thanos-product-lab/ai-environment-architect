@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { z } from "zod";
 import { readHistory, SCHEMA_HISTORY } from "../../test/support/history.js";
 import type { CallPurpose } from "../core/validation/aliases.js";
-import { schemaStats } from "./api-schema.js";
+import { schemaStats, unionAlternatives } from "./api-schema.js";
 import { CALL_SCHEMAS, prettyJson } from "./index.js";
 
 // The five call schemas (IMPL §3.3, §3.7). Each has a Zod response schema for the schema stage,
@@ -130,6 +130,25 @@ describe("JSON Schema sent to the API (IMPL §3.7)", () => {
       });
     });
   }
+});
+
+describe("grammar size (IMPL §3.7)", () => {
+  // A heuristic, not the API's own measure: the API refused regenerate_recommendations/1.1.0
+  // ("compiled grammar is too large", kutt run ses_4c7e4dc7) and has compiled recommend/1.1.0,
+  // whose union alternatives are the most of any schema it has compiled.
+  const PROVEN = { version: "recommend/1.1.0", unionAlternatives: 6 } as const;
+
+  it("recommend/1.1.0 is still measured as it was when it compiled live", () => {
+    if (CALL_SCHEMAS.recommend.version !== PROVEN.version) return;
+    expect(unionAlternatives(CALL_SCHEMAS.recommend.apiSchema)).toBe(PROVEN.unionAlternatives);
+  });
+
+  for (const call of CALLS)
+    it(`${call} has no more union alternatives than ${PROVEN.version}`, () => {
+      expect(unionAlternatives(CALL_SCHEMAS[call].apiSchema)).toBeLessThanOrEqual(
+        PROVEN.unionAlternatives,
+      );
+    });
 });
 
 describe("versions and fingerprints (IMPL §3.7)", () => {
@@ -352,7 +371,7 @@ describe("unions for conditional fields (IMPL §3.3.3, §3.3.6)", () => {
     expect(accepts(response, withdraw)).toBe(false);
   });
 
-  it("a revise needs its revision, and a keep or drop has none", () => {
+  it("regenerate 1.2.0 doesn't tie a revision to its action; REGEN-003 checks that after parsing", () => {
     const { response } = CALL_SCHEMAS.regenerate_recommendations;
     const revise = withItem(
       "regenerate_recommendations",
@@ -360,12 +379,26 @@ describe("unions for conditional fields (IMPL §3.3.3, §3.3.6)", () => {
       2,
       ({ revision: _, ...rest }) => rest,
     );
-    expect(accepts(response, revise)).toBe(false);
+    expect(accepts(response, revise)).toBe(true);
     const revision = (
       fixture("regenerate_recommendations")["actions"] as Record<string, unknown>[]
     )[2]?.["revision"];
     const keep = withItem("regenerate_recommendations", "actions", 0, (i) => ({ ...i, revision }));
-    expect(accepts(response, keep)).toBe(false);
+    expect(accepts(response, keep)).toBe(true);
+  });
+
+  it("regenerate 1.2.0's target is one object; REGEN-004 checks its fields after parsing", () => {
+    const { response } = CALL_SCHEMAS.regenerate_recommendations;
+    const value = withItem("regenerate_recommendations", "additions", 0, (i) => ({
+      ...i,
+      target: { kind: "block", heading: "Not a block alias", after: "B-1" },
+    }));
+    expect(accepts(response, value)).toBe(true);
+    const unknownKind = withItem("regenerate_recommendations", "additions", 0, (i) => ({
+      ...i,
+      target: { kind: "page" },
+    }));
+    expect(accepts(response, unknownKind)).toBe(false);
   });
 
   it("a recommendation's operation and target are not tied by the schema; REC-002 checks them", () => {

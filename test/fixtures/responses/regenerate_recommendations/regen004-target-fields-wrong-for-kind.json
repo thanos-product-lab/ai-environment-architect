@@ -1,0 +1,170 @@
+{
+  "description": "Targets whose fields don't fit their kind fail REGEN-004: a section named by block instead of heading (the revise of R-4), an after with a heading as well as its block (r1), a newSection with no heading (r2), and a section whose heading is text, not a heading block alias (r3). R-4 is then left with no accepted action.",
+  "section": "IMPL §3.3.6 (REGEN-004: each target kind's fields, checked after parsing; REGEN-001), §3.5",
+  "response": {
+    "actions": [
+      {
+        "target": "R-1",
+        "action": "drop",
+        "reason": "Its only support was withdrawn."
+      },
+      {
+        "target": "R-2",
+        "action": "drop",
+        "reason": "The decision it relied on was superseded."
+      },
+      {
+        "target": "R-3",
+        "action": "keep",
+        "reason": "The change does not touch it."
+      },
+      {
+        "target": "R-4",
+        "action": "revise",
+        "reason": "Move the test command into the Commands section.",
+        "revision": {
+          "kind": "fact",
+          "operation": "add",
+          "target": {
+            "kind": "section",
+            "block": "B-3"
+          },
+          "content": "- The suite runs with `pnpm test`.",
+          "rationale": "The manifest defines the test script.",
+          "support": [
+            "F-6"
+          ],
+          "references": [
+            {
+              "kind": "command",
+              "value": "pnpm test",
+              "support": "F-6"
+            }
+          ],
+          "scope": {
+            "kind": "repository"
+          }
+        }
+      }
+    ],
+    "additions": [
+      {
+        "key": "r1",
+        "kind": "fact",
+        "operation": "add",
+        "target": {
+          "kind": "after",
+          "block": "B-2",
+          "heading": "Commands"
+        },
+        "content": "- The suite runs with `pnpm test`.",
+        "rationale": "The manifest defines the test script.",
+        "support": [
+          "F-6"
+        ],
+        "references": [
+          {
+            "kind": "command",
+            "value": "pnpm test",
+            "support": "F-6"
+          }
+        ],
+        "scope": {
+          "kind": "repository"
+        }
+      },
+      {
+        "key": "r2",
+        "kind": "fact",
+        "operation": "add",
+        "target": {
+          "kind": "newSection"
+        },
+        "content": "- The suite runs with `pnpm test`.",
+        "rationale": "The manifest defines the test script.",
+        "support": [
+          "F-6"
+        ],
+        "references": [
+          {
+            "kind": "command",
+            "value": "pnpm test",
+            "support": "F-6"
+          }
+        ],
+        "scope": {
+          "kind": "repository"
+        }
+      },
+      {
+        "key": "r3",
+        "kind": "fact",
+        "operation": "add",
+        "target": {
+          "kind": "section",
+          "heading": "Commands"
+        },
+        "content": "- The suite runs with `pnpm test`.",
+        "rationale": "The manifest defines the test script.",
+        "support": [
+          "F-6"
+        ],
+        "references": [
+          {
+            "kind": "command",
+            "value": "pnpm test",
+            "support": "F-6"
+          }
+        ],
+        "scope": {
+          "kind": "repository"
+        }
+      }
+    ],
+    "heldBack": []
+  },
+  "expect": {
+    "status": "validated",
+    "events": [
+      {
+        "itemKey": "actions/3",
+        "stage": "item",
+        "rule": "REGEN-004",
+        "outcome": "rejected"
+      },
+      {
+        "itemKey": "r1",
+        "stage": "item",
+        "rule": "REGEN-004",
+        "outcome": "rejected"
+      },
+      {
+        "itemKey": "r2",
+        "stage": "item",
+        "rule": "REGEN-004",
+        "outcome": "rejected"
+      },
+      {
+        "itemKey": "r3",
+        "stage": "item",
+        "rule": "REGEN-004",
+        "outcome": "rejected"
+      },
+      {
+        "itemKey": "R-4",
+        "stage": "cross_item",
+        "rule": "REGEN-001",
+        "outcome": "rejected"
+      }
+    ],
+    "accepted": {
+      "actions": [
+        "actions/0",
+        "actions/1",
+        "actions/2"
+      ],
+      "additions": [],
+      "heldBack": []
+    }
+  }
+}

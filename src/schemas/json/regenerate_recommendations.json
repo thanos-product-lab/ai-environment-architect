@@ -4,241 +4,166 @@
     "actions": {
       "type": "array",
       "items": {
-        "anyOf": [
-          {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "keep",
+              "revise",
+              "drop"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "revision": {
             "type": "object",
             "properties": {
-              "target": {
-                "type": "string"
-              },
-              "action": {
+              "kind": {
                 "type": "string",
                 "enum": [
-                  "keep",
-                  "drop"
+                  "fact",
+                  "policy"
                 ]
               },
-              "reason": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "target",
-              "action",
-              "reason"
-            ],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "target": {
-                "type": "string"
-              },
-              "action": {
+              "operation": {
                 "type": "string",
-                "const": "revise"
+                "enum": [
+                  "add",
+                  "revise",
+                  "remove"
+                ]
               },
-              "reason": {
-                "type": "string"
-              },
-              "revision": {
+              "target": {
                 "type": "object",
                 "properties": {
                   "kind": {
                     "type": "string",
                     "enum": [
-                      "fact",
-                      "policy"
+                      "block",
+                      "after",
+                      "section",
+                      "newSection"
                     ]
                   },
-                  "operation": {
+                  "block": {
                     "type": "string",
-                    "enum": [
-                      "add",
-                      "revise",
-                      "remove"
-                    ]
+                    "pattern": "^B-[1-9][0-9]*$"
                   },
-                  "target": {
-                    "anyOf": [
-                      {
-                        "type": "object",
-                        "properties": {
-                          "kind": {
-                            "type": "string",
-                            "const": "block"
-                          },
-                          "block": {
-                            "type": "string",
-                            "pattern": "^B-[1-9][0-9]*$"
-                          }
-                        },
-                        "required": [
-                          "kind",
-                          "block"
-                        ],
-                        "additionalProperties": false
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "kind": {
-                            "type": "string",
-                            "const": "after"
-                          },
-                          "block": {
-                            "type": "string",
-                            "pattern": "^B-[1-9][0-9]*$"
-                          }
-                        },
-                        "required": [
-                          "kind",
-                          "block"
-                        ],
-                        "additionalProperties": false
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "kind": {
-                            "type": "string",
-                            "const": "section"
-                          },
-                          "heading": {
-                            "type": "string",
-                            "pattern": "^B-[1-9][0-9]*$"
-                          }
-                        },
-                        "required": [
-                          "kind",
-                          "heading"
-                        ],
-                        "additionalProperties": false
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "kind": {
-                            "type": "string",
-                            "const": "newSection"
-                          },
-                          "heading": {
-                            "type": "string"
-                          },
-                          "after": {
-                            "type": "string",
-                            "pattern": "^B-[1-9][0-9]*$"
-                          }
-                        },
-                        "required": [
-                          "kind",
-                          "heading"
-                        ],
-                        "additionalProperties": false
-                      }
-                    ]
-                  },
-                  "rationale": {
+                  "heading": {
                     "type": "string"
                   },
-                  "support": {
-                    "minItems": 1,
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    }
-                  },
-                  "references": {
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "kind": {
-                          "type": "string",
-                          "enum": [
-                            "path",
-                            "command"
-                          ]
-                        },
-                        "value": {
-                          "type": "string"
-                        },
-                        "support": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "kind",
-                        "value",
-                        "support"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
-                  "scope": {
-                    "anyOf": [
-                      {
-                        "type": "object",
-                        "properties": {
-                          "kind": {
-                            "type": "string",
-                            "const": "repository"
-                          }
-                        },
-                        "required": [
-                          "kind"
-                        ],
-                        "additionalProperties": false
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "kind": {
-                            "type": "string",
-                            "const": "paths"
-                          },
-                          "paths": {
-                            "minItems": 1,
-                            "type": "array",
-                            "items": {
-                              "type": "string"
-                            }
-                          }
-                        },
-                        "required": [
-                          "kind",
-                          "paths"
-                        ],
-                        "additionalProperties": false
-                      }
-                    ]
-                  },
-                  "content": {
-                    "type": "string"
+                  "after": {
+                    "type": "string",
+                    "pattern": "^B-[1-9][0-9]*$"
                   }
                 },
                 "required": [
-                  "kind",
-                  "operation",
-                  "target",
-                  "rationale",
-                  "support",
-                  "references",
-                  "scope"
+                  "kind"
                 ],
                 "additionalProperties": false
+              },
+              "rationale": {
+                "type": "string"
+              },
+              "support": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "references": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "path",
+                        "command"
+                      ]
+                    },
+                    "value": {
+                      "type": "string"
+                    },
+                    "support": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "value",
+                    "support"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "scope": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "repository"
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "paths"
+                      },
+                      "paths": {
+                        "minItems": 1,
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "paths"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "content": {
+                "type": "string"
               }
             },
             "required": [
+              "kind",
+              "operation",
               "target",
-              "action",
-              "reason",
-              "revision"
+              "rationale",
+              "support",
+              "references",
+              "scope"
             ],
             "additionalProperties": false
           }
-        ]
+        },
+        "required": [
+          "target",
+          "action",
+          "reason"
+        ],
+        "additionalProperties": false
       }
     },
     "additions": {
@@ -266,83 +191,33 @@
             ]
           },
           "target": {
-            "anyOf": [
-              {
-                "type": "object",
-                "properties": {
-                  "kind": {
-                    "type": "string",
-                    "const": "block"
-                  },
-                  "block": {
-                    "type": "string",
-                    "pattern": "^B-[1-9][0-9]*$"
-                  }
-                },
-                "required": [
-                  "kind",
-                  "block"
-                ],
-                "additionalProperties": false
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "block",
+                  "after",
+                  "section",
+                  "newSection"
+                ]
               },
-              {
-                "type": "object",
-                "properties": {
-                  "kind": {
-                    "type": "string",
-                    "const": "after"
-                  },
-                  "block": {
-                    "type": "string",
-                    "pattern": "^B-[1-9][0-9]*$"
-                  }
-                },
-                "required": [
-                  "kind",
-                  "block"
-                ],
-                "additionalProperties": false
+              "block": {
+                "type": "string",
+                "pattern": "^B-[1-9][0-9]*$"
               },
-              {
-                "type": "object",
-                "properties": {
-                  "kind": {
-                    "type": "string",
-                    "const": "section"
-                  },
-                  "heading": {
-                    "type": "string",
-                    "pattern": "^B-[1-9][0-9]*$"
-                  }
-                },
-                "required": [
-                  "kind",
-                  "heading"
-                ],
-                "additionalProperties": false
+              "heading": {
+                "type": "string"
               },
-              {
-                "type": "object",
-                "properties": {
-                  "kind": {
-                    "type": "string",
-                    "const": "newSection"
-                  },
-                  "heading": {
-                    "type": "string"
-                  },
-                  "after": {
-                    "type": "string",
-                    "pattern": "^B-[1-9][0-9]*$"
-                  }
-                },
-                "required": [
-                  "kind",
-                  "heading"
-                ],
-                "additionalProperties": false
+              "after": {
+                "type": "string",
+                "pattern": "^B-[1-9][0-9]*$"
               }
-            ]
+            },
+            "required": [
+              "kind"
+            ],
+            "additionalProperties": false
           },
           "rationale": {
             "type": "string"

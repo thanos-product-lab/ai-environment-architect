@@ -9,7 +9,7 @@ import { comparePaths } from "../paths.js";
  * Increases with any change to what is accepted, thresholds and word lists included, and with a
  * runtime whose Unicode version changes CIT-007's or SUP-002's character classes.
  */
-export const VALIDATOR_VERSION = "validate/0.20.0";
+export const VALIDATOR_VERSION = "validate/0.21.0";
 
 /** The rule IDs this version applies. A test pins this list to `VALIDATOR_VERSION`. */
 export const RULE_IDS = [
@@ -74,6 +74,8 @@ export const RULE_IDS = [
   "REC-009",
   "REGEN-001",
   "REGEN-002",
+  "REGEN-003",
+  "REGEN-004",
 ] as const;
 
 export type ValidationStage = "schema" | "item" | "cross_item";
@@ -158,6 +160,32 @@ export interface CollectionSpec<R, V, C> {
   readonly key: (item: V) => ItemKey;
   /** Run in order; the item is dropped at the first rejection. */
   readonly checks: readonly ItemCheck<V, C>[];
+}
+
+/**
+ * A collection whose items the schema parses in one form (`W`) and the checks take in another
+ * (`V`), as `regenerate_recommendations` 1.2.0's flat actions and targets are read in 1.1.0's
+ * form (IMPL §3.3.6). `decode` runs first, on the item as parsed: it checks what the parsed form
+ * can't show, such as which fields go together, and returns the item in the checks' form. The
+ * pipeline runs one chain of checks on one value, so `decode` is its first check, and only it
+ * and `key` see `W`.
+ */
+export function decodedCollection<R, W, V, C>(spec: {
+  readonly items: (response: R) => readonly W[];
+  readonly key: (item: W) => ItemKey;
+  readonly decode: (
+    item: W,
+    context: C,
+    response: ResponseScope,
+    position?: number,
+  ) => CheckResult<V>;
+  readonly checks: readonly ItemCheck<V, C>[];
+}): CollectionSpec<R, V, C> {
+  return {
+    items: spec.items as unknown as (response: R) => readonly V[],
+    key: spec.key as unknown as (item: V) => ItemKey,
+    checks: [spec.decode as unknown as ItemCheck<V, C>, ...spec.checks],
+  };
 }
 
 /**

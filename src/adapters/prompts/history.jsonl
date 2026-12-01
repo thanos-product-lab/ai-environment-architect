@@ -6,3 +6,4 @@
 {"call":"recommend","version":"1.0.1","template":"sha256:b9f7dc2c36d25fa06adf1706c327c8d00576d6205731750d4e2858b311d3a6c0","rendered":"sha256:264ffe824498ec5b6deece2498164cbc74a8e93d8c9a7cb8dacdc5498aaa4cd9"}
 {"call":"regenerate_recommendations","version":"1.0.1","template":"sha256:f668f76da09808dd583618b17bfa8458193b74f7c46af4cbeac79ddb8d54ed70","rendered":"sha256:c5b971d2c84fdc8a7f51feac0549341ff472c829846f38e6fa65486703acd1d6"}
 {"call":"recommend","version":"1.0.2","template":"sha256:5c27ad42de7b8ea432bcf2b0e3830c930f0e77bec2ea02ccac0e6fb7d5a0a8c4","rendered":"sha256:5fc81fa95602188a5dc9ed679190419ff8f9de16113848434bde6a8af01d54a5"}
+{"call":"regenerate_recommendations","version":"1.0.2","template":"sha256:7fa1b223da4b7b3f6d21b0592ed976a4bd840cd2230f2e60bf6ae27e6d488830","rendered":"sha256:bc5075055757a25e7f8d533bbe8194648a390ceecdcd8eaa5ce3bd4a87b79687"}
