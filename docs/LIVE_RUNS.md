@@ -68,9 +68,8 @@ Calibration candidates, to weigh once all three development repositories have ru
 
 ## Prompt versions for the next runs
 
-`recommend` 1.0.1 adds one thing to 1.0.0: a command reference may name a `D` alias when that decision's statement contains the command in inline code (`REF-003`, IMPL v0.70). The other prompts stay at 1.0.0. The ofetch run above used `recommend` 1.0.0; the kutt and claude-code-action runs use `recommend` 1.0.1, so their `recommend` rates aren't directly comparable with ofetch's on that point.
+`recommend` 1.0.1 adds one thing to 1.0.0: a command reference may name a `D` alias when that decision's statement contains the command in inline code (`REF-003`, IMPL v0.70). `recommend` 1.0.2 adds to 1.0.1 that the command must be in the decision's statement, not its exceptions; 1.0.1 was released but never sent. `regenerate_recommendations` 1.0.1 adds the same route to 1.0.0, worded as in `recommend` 1.0.2. The analyse and question prompts stay at 1.0.0. The ofetch run above used `recommend` 1.0.0 and `regenerate_recommendations` 1.0.0; the kutt and claude-code-action runs use `recommend` 1.0.2 and `regenerate_recommendations` 1.0.1, so their recommendation rates aren't directly comparable with ofetch's on that point.
 
-Caveats for those runs:
+Caveat for those runs:
 
-- `regenerate_recommendations` 1.0.0 still says a reference's `support` is one `F` alias, but call 5 now shows the model a decision-supported command with its `D` alias (IMPL §3.2.6). A regeneration may drop such a command, or move it to an `F` alias, which fails `REF-004`. Watch call 5 for this; a matching `regenerate_recommendations` 1.0.1 is not released.
-- `recommend` 1.0.1 says "whose statement contains", without "current" or "not its exceptions". A command cited from a decision's exceptions fails `REF-003`; count it if it happens.
+- Neither prompt says the decision must be current. Only current decisions are sent with a `D` alias, so this shouldn't arise; count a `REF-003` or alias rejection on the decision route if it does.
