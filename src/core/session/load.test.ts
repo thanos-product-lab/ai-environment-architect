@@ -529,6 +529,37 @@ describe("recommend records (IMPL §3.3.5, §4.4.1)", () => {
     });
   });
 
+  it("check 4 rejects a reference whose evidence belongs to another finding", async () => {
+    const json = JSON.parse(serialiseSession(fileOf(recommendLog())));
+    const revision = json.records.find((r: Json) => r.type === "recommendation_revision");
+    const reference = revision.references[0];
+    const own = json.records
+      .filter((r: Json) => r.type === "finding" && r.findingId === reference.supportingFindingId)
+      .flatMap((r: Json) => r.evidenceIds);
+    const other = json.records.find(
+      (r: Json) => r.type === "evidence" && !own.includes(r.id) && r.seq < revision.seq,
+    ).id;
+    reference.evidenceId = other;
+    expect(await failure(encode(JSON.stringify(json)))).toMatchObject({
+      check: 4,
+      detail: expect.stringContaining(`evidence ${other} isn't one of`),
+    });
+  });
+
+  it("loads a reference whose finding was withdrawn after the recommendation", async () => {
+    const log = recommendLog();
+    const revision = log.records.find((r) => r.type === "recommendation_revision") as {
+      references: { supportingFindingId: string }[];
+    };
+    log.revise("finding", revision.references[0]?.supportingFindingId as string, {
+      status: "withdrawn",
+      withdrawnReason: "withdrawn_by_model",
+      revisedBy: "call_0003",
+    });
+    const result = await loadSession(encode(serialiseSession(fileOf(log))), memoryContent());
+    expect(result.ok ? "ok" : result.failure).toBe("ok");
+  });
+
   it("check 4 rejects a held-back blocker that names no question or conflict", async () => {
     const edit = (blocker: (json: Json) => string) => {
       const json = JSON.parse(serialiseSession(fileOf(recommendLog())));

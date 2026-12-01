@@ -517,9 +517,21 @@ function checkReferences(records: readonly SessionRecord[]): void {
   checkTargets(records);
 }
 
-/** Each reference's supporting finding or decision is in its revision's support (§4.4.1). */
+/**
+ * Each reference's supporting finding or decision is in its revision's support, and a finding's
+ * reference holds evidence that an earlier revision of that finding lists (§4.4.1).
+ */
 function checkReferenceSupport(records: readonly SessionRecord[]): void {
+  // Records are in `seq` order (check 3), so a finding's evidence so far is what the earlier
+  // revisions of its lineage listed when the recommendation revision is reached.
+  const evidenceOf = new Map<string, Set<string>>();
   for (const r of records) {
+    if (r.type === "finding" && "evidenceIds" in r) {
+      const lineage = lineageOf(r) as string;
+      const held = evidenceOf.get(lineage) ?? new Set<string>();
+      for (const id of r.evidenceIds) held.add(id);
+      evidenceOf.set(lineage, held);
+    }
     if (r.type !== "recommendation_revision" || !("support" in r)) continue;
     const support = new Set(
       r.support.map((entry) => (entry.kind === "finding" ? entry.findingId : entry.decisionId)),
@@ -530,6 +542,8 @@ function checkReferenceSupport(records: readonly SessionRecord[]): void {
           ? reference.supportingDecisionId
           : reference.supportingFindingId;
       if (!support.has(id)) reject(4, `a reference names ${id}, which isn't in its support`, r);
+      if ("evidenceId" in reference && evidenceOf.get(id)?.has(reference.evidenceId) !== true)
+        reject(4, `a reference's evidence ${reference.evidenceId} isn't one of ${id}'s`, r);
     }
   }
 }
