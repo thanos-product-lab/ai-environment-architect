@@ -1,0 +1,79 @@
+{
+  "runId": "ses_4c7e4dc7-0c9d-4e7e-addd-0a67d94bad8a",
+  "questions": [
+    {
+      "questionId": "q_77ed29c0-fcc8-4196-8382-77220b8e95c2",
+      "prompt": "Which OIDC prompt variable name is correct: `OIDC_PROMPT` as the code reads it, or `OIDC_POMPT` as the README lists it?",
+      "reason": "The README table and the env/passport code disagree on the variable name. The evidence can't show whether the README is a typo or whether the old name should still be supported.",
+      "options": [
+        "`OIDC_PROMPT` is correct; the README has a typo",
+        "Both names should be accepted"
+      ],
+      "answer": {
+        "statement": "`OIDC_PROMPT` is correct; the README has a typo",
+        "scope": { "kind": "repository" },
+        "exceptions": []
+      } 
+    },
+    {
+      "questionId": "q_4541e9cd-555b-4630-9933-2b001c739ec5",
+      "prompt": "With no test, lint or format command defined, how should a change be verified before it is submitted?",
+      "reason": "package.json defines no test, lint or format script, and the CI workflows only build images. The expected way to check a change is not established.",
+      "options": [
+        "Run `npm run dev` and check the change manually",
+        "Run migrations against SQLite, Postgres and MySQL, then test manually",
+        "No verification step is expected"
+      ],
+      "answer": {
+        "statement":"Run `npm run dev` and check the change manually; for database changes, also run `npx knex migrate:latest` against SQLite and Postgres",
+        "scope":  { "kind": "repository" },
+        "exceptions": []
+      } 
+    },
+    {
+      "questionId": "q_8670ac51-38da-4f49-b6d0-3c3ed0613e55",
+      "prompt": "Which branch should pull requests target: `develop` or `main`?",
+      "reason": "The Contributing section names no target branch. CI builds the development image from `develop` and the main image from `main`, so the PR convention is unclear.",
+      "options": [
+        "`develop`",
+        "`main`"
+      ],
+      "answer": null
+    },
+    {
+      "questionId": "q_989538d1-aec3-4a1b-8e51-5baf1230b48c",
+      "prompt": "Should new migrations alter tables inline with `knex.schema`, guard changes with checks like `hasColumn`, and leave `down` as a no-op?",
+      "reason": "The cited migrations use different styles: one goes through model functions, the other alters tables inline with guards. Both have an empty `down`. It is unclear whether this is a rule for new migrations.",
+      "options": [
+        "Yes: inline, guarded, and a no-op `down`",
+        "Guarded and inline, but write a real `down`",
+        "No fixed convention"
+      ],
+      "answer": {
+        "statement": "Yes: inline with knex.schema, guarded with hasColumn, and a no-op down",
+        "scope": { "kind": "paths", "paths": ["server/migrations"] },
+        "exceptions": []
+      } 
+    },
+    {
+      "questionId": "q_3dd85c79-fc5f-4759-95f5-d1c33fbe3c9e",
+      "prompt": "Must query code that touches dates or LIKE work across SQLite, Postgres and MySQL, using helpers like `dateToUTC` and `db.compatibleILIKE`?",
+      "reason": "The cited code branches on the database dialect for dates and case-insensitive matching. Whether supporting all three databases is required for new code is not stated.",
+      "options": [
+        "Yes, all three dialects must be supported",
+        "SQLite and Postgres are enough"
+      ],
+      "answer": {
+        "statement": "Yes, all three dialects must be supported",
+        "scope": { "kind": "paths", "paths": ["server/queries", "server/utils/utils.js", "server/knex.js"] },
+        "exceptions": []
+      } 
+    }
+  ],
+  "correction": {
+    "questionId": "q_4541e9cd-555b-4630-9933-2b001c739ec5",
+    "statement": "Run `npm run dev` and check the change manually; no separate migration check is needed",
+    "scope": { "kind": "repository" },
+    "exceptions": []
+  }
+}
