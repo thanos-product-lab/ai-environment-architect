@@ -3,7 +3,7 @@
 //
 //   pnpm live-run analyse    --repo <name> --root <path> --max-cost-usd <n> [--model <id>] [--effort <level>]
 //   pnpm live-run recommend  --repo <name> --root <path> --run <ses_…>
-//   pnpm live-run regenerate --repo <name> --root <path> --run <ses_…>
+//   pnpm live-run regenerate --repo <name> --root <path> --run <ses_…>   (again after a failed call 5)
 //   pnpm live-run export     --repo <name> --root <path> --run <ses_…>   (exports again, sends nothing)
 //
 // It refuses a repository that isn't listed in docs/DEVELOPMENT_REPOSITORIES.md, or isn't clean

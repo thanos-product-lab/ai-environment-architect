@@ -1,5 +1,6 @@
 import {
   type ContextSelectionSettings,
+  canonicalJson,
   type ReadyContext,
   selectContext,
   settingsHash,
@@ -268,6 +269,22 @@ export async function recommendPhase(deps: PhaseDeps, answers: AnswersFile): Pro
   return { ok: true, steps, assembly: assemble(session.records, run.destination, deps.ports) };
 }
 
+/**
+ * The last state of each regeneration call, in order. A call is a lineage of revisions: `started`,
+ * then `completed`, `failed` or `interrupted`.
+ */
+function regenerationStates(records: readonly SessionRecord[]): string[] {
+  const last = new Map<string, string>();
+  for (const call of calls(records, "regenerate_recommendations"))
+    last.set(call.modelCallId, call.state);
+  return [...last.values()];
+}
+
+/**
+ * Call 5, after the correction. A second attempt is allowed when every earlier one failed, such
+ * as the kutt run's HTTP 400: the failed calls stay in the log, and the correction they recorded
+ * is used again, never recorded twice, so the answers file's correction must be that one.
+ */
 export async function regeneratePhase(deps: PhaseDeps, answers: AnswersFile): Promise<PhaseResult> {
   const correction = answers.correction;
   if (correction === null) return refuse("answers.json has no correction");
@@ -275,8 +292,8 @@ export async function regeneratePhase(deps: PhaseDeps, answers: AnswersFile): Pr
   if (!opened.ok) return refuse(opened.reason);
   const { session, run } = opened;
   if (!completed(session.records, "recommend")) return refuse("call 4 hasn't completed");
-  if (calls(session.records, "regenerate_recommendations").length > 0)
-    return refuse("call 5 has already run");
+  const earlier = regenerationStates(session.records);
+  if (earlier.some((state) => state !== "failed")) return refuse("call 5 has already run");
 
   const decision = [...currentState(session.records).decisions.values()].find(
     (d) => d.questionId === correction.questionId,
@@ -284,18 +301,45 @@ export async function regeneratePhase(deps: PhaseDeps, answers: AnswersFile): Pr
   if (decision === undefined)
     return refuse(`${correction.questionId} has no current decision to correct`);
   const { questionId: _questionId, ...fields } = correction;
-  const corrected = await session.change((log) =>
-    correctDecision(log, {
-      ...fields,
-      supersedes: decision.id,
-      actor: ACTOR,
-      decidedAt: deps.ports.clock.now().toISOString(),
-    }),
+  const recorded = {
+    statement: decision.statement,
+    scope: decision.scope,
+    exceptions: decision.exceptions,
+  };
+  const same =
+    canonicalJson(recorded) ===
+    canonicalJson({
+      statement: fields.statement,
+      scope: fields.scope,
+      exceptions: fields.exceptions,
+    });
+  if (earlier.length > 0 && !(decision.supersedes !== undefined && same))
+    return refuse("the correction isn't the one the failed attempt recorded");
+
+  // A question still open with a null answer is a skip (answers.ts): sessions from before that
+  // rule left it open after call 4.
+  const open = currentState(session.records).questions;
+  const skipped = answers.questions.flatMap((q) =>
+    q.answer === null && open.get(q.questionId)?.status === "open" ? [q.questionId] : [],
   );
-  const five = await runRegeneration(session, deps.run, run, {
-    kind: "decision",
-    decisionId: corrected.id,
-  });
+  const decisionId =
+    earlier.length > 0
+      ? decision.id
+      : await session
+          .change((log) =>
+            correctDecision(log, {
+              ...fields,
+              supersedes: decision.id,
+              actor: ACTOR,
+              decidedAt: deps.ports.clock.now().toISOString(),
+            }),
+          )
+          .then((d) => d.id);
+  if (skipped.length > 0)
+    await session.change((log) => {
+      for (const questionId of skipped) skipQuestion(log, { questionId });
+    });
+  const five = await runRegeneration(session, deps.run, run, { kind: "decision", decisionId });
   const steps: Step[] =
     five.kind === "no_call"
       ? [{ step: "regenerate_recommendations", kind: "no_call" }]

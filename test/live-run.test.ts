@@ -18,9 +18,11 @@ import { DEFAULT_CONTEXT_SETTINGS } from "../src/core/context/tiers.js";
 import { DEFAULT_TOKEN_SETTINGS } from "../src/core/context/token-settings.js";
 import { comparePaths } from "../src/core/paths.js";
 import type { ModelRequest } from "../src/core/request.js";
+import { currentState } from "../src/core/session/current.js";
 import { loadSession } from "../src/core/session/load.js";
-import type { LogPorts } from "../src/core/session/log.js";
+import { type LogPorts, SessionLog } from "../src/core/session/log.js";
 import type { RecordOf, SessionFile } from "../src/core/session/records.js";
+import { HeldSession, openSession } from "../src/core/session/store.js";
 import { type GitReader, gitBlobId } from "../src/core/snapshot/git.js";
 import { DEFAULT_SNAPSHOT_SETTINGS } from "../src/core/snapshot/snapshot.js";
 import type { CallPurpose } from "../src/core/validation/aliases.js";
@@ -388,6 +390,102 @@ describe("recommend and regenerate (M6 live-run protocol)", () => {
       reason: "call 5 has already run",
     });
     expect(r.store.sessionFile).toEqual(before);
+  });
+
+  const correctedAnswers = (
+    answers: AnswersFile,
+    statement = "The tests run in CI only.",
+  ): AnswersFile => ({
+    ...answers,
+    correction: {
+      questionId: answers.questions[0]?.questionId as string,
+      statement,
+      scope: { kind: "repository" },
+      exceptions: [],
+    },
+  });
+  const rejected: Answer = (request) => ({
+    kind: "http_error",
+    requestBytes: new TextEncoder().encode(JSON.stringify(request)),
+    responseBytes: new TextEncoder().encode('{"type":"error"}'),
+    status: 400,
+  });
+  const regenerationCalls = (file: SessionFile) =>
+    file.records
+      .filter(
+        (x): x is RecordOf<"model_call"> =>
+          x.type === "model_call" && x.purpose === "regenerate_recommendations",
+      )
+      .filter((x) => x.state !== "started")
+      .map((x) => x.state);
+
+  it("runs a second attempt after call 5 failed, keeping the failed call and the one correction", async () => {
+    const { r, answers } = await throughRecommend();
+    const corrected = correctedAnswers(answers);
+    const failed = await regeneratePhase(r.phase([rejected]), corrected);
+    expect(failed).toMatchObject({
+      ok: true,
+      steps: [{ step: "regenerate_recommendations", kind: "failed" }],
+    });
+    const again = await regeneratePhase(
+      r.phase([recorded("regenerate_recommendations")]),
+      corrected,
+    );
+    expect(again).toMatchObject({
+      ok: true,
+      steps: [{ step: "regenerate_recommendations", kind: "completed" }],
+    });
+    const file = await savedFile(r.store);
+    expect(regenerationCalls(file)).toEqual(["failed", "completed"]);
+    const corrections = file.records.filter(
+      (x) => x.type === "decision" && x.supersedes !== undefined,
+    );
+    expect(corrections).toHaveLength(1);
+  });
+
+  it("refuses a second attempt whose correction isn't the one the failed attempt recorded", async () => {
+    const { r, answers } = await throughRecommend();
+    await regeneratePhase(r.phase([rejected]), correctedAnswers(answers));
+    const before = r.store.sessionFile;
+    expect(
+      await regeneratePhase(r.phase([]), correctedAnswers(answers, "The tests never run.")),
+    ).toMatchObject({ ok: false, reason: expect.stringMatching(/correction/) });
+    expect(r.store.sessionFile).toEqual(before);
+  });
+
+  it("records a question still open with a null answer as skipped before call 5", async () => {
+    const { r, answers } = await throughRecommend();
+    // A session from before a null answer meant a skip: a second question left open after call 4.
+    const loaded = await openSession(r.store);
+    if (!loaded.ok) throw new Error("the session doesn't load");
+    const { records, ...header } = loaded.file;
+    const held = new HeldSession(r.store, header, new SessionLog(r.ports, records));
+    const finding = [...currentState(records).findings.values()][0];
+    if (finding === undefined) throw new Error("no current finding");
+    const question = await held.change((log) =>
+      log.start({
+        type: "question",
+        producedBy: "call_0003",
+        prompt: "Which branch do pull requests target?",
+        reason: "Unclear.",
+        findingIds: [finding.findingId],
+        conflictIds: [],
+        gapIds: [],
+        options: [],
+        scope: { kind: "repository" },
+        status: "open",
+      }),
+    );
+    const listed: AnswersFile = {
+      ...correctedAnswers(answers),
+      questions: [
+        ...answers.questions,
+        { questionId: question.questionId, prompt: "", reason: "", options: [], answer: null },
+      ],
+    };
+    await regeneratePhase(r.phase([recorded("regenerate_recommendations")]), listed);
+    const file = await savedFile(r.store);
+    expect(currentState(file.records).questions.get(question.questionId)?.status).toBe("skipped");
   });
 
   it("refuses regenerate without a correction", async () => {
