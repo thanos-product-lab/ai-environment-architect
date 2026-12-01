@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { newLog } from "../../../test/support/session.js";
+import { callDraft, newLog } from "../../../test/support/session.js";
 import { parseGuidanceBlocks } from "../destination/guidance-blocks.js";
 import type { KnownFact } from "../facts/known-facts.js";
 import { renderKnownFacts } from "../facts/render.js";
 import { sha256 } from "../hash.js";
 import { recordKnownFacts } from "../session/analysis.js";
 import type { SessionLog } from "../session/log.js";
+import { textForDeveloper } from "./record-text.js";
 import {
   citedExcerpts,
   locateSpans,
@@ -557,6 +558,91 @@ describe("record lines (IMPL §3.2.6)", () => {
         "     rationale: The developer said how changes are checked.",
       ].join("\n"),
     );
+  });
+
+  describe("record references in rationale (IMPL §3.2.6)", () => {
+    /** Two decisions; correcting the first renumbers the second from D-2 to D-1. */
+    function renumbered() {
+      const s = session();
+      const blocks = parseGuidanceBlocks(s.bytes).blocks;
+      const first = decision(s, { statement: "Run `npm run dev` and check the change." });
+      const second = decision(s, { statement: "Support SQLite, Postgres and MySQL." });
+      decision(s, {
+        statement: "Run `npm run dev`.",
+        supersedes: [first.id],
+        origin: "developer_correction",
+      });
+      const recommendation = (rationale: string, producedBy = "call_0004") =>
+        (
+          s.log.start({
+            type: "recommendation_revision",
+            kind: "policy",
+            operation: "add",
+            target: { kind: "after", blockId: blocks[1]?.blockId, blockHash: blocks[1]?.hash },
+            content: "Queries support every database.",
+            rationale,
+            support: [{ kind: "decision", decisionId: second.id }],
+            references: [],
+            scope: { kind: "repository" },
+            producedBy,
+            status: "valid",
+          } as never) as { recommendationId: string }
+        ).recommendationId;
+      return { s, first, second, recommendation };
+    }
+
+    const rationaleLine = (s: Session, recommendations: string[]) =>
+      rendered(s, numbering("regenerate_recommendations", [], recommendations))
+        .recommendations.split("\n")
+        .filter((line) => line.startsWith("     rationale: "));
+
+    it("writes a stored record ID as this call's alias, after the decision is renumbered", () => {
+      const { s, second, recommendation } = renumbered();
+      const r = recommendation(`${second.id} requires every dialect.`);
+      expect(rationaleLine(s, [r])).toEqual(["     rationale: D-1 requires every dialect."]);
+    });
+
+    it("writes a record ID with no alias in the call as its kind and why it isn't sent", () => {
+      const { s, first, recommendation } = renumbered();
+      const r = recommendation(`${first.id} set how changes are checked.`);
+      expect(rationaleLine(s, [r])).toEqual([
+        "     rationale: [decision: superseded] set how changes are checked.",
+      ]);
+    });
+
+    it("resolves an older revision's aliases through the call that wrote them", () => {
+      const { s, first, second, recommendation } = renumbered();
+      // Validated before aliases in text were stored as IDs: the text holds the call's aliases.
+      const call = s.log.start(
+        callDraft({
+          purpose: "recommend",
+          validatorVersion: "validate/0.20.0",
+          aliases: {
+            call: "recommend",
+            entries: [
+              { alias: "D-1", kind: "D", target: { kind: "record", recordId: first.id } },
+              { alias: "D-2", kind: "D", target: { kind: "record", recordId: second.id } },
+            ],
+          },
+        }),
+      );
+      const r = recommendation("D-2 requires every dialect; D-1 set checks.", call.modelCallId);
+      expect(rationaleLine(s, [r])).toEqual([
+        "     rationale: D-1 requires every dialect; [decision: superseded] set checks.",
+      ]);
+    });
+
+    it("labels record IDs for the developer with the record's own text", () => {
+      const { s, first, second } = renumbered();
+      expect(
+        textForDeveloper(`${second.id} requires every dialect; ${first.id} set checks.`, {
+          records: s.log.records,
+          destination: s.bytes,
+        }),
+      ).toBe(
+        '[decision: "Support SQLite, Postgres and MySQL."] requires every dialect; [decision, superseded: "Run `npm run dev` and check the change."] set checks.',
+      );
+    });
   });
 
   it("writes a text field with a line break, a control character or a leading quote as a JSON string", () => {

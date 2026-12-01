@@ -6,7 +6,7 @@ import {
   regenerateRecommendations,
 } from "../../schemas/regenerate_recommendations.js";
 import type { AssemblyTarget } from "../assembly/assemble.js";
-import { resolveReference } from "./aliases.js";
+import { aliasesToIds, resolveReference } from "./aliases.js";
 import { limitCheck } from "./limits.js";
 import {
   type AcceptedItems,
@@ -28,6 +28,7 @@ import {
   type HeldBack,
   heldBackCheck,
   RECOMMENDATION_CHECKS,
+  REVALIDATION_CHECKS,
   type Recommendation,
   type RecommendationItem,
   type RecommendContext,
@@ -165,6 +166,14 @@ const targetCheck: ActionCheck = (value, context, response) => {
   return accept(value);
 };
 
+/** ALIAS-001 for the aliases an action's reason names, stored as IDs, as a rationale's are. */
+const reasonCheck: ActionCheck = (value, context) => {
+  const resolved = aliasesToIds(value.reason, context.aliases);
+  if (!resolved.ok)
+    return reject("ALIAS-001", "the reason names an alias not in this call's input");
+  return accept({ ...value, reason: resolved.text });
+};
+
 /** REGEN-002: a `revise` keeps its recommendation's operation; its target may change. */
 const operationKeptCheck: ActionCheck = (value, context) => {
   if (value.action !== "revise") return accept(value);
@@ -209,7 +218,7 @@ const keepCheck: ActionCheck = (value, context) => {
   // The stored revision defines no local keys; only this call's aliases resolve.
   const scope = { localKeys: new Set<string>() };
   let item: RecommendationItem = { key: value.target, ...affected.revision };
-  for (const check of RECOMMENDATION_CHECKS) {
+  for (const check of REVALIDATION_CHECKS) {
     const result = check(item, context, scope);
     if (result.kind === "reject") return failed(result.rule, result.detail);
     item = result.value;
@@ -295,6 +304,7 @@ export const regenerateValidator: CallValidator<Response, RegenerateContext, Ite
       decode: decodeAction,
       checks: [
         targetCheck,
+        reasonCheck,
         operationKeptCheck,
         ...RECOMMENDATION_CHECKS.map(onRevision),
         keepCheck,

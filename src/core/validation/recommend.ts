@@ -14,7 +14,7 @@ import {
   parseGuidanceBlocks,
 } from "../destination/guidance-blocks.js";
 import { normalisePath } from "../paths.js";
-import { type AliasTable, resolveReference } from "./aliases.js";
+import { type AliasTable, aliasesToIds, resolveReference } from "./aliases.js";
 import type { Basis } from "./citations.js";
 import { type CoverageContext, scopeCheck } from "./coverage.js";
 import { duplicateCheck } from "./duplicates.js";
@@ -177,6 +177,19 @@ const aliasCheck: Check = (value, context, response) => {
     if (!resolved.ok) return reject(resolved.rule, resolved.detail);
   }
   return accept(value);
+};
+
+/**
+ * ALIAS-001 for the aliases a rationale names in its text (IMPL §3.2.1): each must be in this
+ * call's table, and is stored as the record ID or block hash it names, so a later call, which
+ * numbers its aliases again, can't read it as another record. Only new text: a `keep` revalidates
+ * a stored rationale, whose aliases were resolved when it was written.
+ */
+const rationaleCheck: Check = (value, context) => {
+  const resolved = aliasesToIds(value.rationale, context.aliases);
+  if (!resolved.ok)
+    return reject("ALIAS-001", "the rationale names an alias not in this call's input");
+  return accept({ ...value, rationale: resolved.text });
 };
 
 function targetAliases(target: Recommendation["target"]): string[] {
@@ -757,7 +770,8 @@ export const blockedByCheck: ItemCheck<HeldBack, RecommendContext> = (value, con
  * A recommendation's checks after its limits, in rule order (§3.3.5 steps 1–8). Regeneration
  * runs them on each `revise` and addition, and on the revision a `keep` names (§3.3.6).
  */
-export const RECOMMENDATION_CHECKS: readonly Check[] = [
+/** The checks of a stored revision a regeneration `keep` revalidates (§3.3.6), from REC-001 on. */
+export const REVALIDATION_CHECKS: readonly Check[] = [
   aliasCheck,
   currencyCheck,
   operationCheck,
@@ -767,6 +781,13 @@ export const RECOMMENDATION_CHECKS: readonly Check[] = [
   dependencyCheck,
   referenceCheck,
   scopeCheck(),
+];
+
+/** The checks of a new recommendation, or a revision: the rationale's aliases too. */
+export const RECOMMENDATION_CHECKS: readonly Check[] = [
+  aliasCheck,
+  rationaleCheck,
+  ...REVALIDATION_CHECKS.slice(1),
 ];
 
 // --- Cross-item -------------------------------------------------------------------------------

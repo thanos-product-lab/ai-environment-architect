@@ -162,3 +162,39 @@ export function resolveReference(
 function keyPrefix(key: string): string {
   return /^[a-z]*/.exec(key)?.[0] ?? "";
 }
+
+/**
+ * An alias written in free text, such as a rationale (IMPL §3.2.1): well formed, and not part of
+ * a longer word, so `COVID-19` and `F-1x` are not aliases.
+ */
+export const TEXT_ALIAS =
+  /(?<![\p{L}\p{N}_-])(?:T[1235]-[0-9]{3,}|[EFCQDRB]-[1-9][0-9]*)(?![\p{L}\p{N}_])/gu;
+
+/** What an alias in text is stored as: its record's or item's ID, or its block's hash. */
+export function storedReference(target: AliasTarget): string {
+  if (target.kind === "record") return target.recordId;
+  if (target.kind === "block") return target.hash;
+  return target.itemId;
+}
+
+/**
+ * Replaces every alias in free text with what it names in `table` (`storedReference`), so the
+ * text keeps meaning the same records in a later call, where the aliases are numbered again. An
+ * alias not in the table fails, as ALIAS-001.
+ */
+export function aliasesToIds(
+  text: string,
+  table: AliasTable,
+): { readonly ok: true; readonly text: string } | { readonly ok: false } {
+  const targets = new Map(table.entries.map((e) => [e.alias, e.target]));
+  let unknown = false;
+  const replaced = text.replace(TEXT_ALIAS, (alias) => {
+    const target = targets.get(alias);
+    if (target === undefined) {
+      unknown = true;
+      return alias;
+    }
+    return storedReference(target);
+  });
+  return unknown ? { ok: false } : { ok: true, text: replaced };
+}

@@ -262,6 +262,32 @@ describe("recommend validation (IMPL §3.3.5)", () => {
       expect(one(base({ target: { kind: "after", block: "B-99" } }))).toEqual(["r1:ALIAS-001"]);
     });
 
+    it("ALIAS-001 rejects a rationale naming an alias not in the call, without naming it", () => {
+      const outcome = run([base({ rationale: "F-99 says so." })]);
+      expect(events(outcome)).toEqual(["r1:ALIAS-001"]);
+      expect(outcome.result.events[0]?.detail).toBe(
+        "the rationale names an alias not in this call's input",
+      );
+    });
+
+    it("stores a rationale's aliases as the record IDs and block hashes they name", () => {
+      const ctx = context();
+      const b2 = ctx.aliases.entries.find((e) => e.alias === "B-2")?.target;
+      const hash = b2?.kind === "block" ? b2.hash : "";
+      const [item] = accepted(
+        run([base({ rationale: "F-1 (see B-2) is what D-1 describes; C-2 too." })], {}, ctx),
+      );
+      expect(item?.value.rationale).toBe(
+        `record:F-1 (see ${hash}) is what record:D-1 describes; record:C-2 too.`,
+      );
+    });
+
+    it("leaves words that only look like aliases alone: COVID-19, X-1, F-1x, B-0", () => {
+      const rationale = "Not COVID-19, X-1, F-1x or B-0.";
+      const [item] = accepted(run([base({ rationale })]));
+      expect(item?.value.rationale).toBe(rationale);
+    });
+
     it("accepts only F or D aliases as a reference's support (ALIAS-003)", () => {
       expect(
         one(

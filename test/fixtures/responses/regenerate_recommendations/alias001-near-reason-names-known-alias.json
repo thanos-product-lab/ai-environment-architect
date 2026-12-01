@@ -1,0 +1,68 @@
+{
+  "description": "A drop whose reason names R-2 and F-6, both in this call's table, is accepted with no events.",
+  "section": "IMPL §3.2.1 (aliases in free text)",
+  "nearMissOf": "alias001-reason-names-unknown-alias.json",
+  "response": {
+    "actions": [
+      {
+        "target": "R-1",
+        "action": "drop",
+        "reason": "Its only support was withdrawn."
+      },
+      {
+        "target": "R-2",
+        "action": "drop",
+        "reason": "R-2 relied on a decision that was superseded; F-6 is unchanged."
+      },
+      {
+        "target": "R-3",
+        "action": "keep",
+        "reason": "The change does not touch it."
+      },
+      {
+        "target": "R-4",
+        "action": "revise",
+        "reason": "Move the test command into the Commands section.",
+        "revision": {
+          "kind": "fact",
+          "operation": "add",
+          "target": {
+            "kind": "section",
+            "heading": "B-3"
+          },
+          "content": "- The suite runs with `pnpm test`.",
+          "rationale": "The manifest defines the test script.",
+          "support": [
+            "F-6"
+          ],
+          "references": [
+            {
+              "kind": "command",
+              "value": "pnpm test",
+              "support": "F-6"
+            }
+          ],
+          "scope": {
+            "kind": "repository"
+          }
+        }
+      }
+    ],
+    "additions": [],
+    "heldBack": []
+  },
+  "expect": {
+    "status": "validated",
+    "events": [],
+    "accepted": {
+      "actions": [
+        "actions/0",
+        "actions/1",
+        "actions/2",
+        "actions/3"
+      ],
+      "additions": [],
+      "heldBack": []
+    }
+  }
+}

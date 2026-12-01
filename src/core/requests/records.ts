@@ -10,6 +10,7 @@ import type { EvidenceRecord, RecordOf, SessionRecord } from "../session/records
 import { resolveTarget } from "../session/targets.js";
 import type { AliasSources } from "../validation/aliases.js";
 import { blockAlias } from "../validation/aliases.js";
+import { STALE_ORDER, staleReason, textForCall } from "./record-text.js";
 
 // Rendering validated records for calls 2–5 (IMPL §3.2.6). Code writes the structure, aliases,
 // labels, excerpts and absence wording; the text fields are the validated text as recorded.
@@ -500,8 +501,6 @@ export function spannedCallOneResults(numbered: NumberedRecords, context: Render
   return framed("CALL 1 RESULTS", [...findings, ...bodies.conflicts]);
 }
 
-const STALE_ORDER = ["superseded", "withdrawn", "withheld", "not current"] as const;
-
 function recordBodies(numbered: NumberedRecords, context: RenderContext) {
   const evidence = evidenceById(context.records);
   const alias = numbered.aliasOf;
@@ -586,25 +585,15 @@ function recordBodies(numbered: NumberedRecords, context: RenderContext) {
     if (index < 0) throw new Error(`block ${ref.blockId} isn't in the active destination`);
     return blockAlias(index + 1);
   };
-  const superseded = new Set<string>();
-  const withheld = new Set<string>();
-  const latestFinding = new Map<string, Finding["status"]>();
-  for (const r of context.records) {
-    if (r.type === "decision") for (const id of r.supersedes ?? []) superseded.add(id);
-    if (r.type === "secret_withheld") withheld.add(r.itemId);
-    if (r.type === "finding" && "findingId" in r) latestFinding.set(r.findingId, r.status);
-  }
   /** Why support entries that have no alias aren't current: distinct reasons, in a fixed order. */
   const staleSupport = (entries: Recommendation["support"]): string => {
-    const reasons = new Set<string>();
-    for (const entry of entries) {
-      const id = entry.kind === "finding" ? entry.findingId : entry.decisionId;
-      if (withheld.has(id)) reasons.add("withheld");
-      else if (entry.kind === "decision" && superseded.has(id)) reasons.add("superseded");
-      else if (entry.kind === "finding" && latestFinding.get(id) === "withdrawn")
-        reasons.add("withdrawn");
-      else reasons.add("not current");
-    }
+    const reasons = new Set(
+      entries.map((entry) =>
+        entry.kind === "finding"
+          ? staleReason(context.records, "finding", entry.findingId)
+          : staleReason(context.records, "decision", entry.decisionId),
+      ),
+    );
     return STALE_ORDER.filter((reason) => reasons.has(reason)).join(", ");
   };
   const recommendations = numbered.recommendations.map(({ alias: a, record }): Piece => {
@@ -632,7 +621,7 @@ function recordBodies(numbered: NumberedRecords, context: RenderContext) {
         );
         return `     reference: ${reference.kind} ${json(reference.value)}${by === undefined ? "" : ` (${by})`}`;
       }),
-      `     rationale: ${field(record.rationale)}`,
+      `     rationale: ${field(textForCall(record.rationale, record.producedBy, context, alias))}`,
       ...(record.content === undefined ? [] : record.content.split(/\r\n|\r|\n/)).map(
         (line) => `       | ${line}`,
       ),
