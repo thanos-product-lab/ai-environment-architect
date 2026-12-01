@@ -18,6 +18,7 @@ import { DEFAULT_CONTEXT_SETTINGS } from "../src/core/context/tiers.js";
 import { DEFAULT_TOKEN_SETTINGS } from "../src/core/context/token-settings.js";
 import { comparePaths } from "../src/core/paths.js";
 import type { ModelRequest } from "../src/core/request.js";
+import { correctDecision } from "../src/core/session/answers.js";
 import { currentState } from "../src/core/session/current.js";
 import { loadSession } from "../src/core/session/load.js";
 import { type LogPorts, SessionLog } from "../src/core/session/log.js";
@@ -441,6 +442,33 @@ describe("recommend and regenerate (M6 live-run protocol)", () => {
       (x) => x.type === "decision" && x.supersedes !== undefined,
     );
     expect(corrections).toHaveLength(1);
+  });
+
+  it("reuses a correction an earlier attempt recorded without starting call 5", async () => {
+    const { r, answers } = await throughRecommend();
+    const corrected = correctedAnswers(answers);
+    // As an attempt that recorded the correction and then stopped before any call would leave it.
+    const loaded = await openSession(r.store);
+    if (!loaded.ok) throw new Error("the session doesn't load");
+    const { records, ...header } = loaded.file;
+    const held = new HeldSession(r.store, header, new SessionLog(r.ports, records));
+    const current = [...currentState(records).decisions.values()][0];
+    if (current === undefined || corrected.correction === null) throw new Error("no decision");
+    const { questionId: _q, ...fields } = corrected.correction;
+    await held.change((log) =>
+      correctDecision(log, {
+        ...fields,
+        supersedes: current.id,
+        actor: "developer",
+        decidedAt: "2026-11-01T12:00:00.000Z",
+      }),
+    );
+    await regeneratePhase(r.phase([recorded("regenerate_recommendations")]), corrected);
+    const file = await savedFile(r.store);
+    expect(
+      file.records.filter((x) => x.type === "decision" && x.supersedes !== undefined),
+    ).toHaveLength(1);
+    expect(regenerationCalls(file)).toEqual(["completed"]);
   });
 
   it("refuses a second attempt whose correction isn't the one the failed attempt recorded", async () => {

@@ -282,8 +282,9 @@ function regenerationStates(records: readonly SessionRecord[]): string[] {
 
 /**
  * Call 5, after the correction. A second attempt is allowed when every earlier one failed, such
- * as the kutt run's HTTP 400: the failed calls stay in the log, and the correction they recorded
- * is used again, never recorded twice, so the answers file's correction must be that one.
+ * as the kutt run's HTTP 400: the failed calls stay in the log. A correction an earlier attempt
+ * recorded, the current decision superseding another with the same fields, is used again, never
+ * recorded twice; after a failed call, the answers file's correction must be that one.
  */
 export async function regeneratePhase(deps: PhaseDeps, answers: AnswersFile): Promise<PhaseResult> {
   const correction = answers.correction;
@@ -313,7 +314,9 @@ export async function regeneratePhase(deps: PhaseDeps, answers: AnswersFile): Pr
       scope: fields.scope,
       exceptions: fields.exceptions,
     });
-  if (earlier.length > 0 && !(decision.supersedes !== undefined && same))
+  // Recorded already, by an attempt whose call failed or that stopped before any call.
+  const reuse = decision.supersedes !== undefined && same;
+  if (earlier.length > 0 && !reuse)
     return refuse("the correction isn't the one the failed attempt recorded");
 
   // A question still open with a null answer is a skip (answers.ts): sessions from before that
@@ -322,19 +325,18 @@ export async function regeneratePhase(deps: PhaseDeps, answers: AnswersFile): Pr
   const skipped = answers.questions.flatMap((q) =>
     q.answer === null && open.get(q.questionId)?.status === "open" ? [q.questionId] : [],
   );
-  const decisionId =
-    earlier.length > 0
-      ? decision.id
-      : await session
-          .change((log) =>
-            correctDecision(log, {
-              ...fields,
-              supersedes: decision.id,
-              actor: ACTOR,
-              decidedAt: deps.ports.clock.now().toISOString(),
-            }),
-          )
-          .then((d) => d.id);
+  const decisionId = reuse
+    ? decision.id
+    : await session
+        .change((log) =>
+          correctDecision(log, {
+            ...fields,
+            supersedes: decision.id,
+            actor: ACTOR,
+            decidedAt: deps.ports.clock.now().toISOString(),
+          }),
+        )
+        .then((d) => d.id);
   if (skipped.length > 0)
     await session.change((log) => {
       for (const questionId of skipped) skipQuestion(log, { questionId });
