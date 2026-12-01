@@ -2,8 +2,12 @@
 
 **AI Environment Architect · AI Product Studio**  
 **Date:** 1 December 2026  
-**Version:** 0.75  
+**Version:** 0.76  
 **Status:** Proposed specification. Sections 1–4 are proposed.
+
+### Changes from v0.75
+
+- **An `R` record's support line when none is current (§3.2.6).** It is written `support: (none current; superseded)`, with the reasons, instead of being left out. In the kutt run, `R-1`'s only support was the decision the correction superseded, so call 5 would have shown it with no support line.
 
 ### Changes from v0.74
 
@@ -1827,7 +1831,7 @@ R-1  [add · fact]  target: after B-3  scope: repository
 - **Questions** (`Q`): the status `[open]`, `[skipped]`, `[unreached]`, or `[answered · D-<n>]` naming its current decision when it has an alias, otherwise `[answered]`; then `resolves:` and the scope. Then the prompt. Options are not sent.
 - **Decisions** (`D`): `[answered]` for an answered question, `[correction]` for a developer correction; then `question:` and `conflict:`, and the scope. Then the statement, and one `except:` line per exception.
 - **Recommendations** (`R`): the operation and kind; the target, written `block B-<n>`, `after B-<n>`, `section B-<n>`, or `new section "<heading>"`, the heading as a JSON string, with ` after B-<n>` when it has one; and the scope. Then `support:`, one `reference:` line per reference, written as its kind, its value as a JSON string and, in parentheses, its supporting finding's alias, or for a command a decision states (§3.3.5) the decision's, then `rationale:`, and the content, each line after `       | `. A `remove` has no content lines.
-- **References to records with no alias.** An alias list (`members:`, `resolves:`, `support:`, `question:`, `conflict:`) names only records with an alias in the call; a label whose list would be empty is left out, and so is a reference's parenthesis. An affected recommendation's support can name findings that are no longer current; that is what the change summary reports.
+- **References to records with no alias.** An alias list (`members:`, `resolves:`, `support:`, `question:`, `conflict:`) names only records with an alias in the call; a label whose list would be empty is left out, and so is a reference's parenthesis. The exception is a recommendation's `support:`, which is always written: when none of its support has an alias, it says why, as `support: (none current; <reasons>)`, the distinct reasons joined with `, ` in this order: `superseded` for a decision a correction superseded, `withdrawn` for a withdrawn finding, `withheld` for a record withheld for a secret match, and `not current` for any other, such as a finding of an earlier snapshot or one marked wrong. Without it, a recommendation whose only support was superseded showed no support at all. An affected recommendation's support can name findings that are no longer current; that is what the change summary reports.
 - **Changes** (call 5), one line each, in this order:
   1. per changed decision with an alias, in alias order: `- D-<n> replaces an earlier decision, which is no longer sent.` when it supersedes one, otherwise `- D-<n> is new.`;
   2. `- <k> findings that the recommendations below cite are no longer current.` (`1 finding … is`), counting the distinct findings in the sent recommendations' support that have no alias, when there is any;

@@ -497,6 +497,7 @@ describe("record lines (IMPL §3.2.6)", () => {
         "     rationale: Where the scripts live isn't documented.",
         "       | The scripts are defined in `package.json`.",
         "R-2  [remove · fact]  target: block B-2  scope: repository",
+        "     support: (none current; withdrawn)",
         '     reference: command "npm test"',
         "     rationale: Where the scripts live isn't documented.",
         "R-3  [add · fact]  target: section B-1  scope: repository",
@@ -522,6 +523,38 @@ describe("record lines (IMPL §3.2.6)", () => {
         "       | The scripts are defined in `package.json`.",
         "<<<END RECOMMENDATIONS>>>",
         "",
+      ].join("\n"),
+    );
+  });
+
+  it("still renders the support line when none of the support is current, saying why", () => {
+    const s = session();
+    const blocks = parseGuidanceBlocks(s.bytes).blocks;
+    const first = decision(s, { statement: "Run `npm run dev` and check the change." });
+    decision(s, {
+      statement: "Run `npm run dev`.",
+      supersedes: [first.id],
+      origin: "developer_correction",
+    });
+    const r = s.log.start({
+      type: "recommendation_revision",
+      kind: "policy",
+      operation: "add",
+      target: { kind: "after", blockId: blocks[1]?.blockId, blockHash: blocks[1]?.hash },
+      content: "Check a change with `npm run dev`.",
+      rationale: "The developer said how changes are checked.",
+      support: [{ kind: "decision", decisionId: first.id }],
+      references: [],
+      scope: { kind: "repository" },
+      producedBy: "call_0003",
+      status: "valid",
+    } as never) as { recommendationId: string };
+    const out = rendered(s, numbering("regenerate_recommendations", [], [r.recommendationId]));
+    expect(out.recommendations).toContain(
+      [
+        "R-1  [add · policy]  target: after B-2  scope: repository",
+        "     support: (none current; superseded)",
+        "     rationale: The developer said how changes are checked.",
       ].join("\n"),
     );
   });

@@ -500,6 +500,8 @@ export function spannedCallOneResults(numbered: NumberedRecords, context: Render
   return framed("CALL 1 RESULTS", [...findings, ...bodies.conflicts]);
 }
 
+const STALE_ORDER = ["superseded", "withdrawn", "withheld", "not current"] as const;
+
 function recordBodies(numbered: NumberedRecords, context: RenderContext) {
   const evidence = evidenceById(context.records);
   const alias = numbered.aliasOf;
@@ -584,6 +586,27 @@ function recordBodies(numbered: NumberedRecords, context: RenderContext) {
     if (index < 0) throw new Error(`block ${ref.blockId} isn't in the active destination`);
     return blockAlias(index + 1);
   };
+  const superseded = new Set<string>();
+  const withheld = new Set<string>();
+  const latestFinding = new Map<string, Finding["status"]>();
+  for (const r of context.records) {
+    if (r.type === "decision") for (const id of r.supersedes ?? []) superseded.add(id);
+    if (r.type === "secret_withheld") withheld.add(r.itemId);
+    if (r.type === "finding" && "findingId" in r) latestFinding.set(r.findingId, r.status);
+  }
+  /** Why support entries that have no alias aren't current: distinct reasons, in a fixed order. */
+  const staleSupport = (entries: Recommendation["support"]): string => {
+    const reasons = new Set<string>();
+    for (const entry of entries) {
+      const id = entry.kind === "finding" ? entry.findingId : entry.decisionId;
+      if (withheld.has(id)) reasons.add("withheld");
+      else if (entry.kind === "decision" && superseded.has(id)) reasons.add("superseded");
+      else if (entry.kind === "finding" && latestFinding.get(id) === "withdrawn")
+        reasons.add("withdrawn");
+      else reasons.add("not current");
+    }
+    return STALE_ORDER.filter((reason) => reasons.has(reason)).join(", ");
+  };
   const recommendations = numbered.recommendations.map(({ alias: a, record }): Piece => {
     const target = resolveTarget(record.target, blocks);
     if (target === undefined)
@@ -595,9 +618,12 @@ function recordBodies(numbered: NumberedRecords, context: RenderContext) {
     const support = aliasList(
       record.support.map((s) => (s.kind === "finding" ? s.findingId : s.decisionId)),
     );
+    // With none of its support current, the line says why, rather than vanishing (§3.2.6).
+    const supportText =
+      support.length > 0 ? support.join(", ") : `(none current; ${staleSupport(record.support)})`;
     const text = renderLines([
       `${a}  [${record.operation} · ${record.kind}]  target: ${targetText}  scope: ${scopeText(record.scope)}`,
-      ...(support.length === 0 ? [] : [`     support: ${support.join(", ")}`]),
+      `     support: ${supportText}`,
       ...record.references.map((reference) => {
         const by = alias(
           "supportingFindingId" in reference
