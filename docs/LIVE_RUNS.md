@@ -127,3 +127,24 @@ Caveat for those runs:
 ### Across saved runs
 
 - Call 2 ran in 2 of 2 saved sessions where it is known whether it was needed.
+
+### Observations
+
+Changed after this run:
+
+- **Call 5 never reached the model.** The API refused `regenerate_recommendations` 1.1.0 with an HTTP 400, "The compiled grammar is too large". Schema 1.2.0 has no unions: each action and each target is one object, and `REGEN-003` and `REGEN-004` check the combinations after parsing (IMPL v0.74, `validate/0.21.0`). Prompt `regenerate_recommendations` 1.0.2 says which fields each target takes. A test now holds every call schema to `recommend` 1.1.0's 6 union alternatives, a heuristic: 1.1.0 counted 14, 1.2.0 counts 4.
+- **Aliases in rationale.** `R-1`'s rationale named `D-2`, the decision the correction superseded, but call 5's `D-2` was another decision. Aliases in rationale and reason text are now stored as the IDs they name and sent as each call's aliases; this run's `R-1` would be sent as `[decision: superseded] sets how changes are verified` (IMPL v0.77, `validate/0.22.0`).
+- **Support line.** `R-1`'s only support was the superseded decision, so its `support:` line was left out. It is now `support: (none current; superseded)` (IMPL v0.76).
+- **Q-3 was left open.** Its answer was `null`, which left it open, so call 4 saw it as `[open]` and it couldn't block a held-back topic. A `null` answer is now a skip; the regenerate phase also skips a question still open with a `null` answer, so a second call 5 on this session sees Q-3 as `[skipped]`.
+- **Rejection details.** Replayed with named details (IMPL v0.75): `r1` failed `REF-003` on `npm start`, declared with `F-10`, the README and Dockerfile finding, whose only command evidence is a Dockerfile excerpt, so code. `npm start` is a runner form of `F-2`, the `start` script fact, but `F-2` isn't in `r1`'s support. `r2` failed `REF-001` on `Node.js`, which bare text reads as a file name with a known extension.
+
+Observations, for calibration once all three repositories have run. No calibration item is changed for them yet.
+
+- **The decision route worked.** `r7` was accepted with both commands marked `stated_by_developer`.
+- **`SUP-001`.** It rejected 14 of 42 findings across calls 1–2 (ofetch: 10 of 37), the same pattern each time.
+- **`SUP-003`.** `f11`'s "every 30_000 ms" is a period, not a quantifier. All 4 `SUP-003` rejections across both runs look false.
+- **`SUP-004`.** `f13` cites README text that says "use `npm` to install them", but no directive language was found, so it looks like a gap in the word list.
+- **Absence within a file, second case.** `f20`, "`users.handler.js` throws `CustomError` but doesn't import it", failed `SUP-001`. It may be a real bug in kutt.
+- **`CIT-R01` then `SUP-001`.** `CIT-R01` corrected `f3`'s range, but `SUP-001` rejected `f3` anyway.
+- **Withdraw, not replace.** Expansion withdrew `F-16` and added a new gap rather than using `replace`, the same pattern as ofetch. This time both survived.
+- **Caching.** Analyse sent 79k input tokens and expansion 91k, mostly the same prefix. Estimates ran about 2.1 times the actual cost.
