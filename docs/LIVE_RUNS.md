@@ -73,3 +73,57 @@ Calibration candidates, to weigh once all three development repositories have ru
 Caveat for those runs:
 
 - Neither prompt says the decision must be current. Only current decisions are sent with a `D` alias, so this shouldn't arise; count a `REF-003` or alias rejection on the decision route if it does.
+
+## ses_4c7e4dc7-0c9d-4e7e-addd-0a67d94bad8a · 2026-12-01 · kutt
+
+- Commit: `279b491b53bbd01fbae70f603222526962772061`
+- Model: `claude-opus-5-5`, effort `medium`
+- Call 2: sent
+- Budget: not reached
+- Expansion round: 2 requests, 2 executed
+
+### Sends
+
+| Seq | Call | Attempt | State | Error | Proposed | Accepted | Corrected | Relabelled | Rejected | Input | Output | Cache read | Cache write | Cost |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 14 | analyse | 1 | completed |  | 33 | 19 | 0 | 2 | 14 | 79200 | 7606 | 0 | 0 | $0.4689 |
+| 68 | analyse_expansion | 1 | completed |  | 9 | 7 | 0 | 0 | 2 | 91382 | 3868 | 0 | 0 | $0.4429 |
+| 85 | generate_questions | 1 | completed |  | 8 | 8 | 0 | 0 | 0 | 8978 | 1587 | 0 | 0 | $0.0677 |
+| 103 | recommend | 1 | completed |  | 10 | 7 | 0 | 0 | 3 | 12095 | 4773 | 0 | 0 | $0.1438 |
+| 116 | regenerate_recommendations | 1 | failed | request: http_400 | unknown (no_response) | 0 | 0 | 0 | unknown (no_response) | unknown (no_response) | unknown (no_response) | unknown (no_response) | unknown (no_response) | unknown (usage_unknown:input,output,cacheRead,cacheWrite) |
+
+### By call
+
+| Call | Sends | Retries | Schema failures | Refusals | Truncated | Truncation rate | Corrected citations |
+|---|---|---|---|---|---|---|---|
+| analyse | 1 | 0 | 0 | 0 | 0 | 0.0% | 1 of 48 |
+| analyse_expansion | 1 | 0 | 0 | 0 | 0 | 0.0% | 0 of 10 |
+| generate_questions | 1 | 0 | 0 | 0 | 0 | 0.0% |  |
+| recommend | 1 | 0 | 0 | 0 | 0 | 0.0% |  |
+| regenerate_recommendations | 1 | 0 | 0 | 0 | 0 | 0.0% |  |
+
+### Rejections and corrections by rule
+
+| Call | Rule | Rejected | Corrected | Relabelled |
+|---|---|---|---|---|
+| analyse | CIT-R01 | 0 | 1 | 0 |
+| analyse | GAP-002 | 0 | 0 | 2 |
+| analyse | SUP-001 | 12 | 0 | 0 |
+| analyse | SUP-003 | 1 | 0 | 0 |
+| analyse | SUP-004 | 1 | 0 | 0 |
+| analyse_expansion | SUP-001 | 2 | 0 | 0 |
+| recommend | REC-006 | 1 | 0 | 0 |
+| recommend | REF-001 | 1 | 0 | 0 |
+| recommend | REF-003 | 1 | 0 | 0 |
+
+### Cost
+
+- Estimated before each send, summed: $2.3441
+- Priced from reported usage, summed: $1.1233 + 1 unknown
+- Tokens reported, summed: 209489 + 4 unknown
+- Console spend limit: 1.20 USD, set on 01 Dec 2026
+- Console spend for this run: 1.12 USD
+
+### Across saved runs
+
+- Call 2 ran in 2 of 2 saved sessions where it is known whether it was needed.
