@@ -121,7 +121,7 @@ Caveat for those runs:
 - Estimated before each send, summed: $2.3441
 - Priced from reported usage, summed: $1.1233 + 1 unknown
 - Tokens reported, summed: 209489 + 4 unknown
-- Console spend limit: 1.20 USD, set on 01 Dec 2026
+- Console spend limit: 20 USD, set on 01 Dec 2026
 - Console spend for this run: 1.12 USD
 
 ### Across saved runs
@@ -148,3 +148,6 @@ Observations, for calibration once all three repositories have run. No calibrati
 - **`CIT-R01` then `SUP-001`.** `CIT-R01` corrected `f3`'s range, but `SUP-001` rejected `f3` anyway.
 - **Withdraw, not replace.** Expansion withdrew `F-16` and added a new gap rather than using `replace`, the same pattern as ofetch. This time both survived.
 - **Caching.** Analyse sent 79k input tokens and expansion 91k, mostly the same prefix. Estimates ran about 2.1 times the actual cost.
+- **`REF-001` on plain-text `Node.js`.** `r2` was rejected because bare text read `Node.js` as a path: a word ending in a known extension. Candidate: a plain-text token is a path only if it contains `/` or exactly names a snapshot entry.
+- **A command cited with the wrong finding.** `r1` cited `F-10` for `npm start` instead of `F-2`, the `start` script fact. Rejecting it was correct; count how often this recurs.
+- **Q-3's status.** Q-3 was `[open]` for recommend, and will be `[skipped]` for the regenerate re-run, since a `null` answer now records a skip.
