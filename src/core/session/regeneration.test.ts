@@ -850,6 +850,35 @@ describe("recording a regeneration (IMPL §3.3.6, §4.4.1, §4.4.3, §4.11)", ()
     });
   });
 
+  it("REGEN-003: a revise with no revision is stored as written, a failed revision, then not_reconsidered", () => {
+    const { s, recs, batch } = affected();
+    const { modelCallId } = regenerate(s, batch, {
+      actions: [
+        { target: "R-1", action: "revise", reason: "Narrowed." },
+        { target: "R-2", action: "drop", reason: "Gone." },
+        { target: "R-3", action: "drop", reason: "Gone." },
+        { target: "R-4", action: "drop", reason: "Gone." },
+      ],
+      additions: [],
+      heldBack: [],
+    });
+    const r1 = recs[0]?.recommendationId as string;
+    const history = s.log.revisions("recommendation_revision", r1);
+    expect(history.map((r) => r.status)).toEqual(["valid", "failed_validation", "invalidated"]);
+    expect(history[1]).toMatchObject({
+      producedBy: modelCallId,
+      itemKey: "actions/0",
+      rejectedBy: ["REGEN-003"],
+      // The action exactly as the model wrote it, in the flat form, with no revision.
+      proposed: { target: "R-1", action: "revise", reason: "Narrowed." },
+    });
+    expect(history[2]).toMatchObject({
+      invalidatedReason: "not_reconsidered",
+      revisedBy: modelCallId,
+    });
+    expect(s.log.records.filter((r) => r.type === "failed_item")).toEqual([]);
+  });
+
   it("records additions as new lineages and held-back entries for the call", () => {
     const s = session();
     finding(s);
