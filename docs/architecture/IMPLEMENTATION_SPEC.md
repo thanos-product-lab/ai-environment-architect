@@ -2,8 +2,13 @@
 
 **AI Environment Architect · AI Product Studio**  
 **Date:** 1 December 2026  
-**Version:** 0.80  
+**Version:** 0.81  
 **Status:** Proposed specification. Sections 1–4 are proposed.
+
+### Changes from v0.80
+
+- **Held-back entries after a regeneration (§4.4.2).** The rule already made the current entries a union of call 4's and every later call 5's, so a call 5 that returns no `heldBack`, as the kutt re-run did, erases none of call 4's. It now says so: a regeneration only adds entries, since it is never sent the current ones. A test modelled on the kutt case pins it.
+- **Unresolved items (§4.4.2, §2.8).** The review's "Still unresolved" list is now defined: current gaps no answered question resolves, unresolved conflicts, and skipped, unreached or open questions, derived from records alone. Before, nothing derived it, and DM §10 named only skipped questions, so an unreached question, or a skipped one no held-back topic names, such as the kutt run's Q-3, had no rule putting it in front of the developer.
 
 ### Changes from v0.79
 
@@ -1453,6 +1458,7 @@ Still unresolved (not included in this file)
   [b] Back to recommendations   [q] Save and quit
 ```
 
+- **Still unresolved** lists the unresolved items of §4.4.2 (gaps, unresolved conflicts, and skipped, unreached or open questions), derived from the session's records, never from a model's held-back entries. An unreached question says why: `○ Not asked (question budget): "…"` or `○ Not asked (session ended): "…"`. The counts of unresolved items in §2.9 and §2.10 come from the same list.
 - The diff marks each change with its recommendation number, for example `[R2]`, so every changed line can be traced. The full file view shows the complete proposed content.
 - **Approve** shows a final confirmation with the exact target and content:
 
@@ -2633,7 +2639,14 @@ These are pure functions over the records, in `src/core/session/`. DM §5's "act
 - **Active snapshot:** the latest `snapshot`.
 - **Current findings, conflicts, questions, decisions and recommendations:** the current revisions, as in §4.4.1. Findings and conflicts from an earlier snapshot are not current, so a refresh leaves only the new snapshot's (DM §12). A conflict is current only while all its member findings are, so a conflict with a corrected or earlier-snapshot member is neither aliased nor sent; a question is current only while at least one finding, gap or conflict it resolves is current. These follow from the records, and no record is written for them.
 - **Current held-back entries:** those of the latest completed `recommend` call and of every later completed `regenerate_recommendations` call, while at least one of the entry's blockers still blocks: a current question still `skipped` or `unreached`, or a current conflict still `unresolved`. Entries with the same topic and the same `blockedBy` set are kept once, the earliest.
-- **Current no-change reason:** that of the latest completed `recommend` call, while no recommendation has a current revision.
+
+  A `regenerate_recommendations` call only adds entries: it is never sent the current ones (§3.2.6), so its `heldBack`, empty or not, says nothing about them, and it removes, replaces or edits none. An entry stops being current only when none of its blockers still blocks, or when a later completed `recommend` call starts a new set. So a topic held back by call 4 stays held back through every regeneration until a blocker is answered or resolved; a regeneration that restates it adds an entry, kept once if its topic and `blockedBy` set match.
+- **Unresolved items:** what the review and the end screens list as still unresolved (§2.8–§2.10, DM §10), derived from current records alone, never from model output, in this order, each group in the `seq` order of its records' first revisions:
+  1. every current gap that no current `answered` question resolves (in its `gapIds` or `findingIds`);
+  2. every current conflict that is `unresolved`;
+  3. every current question that is `skipped`, `unreached`, with its `unreachedReason`, or still `open`.
+
+  An item is listed whether or not a held-back entry names it: held-back entries are model output, and a skipped question that no topic names, such as the kutt run's Q-3, must still reach the developer. Held-back topics are shown beside the list, never in place of it.- **Current no-change reason:** that of the latest completed `recommend` call, while no recommendation has a current revision.
 - **Current selections:** the latest `selection` per `recommendationId`. A selection, `accepted` or `rejected`, counts only while the revision it names is the current revision of its recommendation. Otherwise the recommendation is pending, without any selection being written for the developer (DM §9.2). A recommendation with no current revision has no current selection and is not shown for selection.
 - **Clashes:** given the bytes of the active snapshot's destination, which must hash to its `hash` (none when it isn't present), every pair of current accepted selections that DM §9.1 makes exclusive, with the reason accepting would give: `same_block`, or `section` with the recommendation that removes the section. Pairs are in the order of the recommendations' current revisions. Final review is blocked while there is one (§2.7). Nothing is written, and a clash is not a load error (§4.9).
 - **Target resolution:** in the active snapshot, a recommendation revision's target resolves to the block with the same ID and hash, otherwise to the only block with that hash. This re-anchoring is derived and never written (DM §12). After a refresh, before anything else uses the recommendations, code appends a `target_changed` invalidation for every current revision whose target resolves to no block, or that no longer passes `REC-002`'s destination rule or `REC-003` alone with its target resolved (§3.3.6).

@@ -1,8 +1,8 @@
 # Domain Model
 
 **AI Environment Architect · AI Product Studio**  
-**Date:** 27 November 2026  
-**Version:** 0.35 — consolidated specification  
+**Date:** 3 December 2026  
+**Version:** 0.36 — consolidated specification  
 **Status:** Proposed specification for the first implementation slice. Not implemented code.
 
 **Supersedes:** the earlier Data Model and Review Decisions v0.1 and Domain Model v0.2 design drafts, which are not kept in this repository. This is the single authoritative domain model.
@@ -10,6 +10,10 @@
 **Authorities:** [Product Thesis](../product/PRODUCT_THESIS.md) v0.1, [Product Evaluation Requirements](../product/EVALUATION_REQUIREMENTS.md) (5 October 2026), [ADR 0001: Standalone TypeScript CLI](../decisions/0001-standalone-typescript-cli.md) (5 October 2026). The evaluation requirements are a product-facing document outside the frozen evaluation materials; their export requirements are adopted directly in §14.
 
 **Companion:** [Implementation Specification](IMPLEMENTATION_SPEC.md).
+
+### Changes from v0.35
+
+- **Unresolved items at review (§10).** The review lists unreached questions as well as skipped ones, derived from records, whether or not a held-back entry names them ([`IMPLEMENTATION_SPEC.md`](IMPLEMENTATION_SPEC.md) v0.81).
 
 ### Changes from v0.34
 
@@ -583,7 +587,7 @@ If assembly fails, no artifact revision is created. When every accepted revision
 | `outcome` | `approved`, `rejected` |
 | `actor`, `reviewedAt`, `comment?` | |
 
-The review screen shows the full proposed file, the diff from the original, and, for each change, its recommendation, rationale and support. It also lists unresolved gaps, conflicts and skipped questions.
+The review screen shows the full proposed file, the diff from the original, and, for each change, its recommendation, rationale and support. It also lists unresolved gaps, conflicts, and skipped and unreached questions, derived from the session's records, whether or not a held-back entry names them ([`IMPLEMENTATION_SPEC.md`](IMPLEMENTATION_SPEC.md) §4.4.2, "Unresolved items").
 
 An approval is usable only while all of these hold:
 

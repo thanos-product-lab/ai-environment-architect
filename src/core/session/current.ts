@@ -283,6 +283,67 @@ function sameSet(ids: readonly string[], set: ReadonlySet<string>): boolean {
 
 // --- Stage, status, outcome and completeness (§4.4.2) ----------------------------------------
 
+/** One item the review lists as still unresolved (§4.4.2 "Unresolved items", §2.8, DM §10). */
+export type UnresolvedItem =
+  | { readonly kind: "gap"; readonly id: string; readonly record: Revised<"finding"> }
+  | { readonly kind: "conflict"; readonly id: string; readonly record: Revised<"conflict"> }
+  | {
+      readonly kind: "question";
+      readonly id: string;
+      readonly status: "open" | "skipped" | "unreached";
+      readonly unreachedReason?: "session_ended" | "budget";
+      readonly record: Revised<"question">;
+    };
+
+/**
+ * What is still unresolved, from current records alone, never from model output: gaps no
+ * answered question resolves, unresolved conflicts, then skipped, unreached or open questions,
+ * each group in the `seq` order of its first revisions. A question is listed whether or not a
+ * held-back entry names it.
+ */
+export function unresolvedItems(records: readonly SessionRecord[]): UnresolvedItem[] {
+  const state = currentState(records);
+  const first = new Map<string, number>();
+  for (const record of records) {
+    const id = lineageOf(record);
+    if (id !== undefined && !first.has(id)) first.set(id, record.seq);
+  }
+  const bySeq =
+    <T>(id: (item: T) => string) =>
+    (a: T, b: T) =>
+      (first.get(id(a)) ?? 0) - (first.get(id(b)) ?? 0);
+  const questions = [...state.questions.values()];
+  const answered = new Set(
+    questions.filter((q) => q.status === "answered").flatMap((q) => [...q.gapIds, ...q.findingIds]),
+  );
+  const gaps = [...state.findings.values()]
+    .filter((f) => f.kind === "gap" && !answered.has(f.findingId))
+    .sort(bySeq((f) => f.findingId))
+    .map((record): UnresolvedItem => ({ kind: "gap", id: record.findingId, record }));
+  const conflicts = [...state.conflicts.values()]
+    .filter((c) => c.status === "unresolved")
+    .sort(bySeq((c) => c.conflictId))
+    .map((record): UnresolvedItem => ({ kind: "conflict", id: record.conflictId, record }));
+  const open = questions
+    .filter(
+      (q): q is typeof q & { status: "open" | "skipped" | "unreached" } =>
+        q.status === "open" || q.status === "skipped" || q.status === "unreached",
+    )
+    .sort(bySeq((q) => q.questionId))
+    .map(
+      (record): UnresolvedItem => ({
+        kind: "question",
+        id: record.questionId,
+        status: record.status,
+        ...(record.unreachedReason === undefined
+          ? {}
+          : { unreachedReason: record.unreachedReason }),
+        record,
+      }),
+    );
+  return [...gaps, ...conflicts, ...open];
+}
+
 type SessionState = RecordOf<"session_state">;
 
 export interface SessionProgress {

@@ -7,7 +7,7 @@ import { createAliasTable } from "../validation/aliases.js";
 import { coverageIndex } from "../validation/coverage.js";
 import { type RecommendContext, validateRecommend } from "../validation/recommend.js";
 import { anchorablePaths } from "../validation/support.js";
-import { currentState } from "./current.js";
+import { currentState, unresolvedItems } from "./current.js";
 import type { Revised, SessionLog } from "./log.js";
 import { recordRecommend } from "./recommendations.js";
 import type { RecordOf } from "./records.js";
@@ -74,6 +74,22 @@ function question(log: SessionLog, findingId: string, status: "skipped" | "answe
     options: [],
     scope: { kind: "repository" },
     status,
+  });
+}
+
+function unreachedQuestion(log: SessionLog, findingId: string) {
+  return log.start({
+    type: "question",
+    producedBy: "call_0001",
+    prompt: "Not asked?",
+    reason: "Beyond the budget.",
+    findingIds: [findingId],
+    conflictIds: [],
+    gapIds: [],
+    options: [],
+    scope: { kind: "repository" },
+    status: "unreached",
+    unreachedReason: "budget",
   });
 }
 
@@ -194,6 +210,7 @@ function scenario() {
     log,
     code,
     script,
+    other,
     skipped,
     answered,
     typecheck,
@@ -433,6 +450,33 @@ describe("current held-back entries and no-change reason (IMPL §4.4.2)", () => 
     expect(currentState(s.log.records).heldBack.map((h) => h.id)).toEqual([kept.id, later.id]);
   });
 
+  it("a regeneration that returns no entries erases none of call 4's; one it returns is added", () => {
+    // The kutt re-run: call 4 held back three topics blocked by unreached questions, and call 5,
+    // which is never sent the current entries, returned `heldBack: []`.
+    const s = scenario();
+    const unreached = ["CustomError", "mail texts", "MAIL_ENABLED"].map((topic) => ({
+      topic,
+      question: unreachedQuestion(s.log, s.other.finding.findingId),
+    }));
+    const recommend = completedRecommendCall(s.log);
+    const held = unreached.map(({ topic, question }) =>
+      entry(s.log, recommend, topic, [question.questionId]),
+    );
+    const failed = s.log.start(callDraft({ purpose: "regenerate_recommendations" }));
+    s.log.revise("model_call", failed.modelCallId, {
+      ...completedCall(),
+      state: "failed",
+    } as never);
+    completedRecommendCall(s.log, "regenerate_recommendations");
+    expect(currentState(s.log.records).heldBack.map((h) => h.id)).toEqual(held.map((h) => h.id));
+    const regen = completedRecommendCall(s.log, "regenerate_recommendations");
+    const added = entry(s.log, regen, "skipped branch", [s.skipped.questionId]);
+    expect(currentState(s.log.records).heldBack.map((h) => h.id)).toEqual([
+      ...held.map((h) => h.id),
+      added.id,
+    ]);
+  });
+
   it("keeps an entry only while a blocker still blocks", () => {
     const s = scenario();
     const call = completedRecommendCall(s.log);
@@ -531,5 +575,75 @@ describe("current held-back entries and no-change reason (IMPL §4.4.2)", () => 
       status: "valid",
     });
     expect(currentState(s.log.records).noChangeReason).toBeUndefined();
+  });
+});
+
+describe("unresolved items (IMPL §4.4.2, §2.8; DM §10)", () => {
+  function gap(log: SessionLog, snapshotId: string, statement: string) {
+    return log.start({
+      type: "finding",
+      snapshotId,
+      producedBy: "deterministic",
+      status: "active",
+      kind: "gap",
+      statement,
+      gapType: "no_command",
+      relatedPaths: ["package.json"],
+      coverage: { state: "inspected" },
+      evidenceIds: [],
+    } as never) as Revised<"finding">;
+  }
+
+  it("lists a skipped question no held-back topic names, from records, not model output", () => {
+    // The kutt run's Q-3: skipped, and named by none of call 4's or call 5's entries.
+    const s = scenario();
+    const unreached = unreachedQuestion(s.log, s.other.finding.findingId);
+    const call = completedRecommendCall(s.log);
+    s.log.append({
+      type: "held_back",
+      topic: "Mail texts",
+      blockedBy: [unreached.questionId],
+      modelCallId: call,
+    });
+    completedRecommendCall(s.log, "regenerate_recommendations");
+    const items = unresolvedItems(s.log.records);
+    expect(items.map((i) => [i.kind, i.id])).toEqual([
+      ["question", s.skipped.questionId],
+      ["question", unreached.questionId],
+    ]);
+    expect(items[1]).toMatchObject({ status: "unreached", unreachedReason: "budget" });
+  });
+
+  it("lists unresolved gaps, then unresolved conflicts, then questions, leaving out what is resolved", () => {
+    const s = scenario();
+    const snapshotId = s.log.records.find((r) => r.type === "snapshot")?.id as string;
+    const open = gap(s.log, snapshotId, "No lint command was found.");
+    const answeredGap = gap(s.log, snapshotId, "No build command was found.");
+    const asked = s.log.start({
+      type: "question",
+      producedBy: "call_0001",
+      prompt: "How is it built?",
+      reason: "Unclear.",
+      findingIds: [],
+      conflictIds: [],
+      gapIds: [answeredGap.findingId],
+      options: [],
+      scope: { kind: "repository" },
+      status: "answered",
+    });
+    const conflict = s.log.start({
+      type: "conflict",
+      snapshotId,
+      producedBy: "call_0001",
+      findingIds: [s.code.finding.findingId, s.script.finding.findingId],
+      description: "They disagree.",
+      status: "unresolved",
+    });
+    expect(unresolvedItems(s.log.records).map((i) => [i.kind, i.id])).toEqual([
+      ["gap", open.findingId],
+      ["conflict", conflict.conflictId],
+      ["question", s.skipped.questionId],
+    ]);
+    void asked;
   });
 });
