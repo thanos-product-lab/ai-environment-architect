@@ -11972,6 +11972,1024 @@
       },
       "validationEvents": [],
       "validatorVersion": "validate/0.20.0"
+    },
+    {
+      "conflictIds": [],
+      "createdAt": "2026-12-03T20:51:35.215Z",
+      "findingIds": [],
+      "gapIds": [
+        "fnd_3543d6e1-156a-49d1-93b0-743c3cc03c4b"
+      ],
+      "id": "qr_79db4cc0-b51d-46c7-9bfc-fdab5b353b48",
+      "options": [
+        {
+          "label": "`develop`"
+        },
+        {
+          "label": "`main`"
+        }
+      ],
+      "producedBy": "call_45536549-a887-49ed-9217-f8e846ec6090",
+      "prompt": "Which branch should pull requests target: `develop` or `main`?",
+      "questionId": "q_8670ac51-38da-4f49-b6d0-3c3ed0613e55",
+      "reason": "The Contributing section names no target branch. CI builds the development image from `develop` and the main image from `main`, so the PR convention is unclear.",
+      "revision": 2,
+      "scope": {
+        "kind": "repository"
+      },
+      "seq": 118,
+      "status": "skipped",
+      "supersedes": [
+        "qr_e946e385-04b1-4a42-bf2c-7c5c3bf52345"
+      ],
+      "type": "question"
+    },
+    {
+      "aliases": {
+        "call": "regenerate_recommendations",
+        "entries": [
+          {
+            "alias": "F-1",
+            "kind": "F",
+            "target": {
+              "kind": "record",
+              "recordId": "fndr_3002e852-e11e-4d23-a5ad-e780179088df"
+            }
+          },
+          {
+            "alias": "F-2",
+            "kind": "F",
+            "target": {
+              "kind": "record",
+              "recordId": "fndr_f838f959-ac48-46c7-92b7-16a0568eb529"
+            }
+          },
+          {
+            "alias": "F-3",
+            "kind": "F",
+            "target": {
+              "kind": "record",
+              "recordId": "fndr_0988813f-2a07-40b8-a6cb-7aa525ae6dec"
+            }
+          },
+          {
+            "alias": "F-4",
+            "kind": "F",
+            "target": {
+              "kind": "record",
+              "recordId": "fndr_39ca8b1d-a25a-40c8-87ba-cab1f3a66d9c"
+            }
+          },
+          {
+            "alias": "F-5",
+            "kind": "F",
+            "target": {
+              "kind": "record",
+              "recordId": "fndr_339151e5-8373-436e-bc03-4b28085d093c"
+            }
+          },
+          {
+            "alias": "F-6",
+            "kind": "F",
+            "target": {
+              "kind": "record",
+              "recordId": "fndr_26bec3ae-39df-43e0-bb74-aab4cc7ae9f1"
+            }
+          },
+          {
+            "alias": "F-7",
+            "kind": "F",
+            "target": {
+              "kind": "record",
+              "recordId": "fndr_712e11b0-fe52-494c-9088-6201da78c0b8"
+            }
+          },
+          {
+            "alias": "F-8",
+            "kind": "F",
+            "target": {
+              "kind": "record",
+              "recordId": "fndr_d3e14f63-9fd8-4770-9b8b-1f33cc81a29a"
+            }
+          },
+          {
+            "alias": "F-9",
+            "kind": "F",
+            "target": {
+              "kind": "record",
+              "recordId": "fndr_58e14895-e876-4190-b5ec-cb4fcb6f09a2"
+            }
+          },
+          {
+            "alias": "F-10",
+            "kind": "F",
+            "target": {
+              "kind": "record",
+              "recordId": "fndr_3b3967a9-fe82-4300-8b13-f39da688ca58"
+            }
+          },
+          {
+            "alias": "F-11",
+            "kind": "F",
+            "target": {
+              "kind": "record",
+              "recordId": "fndr_35d10546-2d74-4768-b6d4-f1cfc1eb1637"
+            }
+          },
+          {
+            "alias": "F-12",
+            "kind": "F",
+            "target": {
+              "kind": "record",
+              "recordId": "fndr_ffcf9ec9-9e35-4035-be3e-54842b8755da"
+            }
+          },
+          {
+            "alias": "F-13",
+            "kind": "F",
+            "target": {
+              "kind": "record",
+              "recordId": "fndr_93068423-b173-475e-a3e8-d872f4cb74c8"
+            }
+          },
+          {
+            "alias": "F-14",
+            "kind": "F",
+            "target": {
+              "kind": "record",
+              "recordId": "fndr_d5cf1789-ccf7-4a66-b31d-ef19b1609497"
+            }
+          },
+          {
+            "alias": "F-15",
+            "kind": "F",
+            "target": {
+              "kind": "record",
+              "recordId": "fndr_33663984-0843-474d-b18e-3817a5477529"
+            }
+          },
+          {
+            "alias": "F-16",
+            "kind": "F",
+            "target": {
+              "kind": "record",
+              "recordId": "fndr_243fd82c-d8d6-40e6-b3b0-4d931ca38098"
+            }
+          },
+          {
+            "alias": "F-17",
+            "kind": "F",
+            "target": {
+              "kind": "record",
+              "recordId": "fndr_467369e6-b113-48de-8d35-0cd9ea5725cc"
+            }
+          },
+          {
+            "alias": "F-18",
+            "kind": "F",
+            "target": {
+              "kind": "record",
+              "recordId": "fndr_61f26035-0e2b-4d40-bc45-486f6b5dc2a3"
+            }
+          },
+          {
+            "alias": "F-19",
+            "kind": "F",
+            "target": {
+              "kind": "record",
+              "recordId": "fndr_1aaf18c4-089a-47a0-b3f9-a37e50ccfbe7"
+            }
+          },
+          {
+            "alias": "F-20",
+            "kind": "F",
+            "target": {
+              "kind": "record",
+              "recordId": "fndr_c9c2fbe1-71de-4a2f-811e-57b1c0c6b8af"
+            }
+          },
+          {
+            "alias": "F-21",
+            "kind": "F",
+            "target": {
+              "kind": "record",
+              "recordId": "fndr_12d7d097-df74-4655-b7bc-32d19df0a228"
+            }
+          },
+          {
+            "alias": "F-22",
+            "kind": "F",
+            "target": {
+              "kind": "record",
+              "recordId": "fndr_09a9e2a0-190d-4ed3-97c3-6cc72d86dcb7"
+            }
+          },
+          {
+            "alias": "F-23",
+            "kind": "F",
+            "target": {
+              "kind": "record",
+              "recordId": "fndr_0cedf75c-b1b2-458e-8107-20942164ab9a"
+            }
+          },
+          {
+            "alias": "F-24",
+            "kind": "F",
+            "target": {
+              "kind": "record",
+              "recordId": "fndr_c9fc04e2-1d24-4f58-9a8f-6011bd0a87d6"
+            }
+          },
+          {
+            "alias": "C-1",
+            "kind": "C",
+            "target": {
+              "kind": "record",
+              "recordId": "confr_43fe3715-2bf5-47a2-859e-7e1b1fd229e0"
+            }
+          },
+          {
+            "alias": "Q-1",
+            "kind": "Q",
+            "target": {
+              "kind": "record",
+              "recordId": "qr_af2e25a0-6d0a-49c8-9d3c-62159985eee6"
+            }
+          },
+          {
+            "alias": "Q-2",
+            "kind": "Q",
+            "target": {
+              "kind": "record",
+              "recordId": "qr_0b3d94e8-c470-4186-9940-a01429fbcad5"
+            }
+          },
+          {
+            "alias": "Q-3",
+            "kind": "Q",
+            "target": {
+              "kind": "record",
+              "recordId": "qr_79db4cc0-b51d-46c7-9bfc-fdab5b353b48"
+            }
+          },
+          {
+            "alias": "Q-4",
+            "kind": "Q",
+            "target": {
+              "kind": "record",
+              "recordId": "qr_70d02bd8-0343-4526-804e-daa0c40d5c16"
+            }
+          },
+          {
+            "alias": "Q-5",
+            "kind": "Q",
+            "target": {
+              "kind": "record",
+              "recordId": "qr_d71e28ec-0cd9-41d0-b3c6-d90df32a9d90"
+            }
+          },
+          {
+            "alias": "Q-6",
+            "kind": "Q",
+            "target": {
+              "kind": "record",
+              "recordId": "qr_baade31c-8b90-4d88-9c99-c495d5c33131"
+            }
+          },
+          {
+            "alias": "Q-7",
+            "kind": "Q",
+            "target": {
+              "kind": "record",
+              "recordId": "qr_cd8ffbac-1cd7-410f-ab53-d00d992c0d62"
+            }
+          },
+          {
+            "alias": "Q-8",
+            "kind": "Q",
+            "target": {
+              "kind": "record",
+              "recordId": "qr_48181567-0400-46cd-8adb-49242ae19c5b"
+            }
+          },
+          {
+            "alias": "D-1",
+            "kind": "D",
+            "target": {
+              "kind": "record",
+              "recordId": "dec_05dee36d-943b-4f8e-bd4f-f0e630da9bd7"
+            }
+          },
+          {
+            "alias": "D-2",
+            "kind": "D",
+            "target": {
+              "kind": "record",
+              "recordId": "dec_bb0c4a0c-cd5f-40e6-891c-3bcbe5b2c73f"
+            }
+          },
+          {
+            "alias": "D-3",
+            "kind": "D",
+            "target": {
+              "kind": "record",
+              "recordId": "dec_446aa856-b342-4733-b7fc-e8059a31debf"
+            }
+          },
+          {
+            "alias": "D-4",
+            "kind": "D",
+            "target": {
+              "kind": "record",
+              "recordId": "dec_975af8d8-44f5-43ba-a56b-41921df3e081"
+            }
+          },
+          {
+            "alias": "R-1",
+            "kind": "R",
+            "target": {
+              "kind": "record",
+              "recordId": "rrev_44c006bd-7be0-4e0b-9413-874e79cd7f93"
+            }
+          }
+        ]
+      },
+      "apiVersion": "2026-10-21",
+      "attempt": 1,
+      "budget": {
+        "maxCostUsd": 5,
+        "spentCostUsd": {
+          "state": "known",
+          "value": 1.500748
+        },
+        "spentTokens": {
+          "state": "known",
+          "value": 239851
+        }
+      },
+      "createdAt": "2026-12-03T20:51:35.910Z",
+      "detectorVersion": "references/1.3.0",
+      "estimatedCost": {
+        "state": "known",
+        "value": 0.374328
+      },
+      "estimatedTokens": {
+        "state": "known",
+        "value": 29582
+      },
+      "id": "callr_516c28e2-1b9b-49ec-ab8c-b7ae8ab7af50",
+      "inputManifest": {
+        "algorithmVersion": "context-select/1.10.0",
+        "budget": {
+          "initialContextBytes": 310000,
+          "usedBytes": 18826
+        },
+        "contextHash": "sha256:71c4622c5f93b6169dc9386f78c0e75a905a6c8df6d1af0089efd9319d6fb075",
+        "declarationPatternsVersion": "declarations/1.0.0",
+        "excluded": [
+          {
+            "path": ".git",
+            "rule": ".git"
+          },
+          {
+            "path": "package-lock.json",
+            "rule": "package-lock.json"
+          },
+          {
+            "path": "static/fonts/nunito-variable.woff2",
+            "rule": "*.woff2"
+          },
+          {
+            "path": "static/images/card.png",
+            "rule": "*.png"
+          },
+          {
+            "path": "static/images/favicon-16x16.png",
+            "rule": "*.png"
+          },
+          {
+            "path": "static/images/favicon-196x196.png",
+            "rule": "*.png"
+          },
+          {
+            "path": "static/images/favicon-32x32.png",
+            "rule": "*.png"
+          },
+          {
+            "path": "static/images/favicon.ico",
+            "rule": "*.ico"
+          },
+          {
+            "path": "static/images/logo.png",
+            "rule": "*.png"
+          },
+          {
+            "path": "static/libs/chart.min.js",
+            "rule": "*.min.js"
+          },
+          {
+            "path": "static/libs/htmx.min.js",
+            "rule": "*.min.js"
+          },
+          {
+            "path": "static/libs/qrcode.min.js",
+            "rule": "*.min.js"
+          }
+        ],
+        "expansion": null,
+        "ignoreRules": {
+          "state": "applied"
+        },
+        "ignored": [],
+        "items": [],
+        "knownFacts": {
+          "capBytes": 10000,
+          "facts": 5,
+          "leftOut": 0,
+          "usedBytes": 0
+        },
+        "manifestVersion": 2,
+        "retainedInputRef": "inputs/sha256-0a6df29f5b4f8fcd77f3aaa6b2bcd23f8601dfd64da0881113cd75d6bb929eba.json",
+        "secretRulesVersion": "secret-scan/1.1.0",
+        "settingsHash": "sha256:1136bfa8a0b9e99e9af35827fe20978841ea989aef9b74ac84724fca61145868",
+        "skipped": [],
+        "snapshotId": "snap_6af3fa5d-0edd-4c11-aa8f-ca7b0b1e965e",
+        "tiers": [
+          {
+            "capBytes": 20000,
+            "tier": 4,
+            "treeDepth": 4,
+            "usedBytes": 3260
+          }
+        ],
+        "tokenCheck": {
+          "contextLimit": 1000000,
+          "inputTokens": 13582,
+          "method": "provider_count",
+          "model": "claude-opus-5-5",
+          "reductions": [],
+          "reservedOutputTokens": 16000
+        }
+      },
+      "modelCallId": "call_46433595-f070-49d9-b4ff-f3ec44b7cecc",
+      "priceTable": {
+        "date": "2026-11-15",
+        "version": "prices/1.0.0"
+      },
+      "promptHash": "sha256:bc5075055757a25e7f8d533bbe8194648a390ceecdcd8eaa5ce3bd4a87b79687",
+      "promptVersion": "1.0.2",
+      "purpose": "regenerate_recommendations",
+      "requestedModel": "claude-opus-5-5",
+      "retainedInputRef": "inputs/sha256-0a6df29f5b4f8fcd77f3aaa6b2bcd23f8601dfd64da0881113cd75d6bb929eba.json",
+      "revision": 1,
+      "schemaHash": "sha256:d57a773827d9b895674c9283940514fe539f6dc5c3519e32bc1afbfa508692f6",
+      "schemaVersion": "regenerate_recommendations/1.2.0",
+      "seq": 119,
+      "startedAt": "2026-12-03T20:51:35.910Z",
+      "state": "started",
+      "type": "model_call",
+      "validatorVersion": "validate/0.23.0"
+    },
+    {
+      "aliases": {
+        "call": "regenerate_recommendations",
+        "entries": [
+          {
+            "alias": "F-1",
+            "kind": "F",
+            "target": {
+              "kind": "record",
+              "recordId": "fndr_3002e852-e11e-4d23-a5ad-e780179088df"
+            }
+          },
+          {
+            "alias": "F-2",
+            "kind": "F",
+            "target": {
+              "kind": "record",
+              "recordId": "fndr_f838f959-ac48-46c7-92b7-16a0568eb529"
+            }
+          },
+          {
+            "alias": "F-3",
+            "kind": "F",
+            "target": {
+              "kind": "record",
+              "recordId": "fndr_0988813f-2a07-40b8-a6cb-7aa525ae6dec"
+            }
+          },
+          {
+            "alias": "F-4",
+            "kind": "F",
+            "target": {
+              "kind": "record",
+              "recordId": "fndr_39ca8b1d-a25a-40c8-87ba-cab1f3a66d9c"
+            }
+          },
+          {
+            "alias": "F-5",
+            "kind": "F",
+            "target": {
+              "kind": "record",
+              "recordId": "fndr_339151e5-8373-436e-bc03-4b28085d093c"
+            }
+          },
+          {
+            "alias": "F-6",
+            "kind": "F",
+            "target": {
+              "kind": "record",
+              "recordId": "fndr_26bec3ae-39df-43e0-bb74-aab4cc7ae9f1"
+            }
+          },
+          {
+            "alias": "F-7",
+            "kind": "F",
+            "target": {
+              "kind": "record",
+              "recordId": "fndr_712e11b0-fe52-494c-9088-6201da78c0b8"
+            }
+          },
+          {
+            "alias": "F-8",
+            "kind": "F",
+            "target": {
+              "kind": "record",
+              "recordId": "fndr_d3e14f63-9fd8-4770-9b8b-1f33cc81a29a"
+            }
+          },
+          {
+            "alias": "F-9",
+            "kind": "F",
+            "target": {
+              "kind": "record",
+              "recordId": "fndr_58e14895-e876-4190-b5ec-cb4fcb6f09a2"
+            }
+          },
+          {
+            "alias": "F-10",
+            "kind": "F",
+            "target": {
+              "kind": "record",
+              "recordId": "fndr_3b3967a9-fe82-4300-8b13-f39da688ca58"
+            }
+          },
+          {
+            "alias": "F-11",
+            "kind": "F",
+            "target": {
+              "kind": "record",
+              "recordId": "fndr_35d10546-2d74-4768-b6d4-f1cfc1eb1637"
+            }
+          },
+          {
+            "alias": "F-12",
+            "kind": "F",
+            "target": {
+              "kind": "record",
+              "recordId": "fndr_ffcf9ec9-9e35-4035-be3e-54842b8755da"
+            }
+          },
+          {
+            "alias": "F-13",
+            "kind": "F",
+            "target": {
+              "kind": "record",
+              "recordId": "fndr_93068423-b173-475e-a3e8-d872f4cb74c8"
+            }
+          },
+          {
+            "alias": "F-14",
+            "kind": "F",
+            "target": {
+              "kind": "record",
+              "recordId": "fndr_d5cf1789-ccf7-4a66-b31d-ef19b1609497"
+            }
+          },
+          {
+            "alias": "F-15",
+            "kind": "F",
+            "target": {
+              "kind": "record",
+              "recordId": "fndr_33663984-0843-474d-b18e-3817a5477529"
+            }
+          },
+          {
+            "alias": "F-16",
+            "kind": "F",
+            "target": {
+              "kind": "record",
+              "recordId": "fndr_243fd82c-d8d6-40e6-b3b0-4d931ca38098"
+            }
+          },
+          {
+            "alias": "F-17",
+            "kind": "F",
+            "target": {
+              "kind": "record",
+              "recordId": "fndr_467369e6-b113-48de-8d35-0cd9ea5725cc"
+            }
+          },
+          {
+            "alias": "F-18",
+            "kind": "F",
+            "target": {
+              "kind": "record",
+              "recordId": "fndr_61f26035-0e2b-4d40-bc45-486f6b5dc2a3"
+            }
+          },
+          {
+            "alias": "F-19",
+            "kind": "F",
+            "target": {
+              "kind": "record",
+              "recordId": "fndr_1aaf18c4-089a-47a0-b3f9-a37e50ccfbe7"
+            }
+          },
+          {
+            "alias": "F-20",
+            "kind": "F",
+            "target": {
+              "kind": "record",
+              "recordId": "fndr_c9c2fbe1-71de-4a2f-811e-57b1c0c6b8af"
+            }
+          },
+          {
+            "alias": "F-21",
+            "kind": "F",
+            "target": {
+              "kind": "record",
+              "recordId": "fndr_12d7d097-df74-4655-b7bc-32d19df0a228"
+            }
+          },
+          {
+            "alias": "F-22",
+            "kind": "F",
+            "target": {
+              "kind": "record",
+              "recordId": "fndr_09a9e2a0-190d-4ed3-97c3-6cc72d86dcb7"
+            }
+          },
+          {
+            "alias": "F-23",
+            "kind": "F",
+            "target": {
+              "kind": "record",
+              "recordId": "fndr_0cedf75c-b1b2-458e-8107-20942164ab9a"
+            }
+          },
+          {
+            "alias": "F-24",
+            "kind": "F",
+            "target": {
+              "kind": "record",
+              "recordId": "fndr_c9fc04e2-1d24-4f58-9a8f-6011bd0a87d6"
+            }
+          },
+          {
+            "alias": "C-1",
+            "kind": "C",
+            "target": {
+              "kind": "record",
+              "recordId": "confr_43fe3715-2bf5-47a2-859e-7e1b1fd229e0"
+            }
+          },
+          {
+            "alias": "Q-1",
+            "kind": "Q",
+            "target": {
+              "kind": "record",
+              "recordId": "qr_af2e25a0-6d0a-49c8-9d3c-62159985eee6"
+            }
+          },
+          {
+            "alias": "Q-2",
+            "kind": "Q",
+            "target": {
+              "kind": "record",
+              "recordId": "qr_0b3d94e8-c470-4186-9940-a01429fbcad5"
+            }
+          },
+          {
+            "alias": "Q-3",
+            "kind": "Q",
+            "target": {
+              "kind": "record",
+              "recordId": "qr_79db4cc0-b51d-46c7-9bfc-fdab5b353b48"
+            }
+          },
+          {
+            "alias": "Q-4",
+            "kind": "Q",
+            "target": {
+              "kind": "record",
+              "recordId": "qr_70d02bd8-0343-4526-804e-daa0c40d5c16"
+            }
+          },
+          {
+            "alias": "Q-5",
+            "kind": "Q",
+            "target": {
+              "kind": "record",
+              "recordId": "qr_d71e28ec-0cd9-41d0-b3c6-d90df32a9d90"
+            }
+          },
+          {
+            "alias": "Q-6",
+            "kind": "Q",
+            "target": {
+              "kind": "record",
+              "recordId": "qr_baade31c-8b90-4d88-9c99-c495d5c33131"
+            }
+          },
+          {
+            "alias": "Q-7",
+            "kind": "Q",
+            "target": {
+              "kind": "record",
+              "recordId": "qr_cd8ffbac-1cd7-410f-ab53-d00d992c0d62"
+            }
+          },
+          {
+            "alias": "Q-8",
+            "kind": "Q",
+            "target": {
+              "kind": "record",
+              "recordId": "qr_48181567-0400-46cd-8adb-49242ae19c5b"
+            }
+          },
+          {
+            "alias": "D-1",
+            "kind": "D",
+            "target": {
+              "kind": "record",
+              "recordId": "dec_05dee36d-943b-4f8e-bd4f-f0e630da9bd7"
+            }
+          },
+          {
+            "alias": "D-2",
+            "kind": "D",
+            "target": {
+              "kind": "record",
+              "recordId": "dec_bb0c4a0c-cd5f-40e6-891c-3bcbe5b2c73f"
+            }
+          },
+          {
+            "alias": "D-3",
+            "kind": "D",
+            "target": {
+              "kind": "record",
+              "recordId": "dec_446aa856-b342-4733-b7fc-e8059a31debf"
+            }
+          },
+          {
+            "alias": "D-4",
+            "kind": "D",
+            "target": {
+              "kind": "record",
+              "recordId": "dec_975af8d8-44f5-43ba-a56b-41921df3e081"
+            }
+          },
+          {
+            "alias": "R-1",
+            "kind": "R",
+            "target": {
+              "kind": "record",
+              "recordId": "rrev_44c006bd-7be0-4e0b-9413-874e79cd7f93"
+            }
+          }
+        ]
+      },
+      "apiVersion": "2026-10-21",
+      "attempt": 1,
+      "budget": {
+        "maxCostUsd": 5,
+        "spentCostUsd": {
+          "state": "known",
+          "value": 1.500748
+        },
+        "spentTokens": {
+          "state": "known",
+          "value": 239851
+        }
+      },
+      "cost": {
+        "state": "known",
+        "value": {
+          "amount": 0.068168,
+          "basis": "estimated",
+          "currency": "USD"
+        }
+      },
+      "counts": {
+        "accepted": 1,
+        "corrected": 0,
+        "proposed": {
+          "state": "known",
+          "value": 1
+        },
+        "rejectedByRule": {},
+        "relabelled": 0
+      },
+      "createdAt": "2026-12-03T20:51:46.368Z",
+      "detectorVersion": "references/1.3.0",
+      "durationMs": {
+        "state": "known",
+        "value": 10445
+      },
+      "endedAt": {
+        "state": "known",
+        "value": "2026-12-03T20:51:46.355Z"
+      },
+      "estimatedCost": {
+        "state": "known",
+        "value": 0.374328
+      },
+      "estimatedTokens": {
+        "state": "known",
+        "value": 29582
+      },
+      "id": "callr_d0e89315-e907-4697-8336-56b259b6ce09",
+      "inputManifest": {
+        "algorithmVersion": "context-select/1.10.0",
+        "budget": {
+          "initialContextBytes": 310000,
+          "usedBytes": 18826
+        },
+        "contextHash": "sha256:71c4622c5f93b6169dc9386f78c0e75a905a6c8df6d1af0089efd9319d6fb075",
+        "declarationPatternsVersion": "declarations/1.0.0",
+        "excluded": [
+          {
+            "path": ".git",
+            "rule": ".git"
+          },
+          {
+            "path": "package-lock.json",
+            "rule": "package-lock.json"
+          },
+          {
+            "path": "static/fonts/nunito-variable.woff2",
+            "rule": "*.woff2"
+          },
+          {
+            "path": "static/images/card.png",
+            "rule": "*.png"
+          },
+          {
+            "path": "static/images/favicon-16x16.png",
+            "rule": "*.png"
+          },
+          {
+            "path": "static/images/favicon-196x196.png",
+            "rule": "*.png"
+          },
+          {
+            "path": "static/images/favicon-32x32.png",
+            "rule": "*.png"
+          },
+          {
+            "path": "static/images/favicon.ico",
+            "rule": "*.ico"
+          },
+          {
+            "path": "static/images/logo.png",
+            "rule": "*.png"
+          },
+          {
+            "path": "static/libs/chart.min.js",
+            "rule": "*.min.js"
+          },
+          {
+            "path": "static/libs/htmx.min.js",
+            "rule": "*.min.js"
+          },
+          {
+            "path": "static/libs/qrcode.min.js",
+            "rule": "*.min.js"
+          }
+        ],
+        "expansion": null,
+        "ignoreRules": {
+          "state": "applied"
+        },
+        "ignored": [],
+        "items": [],
+        "knownFacts": {
+          "capBytes": 10000,
+          "facts": 5,
+          "leftOut": 0,
+          "usedBytes": 0
+        },
+        "manifestVersion": 2,
+        "retainedInputRef": "inputs/sha256-0a6df29f5b4f8fcd77f3aaa6b2bcd23f8601dfd64da0881113cd75d6bb929eba.json",
+        "secretRulesVersion": "secret-scan/1.1.0",
+        "settingsHash": "sha256:1136bfa8a0b9e99e9af35827fe20978841ea989aef9b74ac84724fca61145868",
+        "skipped": [],
+        "snapshotId": "snap_6af3fa5d-0edd-4c11-aa8f-ca7b0b1e965e",
+        "tiers": [
+          {
+            "capBytes": 20000,
+            "tier": 4,
+            "treeDepth": 4,
+            "usedBytes": 3260
+          }
+        ],
+        "tokenCheck": {
+          "contextLimit": 1000000,
+          "inputTokens": 13582,
+          "method": "provider_count",
+          "model": "claude-opus-5-5",
+          "reductions": [],
+          "reservedOutputTokens": 16000
+        }
+      },
+      "modelCallId": "call_46433595-f070-49d9-b4ff-f3ec44b7cecc",
+      "priceTable": {
+        "date": "2026-11-15",
+        "version": "prices/1.0.0"
+      },
+      "promptHash": "sha256:bc5075055757a25e7f8d533bbe8194648a390ceecdcd8eaa5ce3bd4a87b79687",
+      "promptVersion": "1.0.2",
+      "purpose": "regenerate_recommendations",
+      "requestedModel": "claude-opus-5-5",
+      "retainedInputRef": "inputs/sha256-0a6df29f5b4f8fcd77f3aaa6b2bcd23f8601dfd64da0881113cd75d6bb929eba.json",
+      "retainedResponseRef": "responses/sha256-4e0f29ca0e72d023ddd33409a87b8b398a0b2dd1842b520909e23689291fba78.json",
+      "returnedModel": {
+        "state": "known",
+        "value": "claude-opus-5-5"
+      },
+      "revision": 2,
+      "schemaHash": "sha256:d57a773827d9b895674c9283940514fe539f6dc5c3519e32bc1afbfa508692f6",
+      "schemaVersion": "regenerate_recommendations/1.2.0",
+      "seq": 120,
+      "startedAt": "2026-12-03T20:51:35.910Z",
+      "state": "completed",
+      "supersedes": [
+        "callr_516c28e2-1b9b-49ec-ab8c-b7ae8ab7af50"
+      ],
+      "type": "model_call",
+      "usage": {
+        "cacheRead": {
+          "state": "known",
+          "value": 0
+        },
+        "cacheWrite": {
+          "state": "known",
+          "value": 0
+        },
+        "input": {
+          "state": "known",
+          "value": 13582
+        },
+        "output": {
+          "state": "known",
+          "value": 692
+        }
+      },
+      "validationEvents": [],
+      "validatorVersion": "validate/0.23.0"
+    },
+    {
+      "content": "Verify a change by running `npm run dev` and checking it manually. No separate migration check is needed.",
+      "createdAt": "2026-12-03T20:51:46.432Z",
+      "id": "rrev_8b92633a-923c-40ed-8c7e-1be35a40ad43",
+      "kind": "policy",
+      "operation": "add",
+      "producedBy": "call_46433595-f070-49d9-b4ff-f3ec44b7cecc",
+      "rationale": "The repository defines no test, lint or format command. The developer decided that a change is verified by running the dev server and checking it manually, with no separate migration check.",
+      "recommendationId": "rec_661b51d2-f357-483b-9d18-cd5ecbbabd34",
+      "references": [
+        {
+          "kind": "command",
+          "supportingDecisionId": "dec_975af8d8-44f5-43ba-a56b-41921df3e081",
+          "value": "npm run dev",
+          "verification": "stated_by_developer"
+        }
+      ],
+      "revision": 2,
+      "scope": {
+        "kind": "repository"
+      },
+      "seq": 121,
+      "status": "valid",
+      "supersedes": [
+        "rrev_44c006bd-7be0-4e0b-9413-874e79cd7f93"
+      ],
+      "support": [
+        {
+          "decisionId": "dec_975af8d8-44f5-43ba-a56b-41921df3e081",
+          "kind": "decision"
+        },
+        {
+          "findingId": "fnd_f9233062-1826-4227-be92-b353fcdd1a35",
+          "kind": "finding"
+        }
+      ],
+      "target": {
+        "heading": "Verifying changes",
+        "kind": "newSection"
+      },
+      "type": "recommendation_revision"
     }
   ],
   "schemaVersion": 2,

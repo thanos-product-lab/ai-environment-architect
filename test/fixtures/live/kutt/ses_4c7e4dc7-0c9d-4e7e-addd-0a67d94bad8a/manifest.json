@@ -367,6 +367,44 @@
         "rejectedByRule": {}
       },
       "validationEvents": []
+    },
+    {
+      "seq": 119,
+      "modelCallId": "call_46433595-f070-49d9-b4ff-f3ec44b7cecc",
+      "purpose": "regenerate_recommendations",
+      "attempt": 1,
+      "state": "completed",
+      "request": "0119-regenerate_recommendations.request.json",
+      "response": "0119-regenerate_recommendations.response.json",
+      "retainedInputRef": "inputs/sha256-0a6df29f5b4f8fcd77f3aaa6b2bcd23f8601dfd64da0881113cd75d6bb929eba.json",
+      "retainedResponseRef": "responses/sha256-4e0f29ca0e72d023ddd33409a87b8b398a0b2dd1842b520909e23689291fba78.json",
+      "versions": {
+        "prompt": "1.0.2 sha256:bc5075055757a25e7f8d533bbe8194648a390ceecdcd8eaa5ce3bd4a87b79687",
+        "schema": "regenerate_recommendations/1.2.0 sha256:d57a773827d9b895674c9283940514fe539f6dc5c3519e32bc1afbfa508692f6",
+        "validator": "validate/0.23.0",
+        "detector": "references/1.3.0",
+        "apiVersion": "2026-10-21",
+        "priceTable": {
+          "version": "prices/1.0.0",
+          "date": "2026-11-15"
+        }
+      },
+      "requestedModel": "claude-opus-5-5",
+      "returnedModel": {
+        "state": "known",
+        "value": "claude-opus-5-5"
+      },
+      "counts": {
+        "proposed": {
+          "state": "known",
+          "value": 1
+        },
+        "accepted": 1,
+        "corrected": 0,
+        "relabelled": 0,
+        "rejectedByRule": {}
+      },
+      "validationEvents": []
     }
   ]
 }
