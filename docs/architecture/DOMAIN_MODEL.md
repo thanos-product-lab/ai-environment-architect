@@ -2,7 +2,7 @@
 
 **AI Environment Architect · AI Product Studio**  
 **Date:** 3 December 2026  
-**Version:** 0.36 — consolidated specification  
+**Version:** 0.37 — consolidated specification  
 **Status:** Proposed specification for the first implementation slice. Not implemented code.
 
 **Supersedes:** the earlier Data Model and Review Decisions v0.1 and Domain Model v0.2 design drafts, which are not kept in this repository. This is the single authoritative domain model.
@@ -10,6 +10,10 @@
 **Authorities:** [Product Thesis](../product/PRODUCT_THESIS.md) v0.1, [Product Evaluation Requirements](../product/EVALUATION_REQUIREMENTS.md) (5 October 2026), [ADR 0001: Standalone TypeScript CLI](../decisions/0001-standalone-typescript-cli.md) (5 October 2026). The evaluation requirements are a product-facing document outside the frozen evaluation materials; their export requirements are adopted directly in §14.
 
 **Companion:** [Implementation Specification](IMPLEMENTATION_SPEC.md).
+
+### Changes from v0.36
+
+- **Conflict resolution is derived (§6.5, §8.2).** A conflict is resolved while a current decision answers a question that names it, or names it directly, by that decision; nothing is written. A correction keeps it resolved; a skipped or unreached question leaves it unresolved. The trade-off is recorded in §6.5 ([`IMPLEMENTATION_SPEC.md`](IMPLEMENTATION_SPEC.md) v0.82).
 
 ### Changes from v0.35
 
@@ -385,15 +389,17 @@ Links findings that appear inconsistent.
 | `id`, `conflictId`, `snapshotId` | `id` names one revision; `conflictId` is stable across revisions. Only conflicts of the active snapshot are current |
 | `findingIds` | At least two |
 | `description` | What disagrees |
-| `status` | `unresolved`, `resolved`, `withdrawn`, or `failed_validation` for a proposed conflict that validation rejected |
+| `status` | `unresolved`, `withdrawn`, or `failed_validation` for a proposed conflict that validation rejected, as stored; `resolved` is derived, never written: a current conflict is resolved while a current decision answers a question whose `resolves` names it, or names the conflict itself ([`IMPLEMENTATION_SPEC.md`](IMPLEMENTATION_SPEC.md) §4.4.2) |
 | `withdrawnReason?` | Set when withdrawn: `withdrawn_by_model`, `member_withdrawn`, `members_merged` (one replacement now stands for several members) or `sources_not_distinct` ([`IMPLEMENTATION_SPEC.md`](IMPLEMENTATION_SPEC.md) §3.3.3) |
 | `revision`, `supersedes?` | The revision number within `conflictId`; and the revisions this one supersedes: the previous revision, for changed members, withdrawal or resolution; or, for a replacing conflict, the current revision of every conflict it replaces, since one replacement may stand for several |
-| `resolvingDecisionId?` | Set when resolved |
+| `resolvingDecisionId?` | Derived with the status: the current decision that resolves it, the latest when several do. Never written; a stored one, from a session before v0.36, is ignored |
 | `producedBy`, `revisedBy?` | The model call that created the conflict, and the one that appended this revision, when one did |
 
 Example: architecture documentation requires the shared client, the existing `CLAUDE.md` says to use `fetch`, and some components bypass the client. The conflict records this without choosing a policy.
 
 An unresolved conflict blocks only the recommendations whose content depends on its resolution. Resolving a conflict never removes its evidence.
+
+Because the model chooses which conflicts a question resolves, answering one question can resolve a conflict the answer doesn't fully settle. The review shows the conflict as resolved by that decision, so the developer can correct the decision if it doesn't.
 
 Records are never changed in place (§15). When the members of a conflict change, because a member finding is withdrawn or replaced, a new conflict revision with the new `findingIds` supersedes the old one, which is kept for history. A conflict left with fewer than two members, or whose members no longer have distinct sources, is withdrawn instead, with its reason. A withdrawn or superseded conflict is no longer passed to later calls and blocks nothing; only the latest revision of a conflict is current.
 
@@ -470,6 +476,8 @@ Rules:
 | `origin` | `answered_question`, `developer_correction` |
 | `actor`, `decidedAt` | |
 | `supersedes?` | Corrections create a new decision, which names the one it supersedes |
+
+A decision resolves every conflict its question's `resolves` names, and the conflict it names in `conflictId`, while it is current (§6.5). A correction answers what the decision it supersedes answered, so the conflict stays resolved, by the correction. A skipped or unreached question has no decision, so the conflicts it names stay unresolved.
 
 Choosing a suggested option is a confirmation; the option itself was not one. A decision can establish new guidance that the code does not show; its origin records that, so it is not presented as a discovered fact.
 

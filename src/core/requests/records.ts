@@ -519,12 +519,10 @@ function recordBodies(numbered: NumberedRecords, context: RenderContext) {
     }),
   );
 
-  const resolvedBy = new Map<string, string>();
-  for (const { alias: a, record } of numbered.decisions)
-    if (record.conflictId !== undefined) resolvedBy.set(record.conflictId, a);
   const conflicts = numbered.conflicts.map(({ alias: a, record }): Piece => {
-    // A correction supersedes the decision the conflict names, so look for the current one.
-    const decision = resolvedBy.get(record.conflictId);
+    // Resolution is derived (§4.4.2): current state names the resolving decision.
+    const decision =
+      record.resolvingDecisionId === undefined ? undefined : alias(record.resolvingDecisionId);
     const status =
       record.status === "resolved"
         ? decision === undefined

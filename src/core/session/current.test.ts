@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { callDraft, hashOf, newLog } from "../../../test/support/session.js";
+import { answerQuestion, correctDecision, skipQuestion } from "./answers.js";
 import { completeness, currentState, sessionProgress } from "./current.js";
 import { recordFailedRecommendationRevision } from "./failed.js";
 import type { SessionLog } from "./log.js";
@@ -742,5 +743,76 @@ describe("items withheld for a secret match (IMPL §1.7, §4.4.1, §4.4.2)", () 
     expect(current.findings.has(f.findingId)).toBe(false);
     expect(current.correctedFindings.has(f.findingId)).toBe(true);
     expect(current.withheld.has(f.findingId)).toBe(true);
+  });
+});
+
+describe("conflict resolution is derived (IMPL §4.4.2, DM §6.5, §8.2)", () => {
+  /** A conflict between two claims, and an open question whose `resolves` names it. */
+  function contested() {
+    const log = newLog();
+    const snap = snapshot(log);
+    const a = claim(log, snap.id, "The guide asks for X.");
+    const b = claim(log, snap.id, "The code does Y.");
+    const c = conflict(log, snap.id, [a.findingId, b.findingId]);
+    const q = question(log, { conflictIds: [c.conflictId] });
+    return { log, c, q };
+  }
+  const answer = (log: SessionLog, questionId: string) =>
+    answerQuestion(log, {
+      questionId,
+      statement: "X is policy.",
+      scope: { kind: "repository" },
+      exceptions: [],
+      actor: "developer",
+      decidedAt: "2026-11-01T10:20:00.000Z",
+    }).decision;
+
+  it("answering the question resolves the conflict it names, by that decision, writing nothing", () => {
+    const { log, c, q } = contested();
+    const d = answer(log, q.questionId);
+    expect(currentState(log.records).conflicts.get(c.conflictId)).toMatchObject({
+      status: "resolved",
+      resolvingDecisionId: d.id,
+    });
+    expect(log.revisions("conflict", c.conflictId)).toHaveLength(1);
+  });
+
+  it("a correction keeps the conflict resolved, by the new decision", () => {
+    const { log, c, q } = contested();
+    const d = answer(log, q.questionId);
+    const corrected = correctDecision(log, {
+      supersedes: d.id,
+      statement: "Y is policy.",
+      scope: { kind: "repository" },
+      exceptions: [],
+      actor: "developer",
+      decidedAt: "2026-11-01T10:30:00.000Z",
+    });
+    expect(currentState(log.records).conflicts.get(c.conflictId)).toMatchObject({
+      status: "resolved",
+      resolvingDecisionId: corrected.id,
+    });
+  });
+
+  it("skipping the question leaves the conflict unresolved, with no resolving decision", () => {
+    const { log, c, q } = contested();
+    skipQuestion(log, { questionId: q.questionId });
+    const current = currentState(log.records).conflicts.get(c.conflictId);
+    expect(current?.status).toBe("unresolved");
+    expect(current).not.toHaveProperty("resolvingDecisionId");
+  });
+
+  it("a decision naming the conflict directly resolves it too", () => {
+    const { log, c } = contested();
+    const d = log.append({
+      ...decisionFields,
+      statement: "X is policy.",
+      origin: "answered_question",
+      conflictId: c.conflictId,
+    });
+    expect(currentState(log.records).conflicts.get(c.conflictId)).toMatchObject({
+      status: "resolved",
+      resolvingDecisionId: d.id,
+    });
   });
 });

@@ -140,12 +140,36 @@ export function currentState(
     else if (!isWithheld(finding)) findings.set(finding.findingId, finding);
   }
 
+  // Resolution is derived, never written (§4.4.2): each conflict a current decision names, or
+  // that the question it answers names in `resolves`, by the latest such decision.
+  const resolves = new Map<string, readonly string[]>();
+  for (const record of ofType("question"))
+    if ("questionId" in record) resolves.set(record.questionId, record.conflictIds);
+  const resolvedBy = new Map<string, string>();
+  for (const decision of decisions.values()) {
+    const named =
+      decision.questionId === undefined ? [] : (resolves.get(decision.questionId) ?? []);
+    for (const id of [
+      ...named,
+      ...(decision.conflictId === undefined ? [] : [decision.conflictId]),
+    ])
+      resolvedBy.set(id, decision.id);
+  }
+
   const conflicts = new Map<string, Revised<"conflict">>();
   for (const record of ofType("conflict").filter(live)) {
     const conflict = record as Revised<"conflict">;
     if (conflict.snapshotId !== activeSnapshotId || isWithheld(conflict)) continue;
-    if (conflict.findingIds.every((id) => findings.has(id)))
-      conflicts.set(conflict.conflictId, conflict);
+    if (!conflict.findingIds.every((id) => findings.has(id))) continue;
+    // The stored status is `unresolved`, or `resolved` from before v0.82: the derivation decides.
+    const { resolvingDecisionId: _stored, ...rest } = conflict;
+    const decisionId = resolvedBy.get(conflict.conflictId);
+    conflicts.set(
+      conflict.conflictId,
+      (decisionId === undefined
+        ? { ...rest, status: "unresolved" }
+        : { ...rest, status: "resolved", resolvingDecisionId: decisionId }) as Revised<"conflict">,
+    );
   }
 
   const questions = new Map<string, Revised<"question">>();

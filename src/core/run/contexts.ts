@@ -112,7 +112,13 @@ export function sentFiles(items: readonly SentItem[]): SentFile[] {
   }));
 }
 
-function listed(snapshot: Snapshot): ReadonlySet<string> {
+/**
+ * What calls 3–5 use of a snapshot: its file list, exclusions and ignore rules. A saved session's
+ * snapshot record holds them, so a saved call can be replayed without its repository (M6).
+ */
+export type RecordsSnapshot = Pick<Snapshot, "files" | "exclusions" | "ignoreRules">;
+
+function listed(snapshot: RecordsSnapshot): ReadonlySet<string> {
   return anchorablePaths(snapshot.files.map((file) => file.path));
 }
 
@@ -202,7 +208,7 @@ export function analyseExpansionValidationContext(
 }
 
 /** Calls 3–5 send no context items, so their coverage holds the file list alone. */
-function recordsCoverage(snapshot: Snapshot): CoverageIndex {
+function recordsCoverage(snapshot: RecordsSnapshot): CoverageIndex {
   return coverageIndex(snapshot, []);
 }
 
@@ -221,7 +227,7 @@ type QuestionFinding =
 
 /** Call 3 (§3.3.4). An absence claim is asked about as a claim, by its basis. */
 export function questionValidationContext(
-  snapshot: Snapshot,
+  snapshot: RecordsSnapshot,
   aliases: AliasTable,
   numbered: NumberedRecords,
   budget: number,
@@ -253,7 +259,7 @@ export function questionValidationContext(
 
 /** Calls 4–5 (§3.3.5): every alias of the table is current, since only current records are numbered. */
 export function recommendValidationContext(
-  snapshot: Snapshot,
+  snapshot: RecordsSnapshot,
   aliases: AliasTable,
   numbered: NumberedRecords,
   records: readonly SessionRecord[],

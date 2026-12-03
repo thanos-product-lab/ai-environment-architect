@@ -17,7 +17,6 @@ import {
   recordAnalyse,
   recordAnalyseExpansion,
   recordKnownFacts,
-  resolveConflict,
 } from "./analysis.js";
 import { recordFailedRecommendationRevision } from "./failed.js";
 import type { SessionLog } from "./log.js";
@@ -714,51 +713,6 @@ describe("analyse_expansion outcomes (IMPL §4.5)", () => {
       }),
     ]);
   });
-
-  it("resolution by a decision appends the next revision, resolved, with resolvingDecisionId", () => {
-    const { log, call1, conflicts } = expansionCall();
-    const conflictId = call1.conflicts.get("c1") as string;
-    const decision = log.append({
-      type: "decision",
-      statement: "Use the shared client.",
-      scope: { kind: "repository" },
-      exceptions: [],
-      conflictId,
-      origin: "answered_question",
-      actor: "developer",
-      decidedAt: "2026-11-01T10:20:00.000Z",
-    });
-    const resolved = resolveConflict(log, conflictId, decision.id);
-    expect(resolved).toMatchObject({
-      revision: 2,
-      supersedes: [conflicts[0]],
-      status: "resolved",
-      resolvingDecisionId: decision.id,
-    });
-    // The decision, not a model call, made this revision.
-    expect(resolved).not.toHaveProperty("revisedBy");
-  });
-
-  it("revisedBy is never repeated: a resolution after a model revision drops it", () => {
-    const { log, recording, run, call1 } = expansionCall();
-    recordAnalyseExpansion(
-      recording,
-      run({ findings: [apiFinding("f1")], revisions: [replace("F-3", "f1")] }),
-    );
-    const conflictId = call1.conflicts.get("c1") as string;
-    expect(log.revisions("conflict", conflictId).at(-1)).toMatchObject({ revisedBy: "call_0002" });
-    const decision = log.append({
-      type: "decision",
-      statement: "Use the shared client.",
-      scope: { kind: "repository" },
-      exceptions: [],
-      conflictId,
-      origin: "answered_question",
-      actor: "developer",
-      decidedAt: "2026-11-01T10:20:00.000Z",
-    });
-    expect(resolveConflict(log, conflictId, decision.id)).not.toHaveProperty("revisedBy");
-  });
 });
 
 describe("analyse_expansion outcomes, merged and indistinct members (IMPL §4.5)", () => {
@@ -822,94 +776,6 @@ describe("analyse_expansion outcomes, merged and indistinct members (IMPL §4.5)
   });
 });
 
-describe("resolveConflict (IMPL §4.5)", () => {
-  const decide = (log: SessionLog, conflictId: string) =>
-    log.append({
-      type: "decision",
-      statement: "Use the shared client.",
-      scope: { kind: "repository" },
-      exceptions: [],
-      conflictId,
-      origin: "answered_question",
-      actor: "developer",
-      decidedAt: "2026-11-01T10:20:00.000Z",
-    });
-
-  it("refuses a decision that answers another conflict", () => {
-    const { log, call1 } = expansionCall();
-    const other = decide(log, call1.conflicts.get("c2") as string);
-    expect(() => resolveConflict(log, call1.conflicts.get("c1") as string, other.id)).toThrow(
-      /doesn't answer/,
-    );
-  });
-
-  it("refuses a withdrawn conflict, which isn't current", () => {
-    const { log, call1 } = expansionCall();
-    const conflictId = call1.conflicts.get("c1") as string;
-    log.revise("conflict", conflictId, {
-      status: "withdrawn",
-      withdrawnReason: "withdrawn_by_model",
-    });
-    const decision = decide(log, conflictId);
-    const from = log.records.length;
-    expect(() => resolveConflict(log, conflictId, decision.id)).toThrow(/not current/);
-    expect(appended(log, from)).toEqual([]);
-  });
-
-  it("refuses a conflict that is already resolved", () => {
-    const { log, call1 } = expansionCall();
-    const conflictId = call1.conflicts.get("c1") as string;
-    resolveConflict(log, conflictId, decide(log, conflictId).id);
-    const again = decide(log, conflictId);
-    const from = log.records.length;
-    expect(() => resolveConflict(log, conflictId, again.id)).toThrow(/not unresolved/);
-    expect(appended(log, from)).toEqual([]);
-  });
-
-  it("refuses a conflict from an earlier snapshot", () => {
-    const { log, call1 } = expansionCall();
-    const conflictId = call1.conflicts.get("c1") as string;
-    log.append(
-      {
-        type: "snapshot",
-        capturedAt: "2026-11-01T11:00:00.000Z",
-        scope: { roots: ["."] },
-        exclusions: [],
-        files: [],
-        destination: { state: "absent" },
-        readFailures: [],
-        stability: { state: "stable" },
-        git: { state: "unknown", reason: "not_inspected" },
-        ignoreRules: { state: "applied" },
-      },
-      { id: "snap_0002" },
-    );
-    const from = log.records.length;
-    const decision = decide(log, conflictId);
-    expect(() => resolveConflict(log, conflictId, decision.id)).toThrow(/not current/);
-    expect(appended(log, from)).toEqual([decision]);
-  });
-
-  it("refuses a conflict with a corrected member", () => {
-    const { log, call1 } = expansionCall();
-    const conflictId = call1.conflicts.get("c1") as string;
-    log.append({
-      type: "decision",
-      statement: "That finding is wrong.",
-      scope: { kind: "repository" },
-      exceptions: [],
-      findingId: call1.findings.get("f1") as string,
-      origin: "developer_correction",
-      actor: "developer",
-      decidedAt: "2026-11-01T10:19:00.000Z",
-    });
-    const from = log.records.length;
-    const decision = decide(log, conflictId);
-    expect(() => resolveConflict(log, conflictId, decision.id)).toThrow(/not current/);
-    expect(appended(log, from)).toEqual([decision]);
-  });
-});
-
 describe("round trip (IMPL §4.11)", () => {
   it("every record type in this step writes, parses and writes again to the same bytes", () => {
     const { log, recording, run, call1 } = expansionCall();
@@ -938,7 +804,7 @@ describe("round trip (IMPL §4.11)", () => {
     );
     const conflictId = call1.conflicts.get("c2") as string;
     if (log.revisions("conflict", conflictId).at(-1)?.status === "unresolved") {
-      const decision = log.append({
+      log.append({
         type: "decision",
         statement: "Lint is separate from the lookup.",
         scope: { kind: "repository" },
@@ -948,7 +814,6 @@ describe("round trip (IMPL §4.11)", () => {
         actor: "developer",
         decidedAt: "2026-11-01T10:20:00.000Z",
       });
-      resolveConflict(log, conflictId, decision.id);
     }
     const finding = ofType(log.records, "finding").find((r) => r.status === "active") as {
       findingId: string;
@@ -1046,35 +911,6 @@ describe("acting on the revisions a call was sent (IMPL §4.4.1, §4.5)", () => 
     );
     // Nothing that call says is applied: the refusal comes before any record is appended.
     expect(appended(log, from)).toEqual([]);
-  });
-
-  it("resolveConflict refuses a conflict that a later call replaced", () => {
-    const { log, recording, run, call1 } = expansionCall();
-    recordAnalyseExpansion(
-      recording,
-      run({
-        conflicts: [
-          {
-            key: "c1",
-            description: "The API module and the lookup disagree.",
-            findings: ["F-2", "F-3"],
-          },
-        ],
-        revisions: [replace("C-1", "c1")],
-      }),
-    );
-    const conflictId = call1.conflicts.get("c1") as string;
-    const decision = log.append({
-      type: "decision",
-      statement: "Use the shared client.",
-      scope: { kind: "repository" },
-      exceptions: [],
-      conflictId,
-      origin: "answered_question",
-      actor: "developer",
-      decidedAt: "2026-11-01T10:20:00.000Z",
-    });
-    expect(() => resolveConflict(log, conflictId, decision.id)).toThrow(/not current/);
   });
 });
 

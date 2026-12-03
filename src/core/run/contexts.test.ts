@@ -16,11 +16,14 @@ import { DEFAULT_TOKEN_SETTINGS } from "../context/token-settings.js";
 import { callAliasTable } from "../requests/build.js";
 import { numberRecords } from "../requests/records.js";
 import { recordKnownFacts } from "../session/analysis.js";
+import { answerQuestion } from "../session/answers.js";
+import type { RecordOf } from "../session/records.js";
 import { recordSnapshot } from "../session/snapshot.js";
 import { captureSnapshot, DEFAULT_SNAPSHOT_SETTINGS } from "../snapshot/snapshot.js";
 import { createAliasTable } from "../validation/aliases.js";
 import { validateAnalyse } from "../validation/analyse.js";
 import { validateAnalyseExpansion } from "../validation/analyse-expansion.js";
+import { validateRecommend } from "../validation/recommend.js";
 import {
   analyseExpansionValidationContext,
   analyseValidationContext,
@@ -196,6 +199,78 @@ describe("records-based contexts (IMPL §3.3.3–§3.3.5)", () => {
       contentNotices: [],
     };
     expect(() => validateAnalyseExpansion(JSON.stringify(empty), validationContext)).not.toThrow();
+  });
+
+  it("REC-008: a conflict's members can be support again once its question is answered", async () => {
+    const { context, log, factIds } = await session();
+    const destination = new TextEncoder().encode(GUIDE);
+    const snapshotId = log.records.find((r) => r.type === "snapshot")?.id as string;
+    const findings = log.records.filter(
+      (r): r is Extract<RecordOf<"finding">, { statement: string; findingId: string }> =>
+        r.type === "finding" && "findingId" in r && r.kind === "claim",
+    );
+    const script = findings.find((f) => f.statement.includes("`test`"));
+    const other = findings.find((f) => f !== script);
+    if (script === undefined || other === undefined) throw new Error("no facts to contest");
+    const c = log.start({
+      type: "conflict",
+      snapshotId,
+      producedBy: "call_0001",
+      findingIds: [script.findingId, other.findingId],
+      description: "They disagree.",
+      status: "unresolved",
+    });
+    const q = log.start({
+      type: "question",
+      producedBy: "call_0003",
+      prompt: "Which holds?",
+      reason: "They disagree.",
+      findingIds: [],
+      conflictIds: [c.conflictId],
+      gapIds: [],
+      options: [],
+      scope: { kind: "repository" },
+      status: "open",
+    });
+    const validate = () => {
+      const numbered = numberRecords(log.records, { call: "recommend", knownFactsSent: factIds });
+      const aliases = callAliasTable("recommend", numbered, { records: log.records, destination });
+      const r = recommendValidationContext(
+        context.parts.snapshot,
+        aliases,
+        numbered,
+        log.records,
+        destination,
+      );
+      const alias = numbered.findings.find((f) => f.record.findingId === script.findingId)?.alias;
+      const response = {
+        recommendations: [
+          {
+            key: "r1",
+            kind: "fact",
+            operation: "add",
+            target: { kind: "after", block: "B-2" },
+            content: "The tests run with `npm test`.",
+            rationale: "The script is defined.",
+            support: [alias],
+            references: [{ kind: "command", value: "npm test", support: alias }],
+            scope: { kind: "repository" },
+          },
+        ],
+        heldBack: [],
+      };
+      return validateRecommend(JSON.stringify(response), r).result.events.map((e) => e.rule);
+    };
+    expect(validate()).toEqual(["REC-008"]);
+    answerQuestion(log, {
+      questionId: q.questionId,
+      statement: "The script is right.",
+      scope: { kind: "repository" },
+      exceptions: [],
+      actor: "developer",
+      decidedAt: "2026-11-01T10:20:00.000Z",
+    });
+    expect(validate()).toEqual([]);
   });
 
   it("describes each finding to calls 3 and 4 by kind, basis, gap type, evidence and command", async () => {

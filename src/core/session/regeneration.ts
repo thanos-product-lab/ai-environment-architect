@@ -214,13 +214,20 @@ export function affectedRecommendations(
 
 /**
  * Whether a new decision unblocks a held-back entry that was current just before it was
- * appended: its question, or the conflict it resolves, is one the entry's `blockedBy` names.
- * An answer appends its decision before the question's `answered` revision.
+ * appended: its question, or a conflict it resolves (§4.4.2), its own or one its question's
+ * `resolves` names, is one the entry's `blockedBy` names. An answer appends its decision before
+ * the question's `answered` revision.
  */
 function unblocksHeldBack(records: readonly SessionRecord[], decisionId: string): boolean {
   const decision = decisionOf(records, decisionId);
   const before = records.filter((r) => r.seq < decision.seq);
-  const names = [decision.questionId, decision.conflictId].filter((id) => id !== undefined);
+  const question =
+    decision.questionId === undefined
+      ? undefined
+      : latestOf(records, "question", decision.questionId);
+  const names = [decision.questionId, decision.conflictId, ...(question?.conflictIds ?? [])].filter(
+    (id) => id !== undefined,
+  );
   return currentState(before).heldBack.some((entry) =>
     entry.blockedBy.some((id) => names.includes(id)),
   );
