@@ -1,6 +1,9 @@
 // The rates of a live run (M6 live-run protocol, steps 6 and 7), appended to docs/LIVE_RUNS.md:
 //
-//   pnpm live-rates test/fixtures/live/<repo>/<run-id>
+//   pnpm live-rates [--update] test/fixtures/live/<repo>/<run-id>
+//
+// `--update` regenerates a run already logged, after a later phase of it, keeping its Console
+// fields and Observations; without it, a run already logged is refused.
 //
 // It reads the run's exported session, with the load checks, and recomputes the share of saved
 // sessions in which call 2 ran from every run directory. Nothing is counted by hand; the Console
@@ -13,7 +16,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { loadSession } from "../src/core/session/load.js";
 import type { SessionFile } from "../src/core/session/records.js";
 import { exportedReader } from "./live/export.js";
-import { appendRates, callTwoShare, renderRates, runRates } from "./live/rates.js";
+import { appendRates, callTwoShare, renderRates, runRates, updateRates } from "./live/rates.js";
 
 const PRODUCT = fileURLToPath(new URL("../", import.meta.url));
 const LIVE = join(PRODUCT, "test", "fixtures", "live");
@@ -54,15 +57,23 @@ async function runDirectories(): Promise<string[]> {
 }
 
 export async function main(argv: readonly string[]): Promise<number> {
-  const [dir, ...rest] = argv;
+  const update = argv[0] === "--update";
+  const [dir, ...rest] = update ? argv.slice(1) : argv;
   if (dir === undefined || rest.length > 0) {
-    process.stderr.write("Usage: pnpm live-rates test/fixtures/live/<repo>/<run-id>\n");
+    process.stderr.write("Usage: pnpm live-rates [--update] test/fixtures/live/<repo>/<run-id>\n");
     return 2;
   }
   const file = await loadRun(resolve(dir));
   const all = await Promise.all((await runDirectories()).map(loadRun));
   const section = renderRates(runRates(file), callTwoShare(all));
   const existing = existsSync(LOG) ? await readFile(LOG, "utf8") : undefined;
+  if (update) {
+    await writeFile(LOG, updateRates(existing, file.session.id, section));
+    process.stdout.write(
+      `Updated ${file.session.id} in docs/LIVE_RUNS.md. Check the Console fields.\n`,
+    );
+    return 0;
+  }
   await writeFile(LOG, appendRates(existing, file.session.id, section));
   process.stdout.write(
     `Appended ${file.session.id} to docs/LIVE_RUNS.md. Fill in the Console fields.\n`,

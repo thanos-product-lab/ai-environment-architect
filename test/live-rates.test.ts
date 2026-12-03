@@ -6,6 +6,7 @@ import {
   renderRates,
   runRates,
   sends,
+  updateRates,
 } from "../scripts/live/rates.js";
 import type { SessionFile, SessionRecord } from "../src/core/session/records.js";
 import { callDraft, completedCall } from "./support/session.js";
@@ -330,5 +331,50 @@ describe("the run log", () => {
 
   it("gives the same section for the same session", () => {
     expect(renderRates(runRates(file), { ran: 0, of: 1 })).toBe(section);
+  });
+
+  describe("--update, after a later phase of a run already logged", () => {
+    const filled = section
+      .replace(
+        "- Console spend limit: ____ USD, set on ____",
+        "- Console spend limit: 20 USD, set on 01 Dec 2026",
+      )
+      .replace("- Console spend for this run: ____ USD", "- Console spend for this run: 1.12 USD");
+    const observations = "### Observations\n\n- Written by the developer.\n";
+    const other = section.replace("## ses_rates", "## ses_other");
+    const log = `${appendRates(undefined, "ses_rates", `${filled.trimEnd()}\n\n${observations}`).trimEnd()}\n\n## Notes between runs\n\nKept.\n\n${other}`;
+    const b = started();
+    const later = renderRates(
+      runRates(fileOf([a, ended(a, { validationEvents: events }), b, ended(b)])),
+      { ran: 0, of: 1 },
+    );
+
+    it("replaces the generated tables, keeping the Console fields and the Observations", () => {
+      const updated = updateRates(log, "ses_rates", later);
+      const run = updated.slice(updated.indexOf("## ses_rates"), updated.indexOf("## Notes"));
+      expect(later).not.toBe(section);
+      expect(run).toContain(later.slice(0, later.indexOf("- Console spend limit")));
+      expect(run).toContain("- Console spend limit: 20 USD, set on 01 Dec 2026");
+      expect(run).toContain("- Console spend for this run: 1.12 USD");
+      expect(run).not.toContain("____");
+      expect(run).toContain(observations);
+    });
+
+    it("leaves every other part of the log as it was", () => {
+      const updated = updateRates(log, "ses_rates", later);
+      expect(updated.startsWith(log.slice(0, log.indexOf("## ses_rates")))).toBe(true);
+      expect(updated.endsWith(log.slice(log.indexOf("## Notes")))).toBe(true);
+    });
+
+    it("keeps blank Console fields blank, and gives the same log when nothing changed", () => {
+      const blank = appendRates(undefined, "ses_rates", section);
+      expect(updateRates(blank, "ses_rates", section)).toBe(blank);
+      expect(updateRates(log, "ses_rates", filled)).toBe(log);
+    });
+
+    it("refuses a run the log doesn't have", () => {
+      expect(() => updateRates(log, "ses_missing", later)).toThrow(/has no ses_missing/);
+      expect(() => updateRates(undefined, "ses_rates", later)).toThrow(/has no ses_rates/);
+    });
   });
 });

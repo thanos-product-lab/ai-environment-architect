@@ -451,3 +451,41 @@ export function appendRates(existing: string | undefined, runId: string, section
     throw new Error(`docs/LIVE_RUNS.md already has ${runId}`);
   return `${existing.trimEnd()}\n\n${section}`;
 }
+
+const CONSOLE_LINES = ["- Console spend limit:", "- Console spend for this run:"] as const;
+const OBSERVATIONS = "### Observations";
+
+/**
+ * A run's section regenerated in place, after a later phase of a run already logged (`--update`):
+ * its generated part, from its heading to `### Observations` or the end of the section, is
+ * replaced by `section`, keeping each Console line the developer filled in. The Observations, and
+ * every other part of the log, are kept as they are. A run the log doesn't have is refused: it is
+ * appended instead.
+ */
+export function updateRates(existing: string | undefined, runId: string, section: string): string {
+  const lines = existing?.split("\n") ?? [];
+  const start = lines.findIndex((line) => line.startsWith(`## ${runId} `));
+  if (existing === undefined || start < 0) throw new Error(`docs/LIVE_RUNS.md has no ${runId}`);
+  const next = lines.findIndex((line, i) => i > start && line.startsWith("## "));
+  const end = next < 0 ? lines.length : next;
+  const observations = lines.findIndex((line, i) => i > start && i < end && line === OBSERVATIONS);
+  const generatedEnd = observations < 0 ? end : observations;
+  const old = lines.slice(start, generatedEnd);
+
+  const regenerated = section
+    .trimEnd()
+    .split("\n")
+    .map((line) => {
+      const prefix = CONSOLE_LINES.find((p) => line.startsWith(p));
+      if (prefix === undefined) return line;
+      const kept = old.find((o) => o.startsWith(prefix));
+      return kept === undefined || kept.includes("____") ? line : kept;
+    });
+  // The generated part ends with one blank line before what follows it, as appended.
+  const following = lines.slice(generatedEnd);
+  const joined =
+    following.length === 0 || (following.length === 1 && following[0] === "")
+      ? [...regenerated, ""]
+      : [...regenerated, "", ...following];
+  return [...lines.slice(0, start), ...joined].join("\n");
+}
