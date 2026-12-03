@@ -205,6 +205,24 @@ export function storedReferences(table: AliasTable): ReadonlyMap<string, string>
 }
 
 /**
+ * A stored reference in text: a record ID, its prefix and a UUID (or, in tests, a number), or a
+ * block's hash and occurrence (`storedReferences`). Bounded as an alias in text is, so a hyphen
+ * may come before or after it: `F-1-F-1` is stored as two IDs joined by `-`, and `dec_<uuid>-based`
+ * is the ID and `-based`.
+ */
+export const STORED_REFERENCE =
+  /(?<![\p{L}\p{N}_])(?:[a-z]+_(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9]+)|sha256:[0-9a-f]{64}#[1-9][0-9]*)(?![\p{L}\p{N}_])/gu;
+
+/**
+ * The inverse of `aliasesToIds` for the same table: each stored reference written back as the
+ * alias that named it, so the text the model wrote can be read again (IMPL §3.2.1).
+ */
+export function idsToAliases(text: string, table: AliasTable): string {
+  const aliasOf = new Map([...storedReferences(table)].map(([alias, stored]) => [stored, alias]));
+  return text.replace(STORED_REFERENCE, (token) => aliasOf.get(token) ?? token);
+}
+
+/**
  * Replaces every alias of the call's kinds in free text with what it names (`storedReferences`),
  * so the text keeps meaning the same records in a later call, where the aliases are numbered
  * again. An alias not in the table fails, as ALIAS-001.

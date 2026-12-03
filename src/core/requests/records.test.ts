@@ -643,8 +643,8 @@ describe("record lines (IMPL §3.2.6)", () => {
 
     it("keeps a hyphen after a stored ID out of the ID, so no raw ID is sent", () => {
       const { s, second, recommendation } = renumbered();
-      const r = recommendation(`A ${second.id}-based rule.`);
-      expect(rationaleLine(s, [r])).toEqual(["     rationale: A D-1-based rule."]);
+      const r = recommendation(`A ${second.id}-based rule, ${second.id}-${second.id}.`);
+      expect(rationaleLine(s, [r])).toEqual(["     rationale: A D-1-based rule, D-1-D-1."]);
     });
 
     it("writes a finding lineage as its alias, and a block by its occurrence among equal blocks", () => {

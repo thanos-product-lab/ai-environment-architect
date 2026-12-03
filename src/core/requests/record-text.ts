@@ -5,6 +5,7 @@ import type { RecordOf, SessionRecord } from "../session/records.js";
 import {
   blockAlias,
   CALL_ALIAS_KINDS,
+  STORED_REFERENCE,
   storedReferences,
   textAliasPattern,
 } from "../validation/aliases.js";
@@ -21,12 +22,7 @@ export interface TextRecords {
   readonly destination: Uint8Array | undefined;
 }
 
-/**
- * A stored reference: a record ID, its prefix and a UUID (or, in tests, a number), never a hyphen
- * after it, so `dec_<uuid>-based` is the ID and `-based`; or a block's hash and occurrence.
- */
-const STORED =
-  /(?<![\p{L}\p{N}_-])(?:[a-z]+_(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9]+)|sha256:[0-9a-f]{64}#[1-9][0-9]*)(?![\p{L}\p{N}_])/gu;
+const STORED = STORED_REFERENCE;
 
 /** The first validator version that stores aliases in text as IDs. */
 const IDS_SINCE = [0, 22, 0] as const;
