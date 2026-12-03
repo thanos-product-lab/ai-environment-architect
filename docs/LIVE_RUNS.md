@@ -91,6 +91,7 @@ Caveat for those runs:
 | 85 | generate_questions | 1 | completed |  | 8 | 8 | 0 | 0 | 0 | 8978 | 1587 | 0 | 0 | $0.0677 |
 | 103 | recommend | 1 | completed |  | 10 | 7 | 0 | 0 | 3 | 12095 | 4773 | 0 | 0 | $0.1438 |
 | 116 | regenerate_recommendations | 1 | failed | request: http_400 | unknown (no_response) | 0 | 0 | 0 | unknown (no_response) | unknown (no_response) | unknown (no_response) | unknown (no_response) | unknown (no_response) | unknown (usage_unknown:input,output,cacheRead,cacheWrite) |
+| 119 | regenerate_recommendations | 1 | completed |  | 1 | 1 | 0 | 0 | 0 | 13582 | 692 | 0 | 0 | $0.0682 |
 
 ### By call
 
@@ -100,7 +101,7 @@ Caveat for those runs:
 | analyse_expansion | 1 | 0 | 0 | 0 | 0 | 0.0% | 0 of 10 |
 | generate_questions | 1 | 0 | 0 | 0 | 0 | 0.0% |  |
 | recommend | 1 | 0 | 0 | 0 | 0 | 0.0% |  |
-| regenerate_recommendations | 1 | 0 | 0 | 0 | 0 | 0.0% |  |
+| regenerate_recommendations | 2 | 0 | 0 | 0 | 0 | 0.0% |  |
 
 ### Rejections and corrections by rule
 
@@ -118,9 +119,9 @@ Caveat for those runs:
 
 ### Cost
 
-- Estimated before each send, summed: $2.3441
-- Priced from reported usage, summed: $1.1233 + 1 unknown
-- Tokens reported, summed: 209489 + 4 unknown
+- Estimated before each send, summed: $2.7184
+- Priced from reported usage, summed: $1.1915 + 1 unknown
+- Tokens reported, summed: 223763 + 4 unknown
 - Console spend limit: 20 USD, set on 01 Dec 2026
 - Console spend for this run: 1.12 USD
 
