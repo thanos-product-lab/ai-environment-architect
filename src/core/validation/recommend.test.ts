@@ -663,6 +663,26 @@ describe("recommend validation (IMPL §3.3.5)", () => {
       );
     });
 
+    it("REF-001 and REF-003 name a value the secret scan matches only by its rule, as withheld", () => {
+      expect(detail(withRefs(`Keys are in \`${WITHHELD}\`.`, []))).toBe(
+        "a path or command in the content is not declared: path (withheld: aws-access-key-id)",
+      );
+      const key = ["AKIA", "IOSFODNN7EXAMPLE"].join("");
+      expect(
+        detail(withRefs(`Deploys use \`pnpm deploy ${key}\`.`, [command(`pnpm deploy ${key}`)])),
+      ).toBe(
+        "the command (withheld: aws-access-key-id) is not a known command of its finding, in a documentation or guidance excerpt of it, or stated by its decision",
+      );
+    });
+
+    it("REF-003 cuts a value over 120 characters to 119 and an ellipsis", () => {
+      const long = `pnpm lint ${"x".repeat(200)}`;
+      const shown = `${long.slice(0, 119)}…`;
+      expect(detail(withRefs(`Lint with \`${long}\`.`, [command(long)]))).toBe(
+        `the command ${JSON.stringify(shown)} is not a known command of its finding, in a documentation or guidance excerpt of it, or stated by its decision`,
+      );
+    });
+
     it("REF-001 compares the declared kind: ./scripts/build.sh is a path, with flags a command", () => {
       const support = ["F-11"];
       expect(

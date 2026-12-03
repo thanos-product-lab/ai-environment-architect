@@ -7,6 +7,7 @@ import {
   type BlockRef,
   blockHeadingLevel,
 } from "../assembly/assemble.js";
+import { scanText } from "../context/secrets.js";
 import {
   type BlockType,
   type GuidanceBlock,
@@ -648,12 +649,29 @@ function listedNames(context: RecommendContext): ReadonlySet<string> {
   return names;
 }
 
+/** The most of a model's value a REF-001 or REF-003 detail shows, in code points (IMPL §3.5). */
+export const DETAIL_VALUE_LIMIT = 120;
+
 /**
- * A reference as a REF-001 detail names it: its kind and its value as a JSON string. The value is
- * the model's, but it is a path or command the detector found in, or the model declared for, the
- * item whose text the failed record keeps as written (IMPL §3.5, §4.4.3).
+ * A model's value as a REF-001 or REF-003 detail names it (IMPL §3.5): scanned first, and when
+ * the secret scan matches, named only by the rule, `(withheld: <rule>)`, as a `secret_withheld`
+ * record names it; otherwise a JSON string of at most 120 code points, a longer value cut to 119
+ * and `…`. It is a path or command from the item's own content or `references`, which the
+ * failed record keeps as written (§4.4.3).
  */
-const named = (kind: string, value: string) => `${kind} ${JSON.stringify(value)}`;
+function detailValue(value: string): string {
+  const rule = scanText(value);
+  if (rule !== undefined) return `(withheld: ${rule})`;
+  const points = [...value];
+  return JSON.stringify(
+    points.length <= DETAIL_VALUE_LIMIT
+      ? value
+      : `${points.slice(0, DETAIL_VALUE_LIMIT - 1).join("")}…`,
+  );
+}
+
+/** A reference as a REF-001 detail names it: its kind and its value. */
+const named = (kind: string, value: string) => `${kind} ${detailValue(value)}`;
 
 const referenceCheck: Check = (value, context) => {
   const detection = detectWithSources(value.content ?? "", { names: listedNames(context) });
@@ -706,7 +724,7 @@ const referenceCheck: Check = (value, context) => {
     if (!evidence.some((e) => commandExcerpt(e, r.value)))
       return reject(
         "REF-003",
-        `the command ${JSON.stringify(r.value)} is not a known command of its finding, in a documentation or guidance excerpt of it, or stated by its decision`,
+        `the command ${detailValue(r.value)} is not a known command of its finding, in a documentation or guidance excerpt of it, or stated by its decision`,
       );
   }
 
