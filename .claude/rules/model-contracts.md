@@ -14,5 +14,5 @@ Changing a validator, schema or prompt? Use the `/validation-rule` skill. In sho
 - Prompts are versioned files. Add a new version; never edit a released one.
 - Changing what is accepted bumps `validatorVersion`. Changing the reference detector bumps `detectorVersion`.
 - A schema-failure retry reports schema errors only, never semantic validation results (IMPL §3.6).
-- The only repair of model output is the `CIT-R01` line-range correction. Quotes, statements and claims are never changed.
+- The only repairs of model output are those the spec names: the `CIT-R01` line-range correction and the `SUP-R01` added citation (IMPL §3.2.2, §3.2.3). A new repair is added to the spec first. Quotes, statements and claims are never changed.
 - Quote matching is exact. No whitespace, case or punctuation normalisation.

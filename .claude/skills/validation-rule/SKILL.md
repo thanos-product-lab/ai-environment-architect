@@ -10,7 +10,7 @@ Apply this procedure to $ARGUMENTS.
 
 2. **Spec first.** Update the rule's definition in IMPL §3.2–§3.5 in the same change.
 
-3. **Fixtures.** For each affected rule, add at least one response that must be rejected (or corrected, or relabelled) and one near miss that must be accepted, in `test/fixtures/responses/<call>/`, named by rule ID. Ask the `fixture-adversary` agent for more. For `CIT-R01`, assert the original and corrected ranges, and that the quote and the statement are unchanged.
+3. **Fixtures.** For each affected rule, add at least one response that must be rejected (or corrected, or relabelled) and one near miss that must be accepted, in `test/fixtures/responses/<call>/`, named by rule ID. Ask the `fixture-adversary` agent for more. For `CIT-R01`, assert the original and corrected ranges, and that the quote and the statement are unchanged. For `SUP-R01`, assert the original and corrected citations, and that the statement and the model's own citations are unchanged. A repair rule's near miss is one it must not repair, so the item is still rejected.
 
 4. **Versions:**
    - a change to what is accepted bumps `validatorVersion`;
@@ -20,7 +20,7 @@ Apply this procedure to $ARGUMENTS.
 
 5. **Never:**
    - include semantic validation results in a model retry (IMPL §3.6);
-   - repair any part of an item other than the `CIT-R01` line range;
+   - repair an item except by a repair the spec names: the `CIT-R01` line range and the `SUP-R01` added citation (IMPL §3.2.2, §3.2.3). A new repair is added to the spec first;
    - normalise quotes before matching.
 
 6. **Run the full contract suite,** not only the new fixtures. The property tests in IMPL §3.8 must still pass.
