@@ -433,3 +433,46 @@ Expected replay: claude-code-action recommend `r4` accepted. Actual replay: as e
    - `/tmp/claude-execution-output.json` is now an outside path. `REF-005` finds it in F-22's excerpt.
 
 One synthetic fixture changed meaning. `/src/a.ts` used to be an unlisted path that `REF-001`/`REF-002` rejected. It is now an outside path that `REF-005` rejects unless support holds `/src/a.ts` as written. It still fails closed.
+
+#### Change 5 · not made
+
+The plan was for revisions to refuse a withdrawal whose replacement failed (ofetch `F-21`). It was skipped. Call 2's withdrawal reason for `F-21` names `E-2`, not `f1`, the finding that failed. A `withdraw` also has no replacement field, so nothing in the response ties the two together. Tying them by the gap's paths would be a guess. A rule refusing a withdrawal whose reason names a failed item wouldn't change this one case. `F-21` moves to round 2 as a prompt item.
+
+### Round 1 final totals against the targets
+
+Replay of calls 1–5 of the three runs under `validate/0.33.0` and `references/1.5.0`.
+
+| Target | Before | After | Met |
+|---|---|---|---|
+| 1. `SUP-001` rejects under 10% of the 124 items proposed in calls 1–2 (at most 12) | 36 (29%) | 29 (23%) | No |
+| 2. No `SUP-003` or `SUP-004` false positives | 5 and 2 | 0 and 0 | Yes |
+| 3. No correctly rejected item becomes accepted | — | 17 items now accepted, each listed for a hand check | Met for the 11 checked; 5 from change 4b and 1 from change 3b await the hand check |
+
+The 17 items now accepted:
+- **Change 1:** claude-code-action `f2` and `revisions/2`, kutt `f11`, ofetch `f5`. All checked.
+- **Change 1b:** ofetch `f1` and `f6`. Checked.
+- **Change 2:** claude-code-action `f3`, kutt `f13`. Checked.
+- **Change 4 (`SUP-R01`):** kutt `f3` and `f23`, ofetch `f16`, each with one added citation. Checked.
+- **Change 4b:** claude-code-action `f15` (expected), `f4`, `f20` and `c2`, and kutt `f2`. To check.
+- **Change 3b:** claude-code-action recommend `r4` (expected). To check.
+
+The 29 `SUP-001` rejections left, by why `SUP-R01` didn't apply (approximate, inline-code tokens only):
+- in 19, a token appears nowhere in the cited items;
+- in 9, a token appears more than once there;
+- in 1, both.
+
+The model names things it didn't cite. That is round 2's first item.
+
+## Round 2 · prompts and caching (to do)
+
+Round 2 makes new prompt versions plus a caching setting, then does one live re-run of each of the three repositories. Target 1 carries over: `SUP-001` rejects at most 10% of proposed items. Targets 2 and 3 still hold. No prompt text has been drafted yet.
+
+Prompt items:
+1. **`SUP-001` tokens beyond the cited lines.** A statement names only what its quotes hold, or the cited file's own path or name. Otherwise it must cite the line that holds the token. This covers 29 of 124 items, mainly call 1 findings.
+2. **`replace` rather than `withdraw`.** Use `replace` when a new finding takes a withdrawn record's place, so `REV-001` keeps the original if the new one fails. This affects ofetch `F-21` (the `.editorconfig` gap was lost while `f1` failed) and kutt.
+3. **Prefer `revise`.** When new guidance elaborates or corrects an existing block, revise it rather than add a new paragraph. In claude-code-action, all five accepted recommendations were additions, and `r2` added the egress rules after B-31 though its rationale names B-28.
+4. **Cite the script fact for a command.** A command's reference names the known fact for that script, not a finding that mentions it. kutt `r1` cited `F-10` for `npm start` instead of `F-2`.
+
+Caching: analyse and expansion send mostly the same prefix: 79k and 91k input tokens in kutt, 131k and 141k in claude-code-action. Caching it is a setting whose effect only a live run shows. Estimates ran 1.6 to 2.1 times the actual cost.
+
+Console: the claude-code-action discrepancy is resolved. The Console showed 1.82 USD against a priced 1.73. Its per-day view showed that this included the kutt regenerate re-run's 0.07, so the run is recorded as 1.75 USD (see that run's observations).
