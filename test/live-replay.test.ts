@@ -191,12 +191,18 @@ describe("replaying every completed call of every committed run (IMPL §3.8.1)",
       dir: KUTT,
       calls: 5,
       notes: [
+        { key: "f2", kind: "not_sent" },
         { key: "f3", kind: "not_sent" },
         { key: "f11", kind: "not_sent" },
         { key: "f13", kind: "not_sent" },
         { key: "f23", kind: "not_sent" },
       ],
       differences: [
+        {
+          seq: 14,
+          cause: "SUP-001 accepts a token equal to the file name of a cited item (validate/0.31.0)",
+          events: [{ from: event("f2", "SUP-001", SUP_001), to: null }],
+        },
         {
           seq: 14,
           cause:
@@ -291,24 +297,29 @@ describe("replaying every completed call of every committed run (IMPL §3.8.1)",
       calls: 5,
       notes: [
         { key: "f3", kind: "not_sent" },
+        { key: "f4", kind: "not_sent" },
         { key: "f15", kind: "not_sent" },
+        { key: "f20", kind: "not_sent" },
+        { key: "c2", kind: "not_sent" },
       ],
       differences: [
         {
           seq: 39,
           cause:
-            "SUP-R01 adds a citation of each token's only occurrence in a cited item (validate/0.30.0)",
+            "SUP-001 accepts a token equal to the path or file name of a cited item, so f4, f15 and f20 pass, and so does c2, whose member f20 now survives (validate/0.31.0)",
           events: [
+            { from: event("f4", "SUP-001", SUP_001), to: null },
+            { from: event("f15", "SUP-001", SUP_001), to: null },
+            { from: event("f20", "SUP-001", SUP_001), to: null },
             {
-              from: event("f15", "SUP-001", SUP_001),
-              to: anchored(
-                "f15",
-                [
-                  { item: "T5-003", lines: "2-4" },
-                  { item: "T5-003", lines: "38-51" },
-                ],
-                { item: "T5-003", lines: "137-137" },
-              ),
+              from: {
+                itemKey: "c2",
+                stage: "cross_item",
+                rule: "CONF-001",
+                outcome: "rejected",
+                detail: "fewer than two member findings survived",
+              },
+              to: null,
             },
           ],
         },
@@ -375,8 +386,8 @@ describe("replaying every completed call of every committed run (IMPL §3.8.1)",
     },
   ];
 
-  it("runs under validate/0.30.0", () => {
-    expect(VALIDATOR_VERSION).toBe("validate/0.30.0");
+  it("runs under validate/0.31.0", () => {
+    expect(VALIDATOR_VERSION).toBe("validate/0.31.0");
   });
 
   for (const { name, dir, calls: count, differences, notes } of RUNS)
@@ -461,7 +472,7 @@ describe("replaying every completed call of every committed run (IMPL §3.8.1)",
       "SUP-001": 12,
       "SUP-004": 1,
     });
-    expect(one?.replayed.counts.rejectedByRule).toEqual({ "CONF-001": 1, "SUP-001": 11 });
+    expect(one?.replayed.counts.rejectedByRule).toEqual({ "SUP-001": 9 });
     expect(one?.replayed.counts.relabelled).toBe(4);
     expect(two?.recorded.counts.rejectedByRule).toEqual({ "REV-001": 1, "SUP-003": 1 });
     expect(two?.replayed.counts.rejectedByRule).toEqual({});
@@ -484,7 +495,7 @@ describe("replaying every completed call of every committed run (IMPL §3.8.1)",
       [CLAUDE_CODE_ACTION, KUTT, OFETCH].map((d) => replayRun(d, { first: 1, last: 2 })),
     );
     const sup001 = summary.find((row) => row.rule === "SUP-001");
-    expect(sup001).toEqual({ rule: "SUP-001", outcome: "rejected", recorded: 36, replayed: 32 });
+    expect(sup001).toEqual({ rule: "SUP-001", outcome: "rejected", recorded: 36, replayed: 29 });
   });
 });
 

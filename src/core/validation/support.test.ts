@@ -131,6 +131,30 @@ describe("SUP-001 anchoring", () => {
     );
   });
 
+  it("SUP-001 accepts a token equal to the path or file name of a cited item", () => {
+    const cited = ev(
+      "Run from the repository root.",
+      "code_observation",
+      ".github/scripts/check.py",
+    );
+    expect(rule(finding("`check.py` runs from the root.", [cited]))).toBe(null);
+    expect(rule(finding("`.github/scripts/check.py` runs from the root.", [cited]))).toBe(null);
+    expect(rule(finding("It runs .github/scripts/check.py from the root.", [cited]))).toBe(null);
+    expect(rule(finding("It runs check.py from the root.", [cited]))).toBe(null);
+  });
+
+  it("SUP-001 doesn't accept a near name, a directory or a file name of an uncited item", () => {
+    const cited = ev(
+      "Run from the repository root.",
+      "code_observation",
+      ".github/scripts/check.py",
+    );
+    expect(rule(finding("`check.pyi` runs from the root.", [cited]))).toBe("SUP-001");
+    expect(rule(finding("`scripts` runs from the root.", [cited]))).toBe("SUP-001");
+    expect(rule(finding("`Check.py` runs from the root.", [cited]))).toBe("SUP-001");
+    expect(rule(finding("`a.ts` runs from the root.", [cited]))).toBe("SUP-001");
+  });
+
   it("SUP-001 matches exactly, with case", () => {
     expect(rule(finding("Requests go through `FetchJson`.", [ev("return fetchJson(url);")]))).toBe(
       "SUP-001",
@@ -788,7 +812,7 @@ describe("word lists (IMPL §3.2.3)", () => {
     }).toEqual({
       sup004Directives: ["keep", "use … to"],
       listPrepositions: ["on"],
-      version: "validate/0.30.0",
+      version: "validate/0.31.0",
       periodUnits: [
         "ms",
         "milliseconds",
@@ -970,6 +994,32 @@ describe("SUP-R01 anchoring correction (IMPL §3.2.3)", () => {
     const result = run(cited("`getJson` calls `fetchJson`.", cite("T5-001", 4)));
     expect(result).toMatchObject({ kind: "reject", rule: "SUP-001" });
     expect(result.events).toEqual([]);
+  });
+
+  it("SUP-R01 adds nothing for a token that names a cited item, though it occurs once there", () => {
+    // `client.ts` is the cited item's file name; SUP-001 accepts it before SUP-R01 looks.
+    const lines = ["// client.ts: the HTTP client", "export const get = 1;"];
+    const own = new Map([["T5-003", item("src/client.ts", lines)]]);
+    const result = supportCheck<
+      Cited,
+      SupportContext & { items: ReadonlyMap<string, CitableItem> }
+    >()(
+      {
+        statement: "`client.ts` exports `get`.",
+        mode: "descriptive",
+        citations: [{ item: "T5-003", lines: "2-2", quote: lines[1] as string }],
+        evidence: [
+          {
+            ...ev(lines[1] as string, "code_observation", "src/client.ts"),
+            lineStart: 2,
+            lineEnd: 2,
+          },
+        ],
+      },
+      { ...context, items: own },
+      { localKeys: new Set() },
+    );
+    expect(result).toEqual({ kind: "accept", value: expect.anything(), events: [] });
   });
 
   it("SUP-R01 leaves a finding whose tokens are anchored alone", () => {

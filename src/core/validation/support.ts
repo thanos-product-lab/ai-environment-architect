@@ -499,8 +499,7 @@ export function checkSupport(finding: SupportedFinding, context: SupportInput): 
   const { code, paths, rest, masked } = tokenize(finding.statement);
 
   // SUP-001: every inline-code and path-like token is in a cited excerpt or is a listed path.
-  const anchored = (token: string): boolean =>
-    excerpts.some((excerpt) => excerpt.includes(token)) || isListed(token, context);
+  const anchored = (token: string): boolean => isAnchored(token, evidence, context);
   if (!code.every(anchored))
     return failure("SUP-001", "inline code not in a cited excerpt or the file list");
   if (!paths.every(anchored))
@@ -586,8 +585,7 @@ function anchoringCorrection<V extends CitedFinding>(
 ): { readonly value: V; readonly event: CheckEvent } | undefined {
   const evidence = value.evidence;
   if (evidence === undefined) throw new Error("support checks run after citations");
-  const anchored = (token: string): boolean =>
-    evidence.some((e) => e.excerpt.includes(token)) || isListed(token, context);
+  const anchored = (token: string): boolean => isAnchored(token, evidence, context);
   // In the order they appear in the statement.
   const tokens = tokenize(value.statement).ordered.filter((token) => !anchored(token));
   if (tokens.length === 0) return undefined;
@@ -663,6 +661,25 @@ export function supportCheck<
     const result = checkSupport(finding, context);
     return result.ok ? accept(finding, ...events) : reject(result.rule, result.detail, ...events);
   };
+}
+
+/**
+ * SUP-001's test for one token (§3.2.3): it is in a cited excerpt, is a listed path, or is the
+ * path or file name of an item the finding cites, exactly as written.
+ */
+function isAnchored(
+  token: string,
+  evidence: readonly Evidence[],
+  context: SupportContext,
+): boolean {
+  return (
+    evidence.some(
+      (e) =>
+        e.excerpt.includes(token) ||
+        e.path === token ||
+        e.path.slice(e.path.lastIndexOf("/") + 1) === token,
+    ) || isListed(token, context)
+  );
 }
 
 /**
