@@ -340,7 +340,7 @@ describe("replaying every completed call of every committed run (IMPL §3.8.1)",
         {
           seq: 139,
           cause:
-            "references/1.4.0 reads `claude-execution-output.json` as an identifier; r4 still names `/tmp/claude-execution-output.json`, a path it doesn't declare",
+            "references/1.4.0 reads `claude-execution-output.json` as an identifier, and references/1.5.0 reads `/tmp/claude-execution-output.json` as an outside path, which F-22's excerpt holds (validate/0.33.0)",
           events: [
             {
               from: event(
@@ -348,11 +348,7 @@ describe("replaying every completed call of every committed run (IMPL §3.8.1)",
                 "REF-001",
                 'a path or command in the content is not declared: path "claude-execution-output.json"',
               ),
-              to: event(
-                "r4",
-                "REF-001",
-                'a path or command in the content is not declared: path "/tmp/claude-execution-output.json"',
-              ),
+              to: null,
             },
           ],
         },
@@ -386,8 +382,8 @@ describe("replaying every completed call of every committed run (IMPL §3.8.1)",
     },
   ];
 
-  it("runs under validate/0.32.0", () => {
-    expect(VALIDATOR_VERSION).toBe("validate/0.32.0");
+  it("runs under validate/0.33.0", () => {
+    expect(VALIDATOR_VERSION).toBe("validate/0.33.0");
   });
 
   for (const { name, dir, calls: count, differences, notes } of RUNS)
@@ -807,7 +803,7 @@ describe("the live-replay report (IMPL §3.8.1)", () => {
       ["r3", ["REF-001 rejected"], []],
     ]);
     const report = renderReport([run]);
-    expect(report).toContain("detector:  recorded references/1.2.0, replayed references/1.4.0");
+    expect(report).toContain("detector:  recorded references/1.2.0, replayed references/1.5.0");
     expect(report).toContain("REF-001 rejected             recorded   3  replayed   0  *");
     expect(report).toContain("    r1: REF-001 rejected → accepted");
     expect(report).toContain("Summary across 1 run");

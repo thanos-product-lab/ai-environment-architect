@@ -1,0 +1,67 @@
+{
+  "description": "Rejected by REF-005, not REF-001 or REF-002: inline spans starting with `/` or `~/` are outside paths, identifiers never checked against the snapshot, and no excerpt of F-29 holds them.",
+  "section": "IMPL §3.4 (references/1.5.0, outside paths), §3.3.5 step 7 (REF-005)",
+  "response": {
+    "recommendations": [
+      {
+        "key": "r1",
+        "kind": "fact",
+        "operation": "add",
+        "target": {
+          "kind": "after",
+          "block": "B-2"
+        },
+        "content": "The service logs to `/var/log/app.log`, not `/var/log/widgets.log`.",
+        "rationale": "The code shows it.",
+        "support": [
+          "F-29"
+        ],
+        "references": [],
+        "scope": {
+          "kind": "repository"
+        }
+      },
+      {
+        "key": "r2",
+        "kind": "fact",
+        "operation": "add",
+        "target": {
+          "kind": "after",
+          "block": "B-2"
+        },
+        "content": "Local settings live in `~/.config/widgets.json`.",
+        "rationale": "The code shows it.",
+        "support": [
+          "F-29"
+        ],
+        "references": [],
+        "scope": {
+          "kind": "repository"
+        }
+      }
+    ],
+    "heldBack": []
+  },
+  "expect": {
+    "status": "validated",
+    "events": [
+      {
+        "itemKey": "r1",
+        "stage": "item",
+        "rule": "REF-005",
+        "outcome": "rejected"
+      },
+      {
+        "itemKey": "r2",
+        "stage": "item",
+        "rule": "REF-005",
+        "outcome": "rejected"
+      }
+    ],
+    "accepted": {
+      "recommendations": [],
+      "heldBack": [],
+      "noChangeReason": []
+    }
+  }
+}

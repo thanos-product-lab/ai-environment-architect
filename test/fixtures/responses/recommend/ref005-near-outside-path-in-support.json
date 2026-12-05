@@ -1,0 +1,39 @@
+{
+  "description": "Accepted: `/var/log/widgets.log` starts with `/`, so it is an outside path, undeclared, and F-29's excerpt holds it. Declaring it isn't needed.",
+  "section": "IMPL §3.4 (references/1.5.0, outside paths), §3.3.5 step 7 (REF-005)",
+  "nearMissOf": "ref005-outside-paths-not-in-support.json",
+  "response": {
+    "recommendations": [
+      {
+        "key": "r1",
+        "kind": "fact",
+        "operation": "add",
+        "target": {
+          "kind": "after",
+          "block": "B-2"
+        },
+        "content": "The service logs to `/var/log/widgets.log`.",
+        "rationale": "The code shows it.",
+        "support": [
+          "F-29"
+        ],
+        "references": [],
+        "scope": {
+          "kind": "repository"
+        }
+      }
+    ],
+    "heldBack": []
+  },
+  "expect": {
+    "status": "validated",
+    "events": [],
+    "accepted": {
+      "recommendations": [
+        "r1"
+      ],
+      "heldBack": [],
+      "noChangeReason": []
+    }
+  }
+}

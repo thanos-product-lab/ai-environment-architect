@@ -259,6 +259,14 @@
       "basis": ["code_observation"],
       "statement": "`test/index.test.ts` starts a local server for the suite.",
       "evidence": [{ "kind": "lines", "path": "test/index.test.ts", "excerpt": "listener = await serve(app, { port: 0 });" }]
+    },
+    {
+      "alias": "F-29",
+      "kind": "claim",
+      "mode": "descriptive",
+      "basis": ["code_observation"],
+      "statement": "`src/index.ts` writes its log under `/var/log`.",
+      "evidence": [{ "kind": "lines", "path": "src/index.ts", "excerpt": "const LOG = \"/var/log/widgets.log\";" }]
     }
   ],
   "decisions": [

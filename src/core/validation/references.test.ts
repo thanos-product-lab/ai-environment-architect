@@ -15,8 +15,8 @@ const ref = (kind: "path" | "command", value: string, match = value) => ({ kind,
 const id = (value: string, match = value) => ({ value, match });
 
 describe("detector version and lists", () => {
-  it("is references/1.4.0", () => {
-    expect(DETECTOR_VERSION).toBe("references/1.4.0");
+  it("is references/1.5.0", () => {
+    expect(DETECTOR_VERSION).toBe("references/1.5.0");
   });
 
   it("has the runners, extensions and file names of §3.4", () => {
@@ -190,6 +190,43 @@ describe("classifySpan: file names outside the snapshot (1.4.0)", () => {
     expect(detection.identifiers.map((i) => i.match)).toEqual([
       "claude-execution-output.json",
       "RUNNER_TEMP",
+    ]);
+  });
+});
+
+describe("classifySpan: outside paths (1.5.0)", () => {
+  // From the claude-code-action run ses_fa6c4629 (recommend r4), which names
+  // `/tmp/claude-execution-output.json`, a file outside the repository.
+  const snapshot = new Set(["package.json", "tmp", "tmp/a.json"]);
+
+  it.each([
+    ["/tmp/claude-execution-output.json"],
+    ["/tmp/a.json"],
+    ["/"],
+    ["//server/share"],
+    ["~/.config/app.json"],
+    ["~/"],
+    [" /tmp/a.json"],
+  ])("%j is an identifier, with or without the snapshot's names, after trimming", (span) => {
+    expect(classifySpan(span, snapshot)).toBe("identifier");
+    expect(classifySpan(span)).toBe("identifier");
+  });
+
+  it.each([["~user/app.json"], ["tmp/a.json"], ["./tmp/a.json"]])(
+    "%j isn't an outside path",
+    (span) => {
+      expect(classifySpan(span, snapshot)).not.toBe("identifier");
+    },
+  );
+
+  it("finds r4's outside path as an identifier and no reference", () => {
+    const detection = detectReferences(
+      "The action reads `/tmp/claude-execution-output.json` after the run.",
+      { names: snapshot },
+    );
+    expect(detection.references).toEqual([]);
+    expect(detection.identifiers.map((i) => i.match)).toEqual([
+      "/tmp/claude-execution-output.json",
     ]);
   });
 });

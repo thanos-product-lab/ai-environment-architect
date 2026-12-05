@@ -2,13 +2,23 @@
   "content": "Edit `/src/a.ts`, `Src/a.ts` or `makefile`.\n",
   "expect": {
     "references": [
-      { "kind": "path", "value": "/src/a.ts" },
-      { "kind": "path", "value": "Src/a.ts" },
-      { "kind": "path", "value": "makefile" }
+      {
+        "kind": "path",
+        "value": "Src/a.ts"
+      },
+      {
+        "kind": "path",
+        "value": "makefile"
+      }
     ],
-    "identifiers": []
+    "identifiers": [
+      "/src/a.ts"
+    ]
   },
-  "listed": { "/src/a.ts": false, "Src/a.ts": false, "makefile": false },
-  "section": "IMPL §3.4",
-  "note": "Normalisation removes only `./` and one trailing `/`, never a leading `/`, and matching is case-sensitive, so none names an entry."
+  "listed": {
+    "Src/a.ts": false,
+    "makefile": false
+  },
+  "section": "IMPL \u00a73.4",
+  "note": "Normalisation removes only `./` and one trailing `/`, and matching is case-sensitive, so neither `Src/a.ts` nor `makefile` names an entry. `/src/a.ts` starts with `/`, so since references/1.5.0 it is an outside path, an identifier that REF-005 accepts only where a supporting excerpt or decision holds it as written; it never names the snapshot's `src/a.ts`."
 }

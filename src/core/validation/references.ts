@@ -6,7 +6,7 @@ import { barePathToken, stripTokenPunctuation } from "./support.js";
 // rejected recommendation, under-detection lets an unchecked reference into the developer's file.
 
 /** Changes whenever what the detector finds changes, including any of the lists below. */
-export const DETECTOR_VERSION = "references/1.4.0";
+export const DETECTOR_VERSION = "references/1.5.0";
 
 /** Words that start a command in code, each matched as a whole word, case-insensitively. */
 export const RUNNERS = [
@@ -232,6 +232,9 @@ export function classifySpan(
   names: ReadonlySet<string> = NO_NAMES,
 ): ReferenceKind | "identifier" {
   const text = trim(span);
+  // An outside path, from the root or the home directory (1.5.0): never checked against the
+  // snapshot, it must appear in a supporting excerpt or decision like any identifier (REF-005).
+  if (text.startsWith("/") || text.startsWith("~/")) return "identifier";
   if (RUNNER.test(text) || DOT_SLASH.test(text)) {
     // Trimmed, so any whitespace follows the runner.
     if (WHITESPACE.test(text)) return "command";

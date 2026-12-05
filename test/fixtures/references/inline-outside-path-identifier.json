@@ -1,0 +1,26 @@
+{
+  "content": "Logs go to `/tmp/claude-execution-output.json` and `~/.config/app.json`, settings in `~user/app.json`, see `/` and bare /tmp/run.log.\n",
+  "expect": {
+    "references": [
+      {
+        "kind": "path",
+        "value": "~user/app.json"
+      },
+      {
+        "kind": "path",
+        "value": "/tmp/run.log"
+      }
+    ],
+    "identifiers": [
+      "/tmp/claude-execution-output.json",
+      "~/.config/app.json",
+      "/"
+    ]
+  },
+  "section": "IMPL \u00a73.4",
+  "note": "references/1.5.0 outside paths: an inline span starting with `/` or `~/` is an identifier, checked by REF-005 against supporting excerpts and decisions, never against the snapshot. `~user/` isn't `~/`, so it stays a path. In bare text, `/tmp/run.log` stays a path, as before.",
+  "listed": {
+    "~user/app.json": false,
+    "/tmp/run.log": false
+  }
+}
