@@ -9,7 +9,7 @@ import { comparePaths } from "../paths.js";
  * Increases with any change to what is accepted, thresholds and word lists included, and with a
  * runtime whose Unicode version changes CIT-007's or SUP-002's character classes.
  */
-export const VALIDATOR_VERSION = "validate/0.29.0";
+export const VALIDATOR_VERSION = "validate/0.30.0";
 
 /** The rule IDs this version applies. A test pins this list to `VALIDATOR_VERSION`. */
 export const RULE_IDS = [
@@ -30,6 +30,7 @@ export const RULE_IDS = [
   "CIT-009",
   "CIT-010",
   "SUP-001",
+  "SUP-R01",
   "SUP-002",
   "SUP-003",
   "SUP-004",

@@ -257,8 +257,19 @@ class Recorder {
       )
         throw new Error(`${item.key}: finding not checked`);
       const evidence = value.evidence;
-      if (evidence.length !== kept.length)
+      // SUP-R01 appends code-made citations after the proposed ones; they carry no CIT-R01
+      // correction (IMPL §3.2.3).
+      const anchoring = (this.#events.get(item.key) ?? []).find((e) => e.rule === "SUP-R01");
+      const ranges = anchoring?.original as
+        | { originalCitations: readonly unknown[]; correctedCitations: readonly unknown[] }
+        | undefined;
+      const added =
+        ranges === undefined
+          ? 0
+          : ranges.correctedCitations.length - ranges.originalCitations.length;
+      if (evidence.length !== kept.length + added)
         throw new Error(`${item.key}: evidence and citations differ`);
+      for (let i = 0; i < added; i++) kept.push(undefined);
       const evidenceIds = evidence.map((e, i) => appendEvidence(log, snapshotId, e, kept[i]).id);
       const finding = log.start({
         type: "finding",

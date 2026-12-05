@@ -929,3 +929,54 @@ describe("acting on the revisions a call was sent, before anything is appended (
     expect(appended(log, from)).toEqual([]);
   });
 });
+
+describe("SUP-R01 corrected findings are recorded (IMPL §3.2.3, §4.5)", () => {
+  it("call 1 records the added citation as Evidence after the finding's own, with no correction", () => {
+    const { log, call, validate } = analyseCall();
+    const from = log.records.length;
+    const finding = {
+      key: "f1",
+      statement: "`getUser` returns what fetch returns.",
+      mode: "descriptive",
+      scope: { kind: "paths", paths: ["src/client.ts"] },
+      citations: [{ item: "T5-001", lines: "2-2", quote: "return fetch('/api/users/" }],
+    };
+    const validation = validate({ findings: [finding] });
+    // A corrected item in the call's counts, though not in the corrected-citation rate.
+    expect(validation.result.counts.corrected).toBe(1);
+    expect(validation.correctedCitationRate).toMatchObject({ corrected: 0, checked: 1 });
+    recordAnalyse(call, validation);
+    const records = appended(log, from);
+    const evidence = ofType(records, "evidence");
+    expect(evidence).toMatchObject([
+      { lineStart: 2, lineEnd: 2 },
+      { lineStart: 1, lineEnd: 1 },
+    ]);
+    expect(evidence[1]).not.toHaveProperty("correction");
+    expect(ofType(records, "finding")[0]).toMatchObject({
+      evidenceIds: [expect.any(String), expect.any(String)],
+    });
+  });
+
+  it("call 2 records the added citation of an expansion item", () => {
+    const { log, recording, run } = expansionCall();
+    const from = log.records.length;
+    recordAnalyseExpansion(
+      recording,
+      run({
+        findings: [
+          {
+            key: "f9",
+            statement: "`getUser` returns what fetch returns.",
+            mode: "descriptive",
+            scope: { kind: "paths", paths: ["src/client.ts"] },
+            citations: [{ item: "T5-001", lines: "2-2", quote: "return fetch('/api/users/" }],
+          },
+        ],
+      }),
+    );
+    expect(ofType(appended(log, from), "finding")[0]).toMatchObject({
+      evidenceIds: [expect.any(String), expect.any(String)],
+    });
+  });
+});

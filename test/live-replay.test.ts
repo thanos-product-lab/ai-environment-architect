@@ -41,13 +41,26 @@ const replayed = (dir: string, first: number, last: number): CallReplay[] =>
     throw new Error(`${call.purpose}: ${call.code}: ${call.reason}`);
   });
 
-type Event = Omit<ValidationEvent, "original">;
+type Event = ValidationEvent;
 const event = (itemKey: string, rule: string, detail: string): Event => ({
   itemKey,
   stage: "item",
   rule,
   outcome: "rejected",
   detail,
+});
+
+const SUP_R01 = "added a citation of each unanchored token's only occurrence in a cited item";
+const SUP_001 = "inline code not in a cited excerpt or the file list";
+type Ranges = readonly { item: string; lines: string }[];
+/** SUP-R01's event: the citations before, and the line each added citation names. */
+const anchored = (itemKey: string, before: Ranges, ...added: Ranges): Event => ({
+  itemKey,
+  stage: "item",
+  rule: "SUP-R01",
+  outcome: "corrected",
+  detail: SUP_R01,
+  original: { originalCitations: before, correctedCitations: [...before, ...added] },
 });
 
 /**
@@ -95,8 +108,27 @@ describe("replaying every completed call of every committed run (IMPL §3.8.1)",
         { key: "f1", kind: "not_sent" },
         { key: "f5", kind: "not_sent" },
         { key: "f6", kind: "not_sent" },
+        { key: "f16", kind: "not_sent" },
       ],
       differences: [
+        {
+          seq: 18,
+          cause:
+            "SUP-R01 adds a citation of each token's only occurrence in a cited item (validate/0.30.0)",
+          events: [
+            {
+              from: event("f16", "SUP-001", SUP_001),
+              to: anchored(
+                "f16",
+                [
+                  { item: "T5-006", lines: "31-34" },
+                  { item: "T5-007", lines: "101-110" },
+                ],
+                { item: "T5-007", lines: "85-85" },
+              ),
+            },
+          ],
+        },
         {
           seq: 18,
           cause: "SUP-003 doesn't count a quantifier in a hyphenated compound (validate/0.25.0)",
@@ -159,10 +191,43 @@ describe("replaying every completed call of every committed run (IMPL §3.8.1)",
       dir: KUTT,
       calls: 5,
       notes: [
+        { key: "f3", kind: "not_sent" },
         { key: "f11", kind: "not_sent" },
         { key: "f13", kind: "not_sent" },
+        { key: "f23", kind: "not_sent" },
       ],
       differences: [
+        {
+          seq: 14,
+          cause:
+            "SUP-R01 adds a citation of each token's only occurrence in a cited item (validate/0.30.0)",
+          events: [
+            {
+              from: event("f3", "SUP-001", SUP_001),
+              to: anchored(
+                "f3",
+                [
+                  { item: "T5-025", lines: "362-363" },
+                  { item: "T5-004", lines: "239-239" },
+                  { item: "T5-025", lines: "576-578" },
+                ],
+                { item: "T5-025", lines: "361-361" },
+              ),
+            },
+            {
+              from: event("f23", "SUP-001", SUP_001),
+              to: anchored(
+                "f23",
+                [
+                  { item: "T5-020", lines: "11-14" },
+                  { item: "T5-020", lines: "58-61" },
+                  { item: "T5-022", lines: "84-90" },
+                ],
+                { item: "T5-020", lines: "33-33" },
+              ),
+            },
+          ],
+        },
         {
           seq: 14,
           cause: "SUP-004 reads its own directive use … to (validate/0.28.0)",
@@ -224,8 +289,29 @@ describe("replaying every completed call of every committed run (IMPL §3.8.1)",
       name: "claude-code-action",
       dir: CLAUDE_CODE_ACTION,
       calls: 5,
-      notes: [{ key: "f3", kind: "not_sent" }],
+      notes: [
+        { key: "f3", kind: "not_sent" },
+        { key: "f15", kind: "not_sent" },
+      ],
       differences: [
+        {
+          seq: 39,
+          cause:
+            "SUP-R01 adds a citation of each token's only occurrence in a cited item (validate/0.30.0)",
+          events: [
+            {
+              from: event("f15", "SUP-001", SUP_001),
+              to: anchored(
+                "f15",
+                [
+                  { item: "T5-003", lines: "2-4" },
+                  { item: "T5-003", lines: "38-51" },
+                ],
+                { item: "T5-003", lines: "137-137" },
+              ),
+            },
+          ],
+        },
         {
           seq: 39,
           cause: "SUP-004 reads its own directive keep (validate/0.28.0)",
@@ -289,8 +375,8 @@ describe("replaying every completed call of every committed run (IMPL §3.8.1)",
     },
   ];
 
-  it("runs under validate/0.29.0", () => {
-    expect(VALIDATOR_VERSION).toBe("validate/0.29.0");
+  it("runs under validate/0.30.0", () => {
+    expect(VALIDATOR_VERSION).toBe("validate/0.30.0");
   });
 
   for (const { name, dir, calls: count, differences, notes } of RUNS)
@@ -315,7 +401,9 @@ describe("replaying every completed call of every committed run (IMPL §3.8.1)",
 
       it("gives the recorded counts and corrected-citation rate where no outcome differs", () => {
         for (const call of calls) {
-          if (differences.some((d) => d.seq === call.seq && d.events.some((e) => e.to === null)))
+          const outcomeDiffers = (e: Difference["events"][number]) =>
+            e.to === null || e.to.rule !== e.from.rule || e.to.outcome !== e.from.outcome;
+          if (differences.some((d) => d.seq === call.seq && d.events.some(outcomeDiffers)))
             continue;
           expect(call.replayed.counts, call.purpose).toEqual(call.recorded.counts);
           expect(call.replayed.correctedCitationRate, call.purpose).toEqual(
@@ -327,19 +415,17 @@ describe("replaying every completed call of every committed run (IMPL §3.8.1)",
 
       it("reports each listed outcome change, with a finding's citations", () => {
         for (const call of calls) {
-          const removed = differences
-            .filter((d) => d.seq === call.seq)
-            .flatMap((d) => d.events.filter((e) => e.to === null).map((e) => e.from));
-          // Changes come in response order, the order of the recorded events; the listed ones
-          // come in the order of the changes made, so they are put in recorded order first.
-          const order = call.recorded.events.map((e) => e.itemKey);
-          const inOrder = [...removed].sort(
-            (a, b) => order.indexOf(a.itemKey) - order.indexOf(b.itemKey),
+          // The changes the listed differences imply, in response order.
+          const listed = differences.filter((d) => d.seq === call.seq);
+          const implied = changedItems(
+            call.recorded.events,
+            expected(call.recorded.events, listed),
+            call.response,
           );
           expect(
             call.changes.map((c) => [c.key, c.before, c.after]),
             `${call.purpose} ${call.seq}`,
-          ).toEqual(inOrder.map((e) => [e.itemKey, [`${e.rule} ${e.outcome}`], []]));
+          ).toEqual(implied.map((c) => [c.key, c.before, c.after]));
           for (const change of call.changes.filter((c) => c.collection === "findings"))
             expect(change.citations.length, change.key).toBeGreaterThan(0);
         }
@@ -375,7 +461,7 @@ describe("replaying every completed call of every committed run (IMPL §3.8.1)",
       "SUP-001": 12,
       "SUP-004": 1,
     });
-    expect(one?.replayed.counts.rejectedByRule).toEqual({ "CONF-001": 1, "SUP-001": 12 });
+    expect(one?.replayed.counts.rejectedByRule).toEqual({ "CONF-001": 1, "SUP-001": 11 });
     expect(one?.replayed.counts.relabelled).toBe(4);
     expect(two?.recorded.counts.rejectedByRule).toEqual({ "REV-001": 1, "SUP-003": 1 });
     expect(two?.replayed.counts.rejectedByRule).toEqual({});
@@ -398,7 +484,7 @@ describe("replaying every completed call of every committed run (IMPL §3.8.1)",
       [CLAUDE_CODE_ACTION, KUTT, OFETCH].map((d) => replayRun(d, { first: 1, last: 2 })),
     );
     const sup001 = summary.find((row) => row.rule === "SUP-001");
-    expect(sup001).toEqual({ rule: "SUP-001", outcome: "rejected", recorded: 36, replayed: 36 });
+    expect(sup001).toEqual({ rule: "SUP-001", outcome: "rejected", recorded: 36, replayed: 32 });
   });
 });
 

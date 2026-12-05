@@ -32,7 +32,11 @@ import type { CitableItem } from "../../src/core/validation/citations.js";
 import { coverageIndex } from "../../src/core/validation/coverage.js";
 import { expansionIndex } from "../../src/core/validation/expansion.js";
 import { validateGenerateQuestions } from "../../src/core/validation/generate-questions.js";
-import type { ValidationCounts, ValidationEvent } from "../../src/core/validation/pipeline.js";
+import type {
+  ValidationCounts,
+  ValidationEvent,
+  ValidationResult,
+} from "../../src/core/validation/pipeline.js";
 import { validateRecommend } from "../../src/core/validation/recommend.js";
 import { DETECTOR_VERSION } from "../../src/core/validation/references.js";
 import { validateRegenerate } from "../../src/core/validation/regenerate.js";
@@ -297,6 +301,11 @@ export interface ItemChange {
   readonly statement: string | undefined;
   /** The item's cited lines as proposed, `<item> <lines>: <quote>`, for checking it by hand. */
   readonly citations: readonly string[];
+  /**
+   * Citations code added (SUP-R01, IMPL §3.2.3), `<item> <lines>: <excerpt>`, the excerpt when
+   * the finding was accepted. Empty when none was added.
+   */
+  readonly added?: readonly string[];
   /** The response collection the item is in, when the response names it. */
   readonly collection: string | undefined;
 }
@@ -964,6 +973,35 @@ function replayRecordCall(run: LoadedRun, entry: ExportedCall, text: string) {
 
 // --- Replaying calls and runs ----------------------------------------------------------------
 
+/**
+ * The citations SUP-R01 added to a finding, from its event, with each one's excerpt when the
+ * finding was accepted (IMPL §3.2.3, §3.8.1).
+ */
+function addedCitations(key: string, result: ValidationResult<unknown>): string[] {
+  const event = result.events.find((e) => e.itemKey === key && e.rule === "SUP-R01");
+  const original = event?.original as
+    | {
+        originalCitations: readonly { item: string; lines: string }[];
+        correctedCitations: readonly { item: string; lines: string }[];
+      }
+    | undefined;
+  if (original === undefined) return [];
+  const accepted =
+    result.status === "validated"
+      ? ((result.accepted as Record<string, readonly unknown[]>)["findings"] ?? []).find(
+          (f) => (f as { key?: string }).key === key,
+        )
+      : undefined;
+  const evidence = (
+    accepted as { value?: { evidence?: readonly { excerpt: string }[] } } | undefined
+  )?.value?.evidence;
+  const from = original.originalCitations.length;
+  return original.correctedCitations.slice(from).map(({ item, lines }, index) => {
+    const excerpt = evidence?.[from + index]?.excerpt;
+    return `${item} ${lines}${excerpt === undefined ? "" : `: ${JSON.stringify(excerpt)}`}`;
+  });
+}
+
 /** One completed call, replayed. Throws `ReplayError` when it can't be rebuilt exactly. */
 export function replayCall(run: LoadedRun, entry: ExportedCall): CallReplay {
   if (entry.state !== "completed")
@@ -999,7 +1037,10 @@ export function replayCall(run: LoadedRun, entry: ExportedCall): CallReplay {
     recorded,
     replayed,
     response,
-    changes: changedItems(recorded.events, replayed.events, response),
+    changes: changedItems(recorded.events, replayed.events, response).map((change) => {
+      const added = addedCitations(change.key, result);
+      return added.length === 0 ? change : { ...change, added };
+    }),
     notes: [],
     recordedAliases: rebuilt.recordedAliases,
     aliases: rebuilt.aliases,
@@ -1139,6 +1180,7 @@ export function renderReport(runs: readonly RunReplay[]): string {
               ? []
               : [`      ${JSON.stringify(change.statement)}`]),
             ...change.citations.map((citation) => `      cites ${citation}`),
+            ...(change.added ?? []).map((citation) => `      adds  ${citation}`),
           );
       }
       if (call.purpose === "analyse_expansion" && call.notes.length > 0) {

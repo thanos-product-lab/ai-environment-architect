@@ -1,0 +1,83 @@
+{
+  "description": "f1 cites src/client.ts line 4, but its tokens `getJson` and `res.json()` are on lines 3 and 5, each once in T5-001's sent lines. SUP-R01 adds citations of lines 3 and 5 after f1's own, and records the original and corrected citations. The statement and f1's own citation are unchanged, and the rate counts CIT-R01 only.",
+  "section": "IMPL §3.2.3 (SUP-R01)",
+  "response": {
+    "findings": [
+      {
+        "key": "f1",
+        "statement": "The client's `getJson` returns `res.json()`.",
+        "mode": "descriptive",
+        "scope": {
+          "kind": "paths",
+          "paths": [
+            "src/client.ts"
+          ]
+        },
+        "citations": [
+          {
+            "item": "T5-001",
+            "lines": "4-4",
+            "quote": "const res = await fetch(url);"
+          }
+        ]
+      }
+    ],
+    "gaps": [],
+    "absenceClaims": [],
+    "conflicts": [],
+    "expansionRequests": [],
+    "contentNotices": []
+  },
+  "expect": {
+    "status": "validated",
+    "events": [
+      {
+        "itemKey": "f1",
+        "stage": "item",
+        "rule": "SUP-R01",
+        "outcome": "corrected",
+        "original": {
+          "originalCitations": [
+            {
+              "item": "T5-001",
+              "lines": "4-4"
+            }
+          ],
+          "correctedCitations": [
+            {
+              "item": "T5-001",
+              "lines": "4-4"
+            },
+            {
+              "item": "T5-001",
+              "lines": "3-3"
+            },
+            {
+              "item": "T5-001",
+              "lines": "5-5"
+            }
+          ]
+        }
+      }
+    ],
+    "accepted": {
+      "findings": [
+        "f1"
+      ],
+      "gaps": [],
+      "absenceClaims": [],
+      "conflicts": [],
+      "expansionRequests": [],
+      "contentNotices": []
+    },
+    "correctedCitationRate": {
+      "state": "known",
+      "corrected": 0,
+      "checked": 1
+    },
+    "citationsProposed": {
+      "state": "known",
+      "count": 1
+    }
+  }
+}

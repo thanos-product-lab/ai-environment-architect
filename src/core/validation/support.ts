@@ -1,9 +1,10 @@
 import { isWithheldPath } from "../context/secrets.js";
 import { comparePaths, normalisePath } from "../paths.js";
-import type { Basis, CitableItem, Evidence } from "./citations.js";
+import type { Basis, CitableItem, Citation, Evidence } from "./citations.js";
 import {
   type AcceptedItems,
   accept,
+  type CheckEvent,
   type CrossItemCheck,
   type CrossItemRejection,
   type ItemCheck,
@@ -455,6 +456,8 @@ export function stripTokenPunctuation(word: string): string {
 interface Tokens {
   readonly code: readonly string[];
   readonly paths: readonly string[];
+  /** The inline-code and path-like tokens, in the order they appear in the statement. */
+  readonly ordered: readonly string[];
   /** The statement without its inline code and path-like tokens, which SUP-001 checks. */
   readonly rest: string;
   /** As `rest`, with each path-like token marked by `REMOVED` and each inline-code token by `CODE`. */
@@ -466,6 +469,8 @@ function tokenize(statement: string): Tokens {
   const paths: string[] = [];
   const rest: string[] = [];
   const masked: string[] = [];
+  const ordered: string[] = [];
+  let codeIndex = 0;
   // A marker character written in the statement itself would stand for a token; it is a space.
   for (const token of statement
     .replace(MARKERS, " ")
@@ -474,14 +479,17 @@ function tokenize(statement: string): Tokens {
     const bare = token === CODE ? undefined : barePathToken(token);
     if (bare !== undefined) {
       paths.push(bare);
+      ordered.push(bare);
       masked.push(REMOVED);
-    } else if (token === CODE) masked.push(CODE);
-    else {
+    } else if (token === CODE) {
+      masked.push(CODE);
+      ordered.push(code[codeIndex++] ?? "");
+    } else {
       rest.push(token);
       masked.push(token);
     }
   }
-  return { code, paths, rest: rest.join(" "), masked: masked.join(" ") };
+  return { code, paths, ordered, rest: rest.join(" "), masked: masked.join(" ") };
 }
 
 export function checkSupport(finding: SupportedFinding, context: SupportInput): SupportResult {
@@ -552,14 +560,108 @@ function failure(rule: string, detail: string): SupportResult {
   return { ok: false, rule, detail };
 }
 
-/** SUP-001 to SUP-004 as an item check, after provenance (§3.3.2 step 3). */
+/** The fixed detail of a SUP-R01 correction (§3.2.3). */
+const SUP_R01_DETAIL =
+  "added a citation of each unanchored token's only occurrence in a cited item";
+
+/** A finding with its accepted citations, Evidence parallel to them (§3.2.2). */
+type CitedFinding = SupportedFinding & { readonly citations: readonly Citation[] };
+
+/** Overlapping occurrences of `token` in `text`. */
+function occurrences(text: string, token: string): number {
+  let count = 0;
+  for (let at = text.indexOf(token); at !== -1; at = text.indexOf(token, at + 1)) count++;
+  return count;
+}
+
+/**
+ * SUP-R01 (§3.2.3): when every token SUP-001 would reject occurs exactly once in the sent lines
+ * of the items the finding cites, a citation of each such line, after the finding's own. One file
+ * line sent in two items counts once and names the first cited. Undefined when nothing is to
+ * be added, or when any token occurs more than once or nowhere there.
+ */
+function anchoringCorrection<V extends CitedFinding>(
+  value: V,
+  context: SupportContext & { readonly items: ReadonlyMap<string, CitableItem> },
+): { readonly value: V; readonly event: CheckEvent } | undefined {
+  const evidence = value.evidence;
+  if (evidence === undefined) throw new Error("support checks run after citations");
+  const anchored = (token: string): boolean =>
+    evidence.some((e) => e.excerpt.includes(token)) || isListed(token, context);
+  // In the order they appear in the statement.
+  const tokens = tokenize(value.statement).ordered.filter((token) => !anchored(token));
+  if (tokens.length === 0) return undefined;
+  const aliases = [...new Set(value.citations.map((citation) => citation.item))];
+  const added = new Map<string, { citation: Citation; evidence: Evidence }>();
+  for (const token of tokens) {
+    const lines = new Map<
+      string,
+      { alias: string; item: CitableItem; line: number; text: string }
+    >();
+    let count = 0;
+    for (const alias of aliases) {
+      const item = context.items.get(alias);
+      for (const run of item?.sent ?? [])
+        run.lines.forEach((text, index) => {
+          const found = occurrences(text, token);
+          const line = run.first + index;
+          const key = `${item?.path}\u0000${line}`;
+          if (found === 0 || item === undefined || lines.has(key)) return;
+          lines.set(key, { alias, item, line, text });
+          count += found;
+        });
+    }
+    const [only] = [...lines.entries()];
+    if (count !== 1 || only === undefined) return undefined;
+    const [key, { alias, item, line, text }] = only;
+    if (!added.has(key))
+      added.set(key, {
+        citation: { item: alias, lines: `${line}-${line}`, quote: text },
+        evidence: {
+          kind: "lines",
+          path: item.path,
+          fileHash: item.snapshotHash,
+          lineStart: line,
+          lineEnd: line,
+          excerpt: text,
+          basis: item.basis,
+        },
+      });
+  }
+  const citations = [...value.citations, ...[...added.values()].map((a) => a.citation)];
+  const ranges = (list: readonly Citation[]) => list.map(({ item, lines }) => ({ item, lines }));
+  return {
+    value: {
+      ...value,
+      citations,
+      evidence: [...evidence, ...[...added.values()].map((a) => a.evidence)],
+    },
+    event: {
+      rule: "SUP-R01",
+      outcome: "corrected",
+      detail: SUP_R01_DETAIL,
+      original: {
+        originalCitations: ranges(value.citations),
+        correctedCitations: ranges(citations),
+      },
+    },
+  };
+}
+
+/**
+ * SUP-R01, then SUP-001 to SUP-004, as an item check after provenance (§3.3.2 step 3). The
+ * correction is recorded even when a later support rule rejects the finding.
+ */
 export function supportCheck<
-  V extends SupportedFinding,
-  C extends SupportContext & Required<Pick<SupportInput, "items">>,
+  V extends CitedFinding,
+  C extends SupportContext & { readonly items: ReadonlyMap<string, CitableItem> },
 >(): ItemCheck<V, C> {
   return (value, context) => {
-    const result = checkSupport(value, context);
-    return result.ok ? accept(value) : reject(result.rule, result.detail);
+    const correction = anchoringCorrection(value, context);
+    const finding = correction?.value ?? value;
+    const events = correction === undefined ? [] : [correction.event];
+    const result = checkSupport(finding, context);
+    return result.ok ? accept(finding, ...events) : reject(result.rule, result.detail, ...events);
   };
 }
 

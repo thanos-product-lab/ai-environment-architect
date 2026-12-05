@@ -1,0 +1,60 @@
+{
+  "description": "As supr01-adds-citations-of-only-occurrences, but the token `res` occurs on lines 4 and 5 of T5-001, so nothing is added and SUP-001 rejects f1 as before.",
+  "section": "IMPL §3.2.3 (SUP-R01)",
+  "nearMissOf": "supr01-adds-citations-of-only-occurrences.json",
+  "response": {
+    "findings": [
+      {
+        "key": "f1",
+        "statement": "The client keeps the fetch result in `res`.",
+        "mode": "descriptive",
+        "scope": {
+          "kind": "paths",
+          "paths": [
+            "src/client.ts"
+          ]
+        },
+        "citations": [
+          {
+            "item": "T5-001",
+            "lines": "3-3",
+            "quote": "export async function getJson(url: string) {"
+          }
+        ]
+      }
+    ],
+    "gaps": [],
+    "absenceClaims": [],
+    "conflicts": [],
+    "expansionRequests": [],
+    "contentNotices": []
+  },
+  "expect": {
+    "status": "validated",
+    "events": [
+      {
+        "itemKey": "f1",
+        "stage": "item",
+        "rule": "SUP-001",
+        "outcome": "rejected"
+      }
+    ],
+    "accepted": {
+      "findings": [],
+      "gaps": [],
+      "absenceClaims": [],
+      "conflicts": [],
+      "expansionRequests": [],
+      "contentNotices": []
+    },
+    "correctedCitationRate": {
+      "state": "known",
+      "corrected": 0,
+      "checked": 1
+    },
+    "citationsProposed": {
+      "state": "known",
+      "count": 1
+    }
+  }
+}

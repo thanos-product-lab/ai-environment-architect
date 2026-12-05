@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import type { Basis, Evidence } from "./citations.js";
+import type { Basis, CitableItem, Citation, Evidence } from "./citations.js";
 import {
   type AcceptedItems,
   accept,
@@ -643,8 +643,8 @@ describe("support check order (IMPL §3.2.3, §3.5)", () => {
         }),
       ),
     });
-    type Item = SupportedFinding & { key: string };
-    type Context = SupportContext & Required<Pick<SupportInput, "items">>;
+    type Item = SupportedFinding & { key: string; citations: readonly Citation[] };
+    type Context = SupportContext & { readonly items: ReadonlyMap<string, CitableItem> };
     const call: CallValidator<z.infer<typeof schema>, Context, { findings: Item }> = {
       schema,
       order: ["findings"],
@@ -655,6 +655,7 @@ describe("support check order (IMPL §3.2.3, §3.5)", () => {
               key: f.key,
               statement: f.statement,
               mode: f.mode,
+              citations: [],
               evidence: [ev(f.excerpt)],
             })),
           key: (item) => ({ kind: "local", key: item.key }),
@@ -787,7 +788,7 @@ describe("word lists (IMPL §3.2.3)", () => {
     }).toEqual({
       sup004Directives: ["keep", "use … to"],
       listPrepositions: ["on"],
-      version: "validate/0.29.0",
+      version: "validate/0.30.0",
       periodUnits: [
         "ms",
         "milliseconds",
@@ -852,5 +853,227 @@ describe("word lists (IMPL §3.2.3)", () => {
         "multiple",
       ],
     });
+  });
+});
+
+describe("SUP-R01 anchoring correction (IMPL §3.2.3)", () => {
+  const CLIENT = [
+    'import { log } from "./log";',
+    "",
+    "export async function getJson(url: string) {",
+    "  const res = await fetch(url);",
+    "  return res.json();",
+    "}",
+  ];
+  const item = (path: string, lines: readonly string[], first = 1): CitableItem => ({
+    path,
+    snapshotHash: "sha256:1111",
+    currentHash: "sha256:1111",
+    basis: "code_observation",
+    totalLines: lines.length + first - 1,
+    sent: [{ first, lines }],
+  });
+  const items = new Map<string, CitableItem>([
+    ["T5-001", item("src/client.ts", CLIENT)],
+    ["T5-002", item("src/server.ts", ['import { createServer } from "node:http";'])],
+    ["E-1", item("src/client.ts", CLIENT.slice(2, 5), 3)],
+  ]);
+  type Cited = SupportedFinding & { readonly citations: readonly Citation[] };
+  const cite = (alias: string, line: number): { citation: Citation; evidence: Evidence } => {
+    const found = items.get(alias) as CitableItem;
+    const run = found.sent[0] as { first: number; lines: readonly string[] };
+    const text = run.lines[line - run.first] ?? "";
+    return {
+      citation: { item: alias, lines: `${line}-${line}`, quote: text },
+      evidence: {
+        ...ev(text, "code_observation", found.path),
+        lineStart: line,
+        lineEnd: line,
+      },
+    };
+  };
+  const cited = (statement: string, ...cites: { citation: Citation; evidence: Evidence }[]) => ({
+    statement,
+    mode: "descriptive" as const,
+    citations: cites.map((c) => c.citation),
+    evidence: cites.map((c) => c.evidence),
+  });
+  const run = (value: Cited) =>
+    supportCheck<Cited, SupportContext & { items: ReadonlyMap<string, CitableItem> }>()(
+      value,
+      { ...context, items },
+      { localKeys: new Set() },
+    );
+
+  it("SUP-R01 adds a citation of each token's only occurrence, after the finding's own", () => {
+    const value = cited("The client's `getJson` returns `res.json()`.", cite("T5-001", 4));
+    const result = run(value);
+    expect(result.kind).toBe("accept");
+    if (result.kind !== "accept") return;
+    expect(result.value.statement).toBe(value.statement);
+    expect(result.value.citations).toEqual([
+      value.citations[0],
+      { item: "T5-001", lines: "3-3", quote: CLIENT[2] },
+      { item: "T5-001", lines: "5-5", quote: CLIENT[4] },
+    ]);
+    expect(result.value.evidence?.map((e) => [e.lineStart, e.lineEnd, e.excerpt])).toEqual([
+      [4, 4, CLIENT[3]],
+      [3, 3, CLIENT[2]],
+      [5, 5, CLIENT[4]],
+    ]);
+    expect(result.events).toEqual([
+      {
+        rule: "SUP-R01",
+        outcome: "corrected",
+        detail: "added a citation of each unanchored token's only occurrence in a cited item",
+        original: {
+          originalCitations: [{ item: "T5-001", lines: "4-4" }],
+          correctedCitations: [
+            { item: "T5-001", lines: "4-4" },
+            { item: "T5-001", lines: "3-3" },
+            { item: "T5-001", lines: "5-5" },
+          ],
+        },
+      },
+    ]);
+  });
+
+  it("SUP-R01 adds one citation for two tokens on one line", () => {
+    const result = run(cited("It uses `await` with `fetch`.", cite("T5-001", 5)));
+    expect(result.kind === "accept" && result.value.citations.map((c) => c.lines)).toEqual([
+      "5-5",
+      "4-4",
+    ]);
+  });
+
+  it("SUP-R01 counts a line sent in two cited items once, and names the first cited", () => {
+    const result = run(cited("It returns `res.json()`.", cite("E-1", 3), cite("T5-001", 4)));
+    expect(result.kind === "accept" && result.value.citations.at(-1)).toEqual({
+      item: "E-1",
+      lines: "5-5",
+      quote: CLIENT[4],
+    });
+  });
+
+  it("SUP-R01 corrects nothing when a token occurs twice: SUP-001 rejects as before", () => {
+    const result = run(cited("The result is kept in `res`.", cite("T5-001", 3)));
+    expect(result).toMatchObject({ kind: "reject", rule: "SUP-001" });
+    expect(result.events).toEqual([]);
+  });
+
+  it("SUP-R01 doesn't look in an item the finding doesn't cite", () => {
+    const result = run(cited("The client is served by `createServer`.", cite("T5-001", 4)));
+    expect(result).toMatchObject({ kind: "reject", rule: "SUP-001" });
+  });
+
+  it("SUP-R01 adds nothing unless every unanchored token occurs exactly once", () => {
+    const result = run(cited("`getJson` calls `fetchJson`.", cite("T5-001", 4)));
+    expect(result).toMatchObject({ kind: "reject", rule: "SUP-001" });
+    expect(result.events).toEqual([]);
+  });
+
+  it("SUP-R01 leaves a finding whose tokens are anchored alone", () => {
+    const result = run(cited("It calls `fetch(url)`; see README.md.", cite("T5-001", 4)));
+    expect(result).toEqual({ kind: "accept", value: expect.anything(), events: [] });
+  });
+
+  it("SUP-R01 adds citations in the order the tokens appear in the statement", () => {
+    // `json` also occurs inside the prose before `getJson`; its place as a token is later.
+    const result = run(cited("The json from `getJson` is `json`.", cite("T5-001", 4)));
+    expect(result.kind === "accept" && result.value.citations.map((c) => c.lines)).toEqual([
+      "4-4",
+      "3-3",
+      "5-5",
+    ]);
+  });
+
+  it("SUP-R01 counts overlapping occurrences, so a token found twice that way is rejected", () => {
+    const lines = ["const tag = 'aaa';", "export { tag };"];
+    const own = new Map([["T5-003", item("src/tag.ts", lines)]]);
+    const result = supportCheck<
+      Cited,
+      SupportContext & { items: ReadonlyMap<string, CitableItem> }
+    >()(
+      {
+        statement: "The tag is built from `aa`.",
+        mode: "descriptive",
+        citations: [{ item: "T5-003", lines: "2-2", quote: lines[1] as string }],
+        evidence: [
+          { ...ev(lines[1] as string, "code_observation", "src/tag.ts"), lineStart: 2, lineEnd: 2 },
+        ],
+      },
+      { ...context, items: own },
+      { localKeys: new Set() },
+    );
+    expect(result).toMatchObject({ kind: "reject", rule: "SUP-001" });
+  });
+
+  it("SUP-R01 corrects a bare path-like token too", () => {
+    const lines = ["import cfg from './config.json';", "export default cfg;"];
+    const own = new Map([["T5-003", item("src/load.ts", lines)]]);
+    const result = supportCheck<
+      Cited,
+      SupportContext & { items: ReadonlyMap<string, CitableItem> }
+    >()(
+      {
+        statement: "It loads ./config.json at start.",
+        mode: "descriptive",
+        citations: [{ item: "T5-003", lines: "2-2", quote: lines[1] as string }],
+        evidence: [
+          {
+            ...ev(lines[1] as string, "code_observation", "src/load.ts"),
+            lineStart: 2,
+            lineEnd: 2,
+          },
+        ],
+      },
+      { ...context, items: own },
+      { localKeys: new Set() },
+    );
+    expect(result.kind === "accept" && result.value.citations.map((c) => c.lines)).toEqual([
+      "2-2",
+      "1-1",
+    ]);
+  });
+
+  it("SUP-R01 is recorded even when a later support rule rejects the finding", () => {
+    const result = run(cited("`getJson` is called 3 times.", cite("T5-001", 4)));
+    expect(result).toMatchObject({ kind: "reject", rule: "SUP-002" });
+    expect(result.events.map((e) => e.rule)).toEqual(["SUP-R01"]);
+  });
+
+  it("SUP-R01 never matches a token holding a line break", () => {
+    const result = run(cited("It holds `fetch(url);\n  return`.", cite("T5-001", 3)));
+    expect(result).toMatchObject({ kind: "reject", rule: "SUP-001" });
+  });
+
+  it("SUP-002 sees the added evidence", () => {
+    const lines = ["const limit = 42;", "const timeout = limit * 2;"];
+    const own = new Map([["T5-003", item("src/limits.ts", lines)]]);
+    const value: Cited = {
+      statement: "The `limit` is 42.",
+      mode: "descriptive",
+      citations: [{ item: "T5-003", lines: "2-2", quote: lines[1] as string }],
+      evidence: [
+        {
+          ...ev(lines[1] as string, "code_observation", "src/limits.ts"),
+          lineStart: 2,
+          lineEnd: 2,
+        },
+      ],
+    };
+    const result = supportCheck<
+      Cited,
+      SupportContext & { items: ReadonlyMap<string, CitableItem> }
+    >()(value, { ...context, items: own }, { localKeys: new Set() });
+    expect(result.kind).toBe("reject");
+    const anchored = { ...value, statement: "`const limit` is 42." };
+    expect(
+      supportCheck<Cited, SupportContext & { items: ReadonlyMap<string, CitableItem> }>()(
+        anchored,
+        { ...context, items: own },
+        { localKeys: new Set() },
+      ).kind,
+    ).toBe("accept");
   });
 });
