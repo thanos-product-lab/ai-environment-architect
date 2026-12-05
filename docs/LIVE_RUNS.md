@@ -413,3 +413,11 @@ Actual replay: `SUP-001` rejections went from 32 to 29 and `CONF-001` from 2 to 
    - `locals.handler.js` was the only missing token.
 
 None of the five was sent to call 2.
+
+#### Change 4c · added citations are marked
+
+DM §6.2 (v0.39), IMPL v0.91. An Evidence record that `SUP-R01` created records `added: { rule: "SUP-R01" }`. It is always one line and never has a `correction`. The field is optional, so the session format stays 2, as in v0.70: every saved session still loads, and only a reader older than v0.91 refuses a session holding the field. The review and the export aren't built yet, so showing "added by code" is in the spec (IMPL §2.5 `e`, §4.10) for when they are. The validator is unchanged, so the replay is unchanged.
+
+#### Change 4d · `SUP-003` and `SUP-004` judge only the model's citations (`validate/0.32.0`)
+
+IMPL §3.2.3 (v0.92). An added citation still anchors a token for `SUP-001` and holds numbers for `SUP-002`. It can't supply directive language for `SUP-004`, or a quoted phrase, a cited list or a basis for `SUP-003`. Replay of the three runs: unchanged. None of the three corrected findings depended on its added line for `SUP-003` or `SUP-004`.
