@@ -32,6 +32,14 @@ export const DIRECTIVE_WORDS = [
 /** Words that may come between "only" and the list it names, as in "only on `main`" (SUP-003). */
 export const LIST_PREPOSITIONS = ["on"] as const;
 
+/**
+ * SUP-004's own directive words, counted only by SUP-004: REC-007 and the prompts use
+ * `DIRECTIVE_WORDS` alone (§3.2.3). "use … to" is matched apart.
+ */
+export const SUP004_DIRECTIVE_WORDS = ["keep"] as const;
+/** SUP-004's own directive phrase, matched like "use … instead". */
+export const USE_TO_PHRASE = "use … to";
+
 /** Universal quantifiers that samples can't support (SUP-003). */
 export const UNIVERSAL_WORDS = ["all", "every", "always", "never", "none", "only"] as const;
 
@@ -134,6 +142,22 @@ export const USE_INSTEAD_PHRASE = "use … instead";
 const USE_INSTEAD = new RegExp(
   `(?<!${WORD})use(?!${WORD})[^\\n]*?(?<!${WORD})instead(?!${WORD})`,
   "iu",
+);
+/**
+ * Where an imperative can begin, for SUP-004's own directives: a line's start, after any list
+ * marker, heading mark or quote mark, or after `.`, `!`, `?`, `,`, `:` or `;` and whitespace.
+ */
+const CLAUSE_START =
+  "(?:^[ \\t]*(?:(?:[-*+]|\\d+[.)])[ \\t]+|#{1,6}[ \\t]+|>[ \\t]*)*|[.!?,:;][ \\t]+)";
+// "keep" as an imperative, not part of a hyphenated compound such as "keep-alive".
+const KEEP = new RegExp(
+  `${CLAUSE_START}(?:${SUP004_DIRECTIVE_WORDS.join("|")})(?!${WORD}|[-\\u2010])`,
+  "imu",
+);
+// "use … to" as an imperative: "to" within three words after "use", on one line.
+const USE_TO = new RegExp(
+  `${CLAUSE_START}use(?!${WORD})(?:[ \\t]+\\S+){0,3}?[ \\t]+to(?!${WORD})`,
+  "imu",
 );
 
 /** A hyphen joining a quantifier into a compound, as in "ESM-only" (SUP-003). */
@@ -501,7 +525,7 @@ export function checkSupport(finding: SupportedFinding, context: SupportInput): 
   // SUP-004: a prescriptive finding needs a documented or configured directive.
   if (
     finding.mode === "prescriptive" &&
-    !evidence.some((e) => PRESCRIPTIVE_BASES.has(e.basis) && hasDirective(e.excerpt))
+    !evidence.some((e) => PRESCRIPTIVE_BASES.has(e.basis) && hasSupportDirective(e.excerpt))
   )
     return failure(
       "SUP-004",
@@ -509,6 +533,14 @@ export function checkSupport(finding: SupportedFinding, context: SupportInput): 
     );
 
   return { ok: true };
+}
+
+/**
+ * Whether an excerpt holds directive language for SUP-004: the shared list, or SUP-004's own
+ * words and "use … to" on one line (§3.2.3).
+ */
+function hasSupportDirective(text: string): boolean {
+  return hasDirective(text) || KEEP.test(text) || USE_TO.test(text);
 }
 
 /** Whether text holds directive language (§3.2.3 list, or "use … instead" on one line). */

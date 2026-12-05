@@ -1,0 +1,19 @@
+{
+  "finding": {
+    "statement": "The cache must hold entries.",
+    "mode": "prescriptive",
+    "evidence": [
+      {
+        "path": "README.md",
+        "basis": "documentation",
+        "excerpt": "The cache keeps entries for an hour."
+      }
+    ]
+  },
+  "expect": {
+    "outcome": "rejected",
+    "rule": "SUP-004"
+  },
+  "section": "IMPL §3.2.3",
+  "note": "'keeps' is an inflection of 'keep', which doesn't match."
+}

@@ -1,0 +1,19 @@
+{
+  "finding": {
+    "statement": "Original file names must be kept.",
+    "mode": "prescriptive",
+    "evidence": [
+      {
+        "path": "README.md",
+        "basis": "documentation",
+        "excerpt": "Although we try to keep the original file names unchanged."
+      }
+    ]
+  },
+  "expect": {
+    "outcome": "rejected",
+    "rule": "SUP-004"
+  },
+  "section": "IMPL §3.2.3",
+  "note": "'keep' after 'to' describes; it isn't at a clause start, so it isn't a directive."
+}

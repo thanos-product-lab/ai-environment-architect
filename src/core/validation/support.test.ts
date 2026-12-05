@@ -13,16 +13,19 @@ import {
   checkSupport,
   DIRECTIVE_WORDS,
   distinctSourcesCheck,
+  hasDirective,
   hasDistinctSources,
   LIST_PREPOSITIONS,
   NUMBER_WORDS,
   PERIOD_UNITS,
   QUANTITY_WORDS,
+  SUP004_DIRECTIVE_WORDS,
   type SupportContext,
   type SupportedFinding,
   type SupportInput,
   supportCheck,
   UNIVERSAL_WORDS,
+  USE_TO_PHRASE,
 } from "./support.js";
 
 // Support checks (IMPL §3.2.3): what code can check about whether a finding's accepted citations
@@ -570,6 +573,47 @@ describe("SUP-004 prescriptive needs a prescriptive source", () => {
       expect(rule(doc(`Do${separator}not return HTML.`))).toBe("SUP-004");
   });
 
+  it("SUP-004 accepts its own directives, keep and use … to, in documentation or guidance", () => {
+    const doc = (excerpt: string) => prescriptive([ev(excerpt, "documentation", "docs/api.md")]);
+    expect(rule(doc("Keep such commands self-contained."))).toBe(null);
+    expect(rule(doc("KEEP handlers small."))).toBe(null);
+    expect(rule(doc("- Keep handlers small."))).toBe(null);
+    expect(rule(doc("## Keep it short"))).toBe(null);
+    expect(rule(doc("> Keep it short"))).toBe(null);
+    expect(rule(doc("Note: keep it short."))).toBe(null);
+    expect(rule(doc("It is slow. Keep it short."))).toBe(null);
+    expect(rule(doc("not installed by default, use `npm` to install them"))).toBe(null);
+    expect(rule(doc("1. Use the CLI to deploy."))).toBe(null);
+    expect(rule(doc("Use to deploy."))).toBe(null);
+    const guidance = prescriptive([
+      ev("Use pnpm to add packages.", "existing_guidance", "CLAUDE.md"),
+    ]);
+    expect(rule(guidance)).toBe(null);
+  });
+
+  it("SUP-004 doesn't count keep or use … to in code, inflected, or across lines", () => {
+    const doc = (excerpt: string) => prescriptive([ev(excerpt, "documentation", "docs/api.md")]);
+    expect(rule(prescriptive([ev("// keep this in sync")]))).toBe("SUP-004");
+    expect(rule(doc("The cache keeps entries."))).toBe("SUP-004");
+    expect(rule(doc("It used to install them."))).toBe("SUP-004");
+    expect(rule(doc("Use npm\nto install them."))).toBe("SUP-004");
+    expect(rule(doc("To install them, use npm."))).toBe("SUP-004");
+    expect(rule(doc("The upkeep is small."))).toBe("SUP-004");
+    expect(rule(doc("Handlers keep their state."))).toBe("SUP-004");
+    expect(rule(doc("Although we try to keep the original file names."))).toBe("SUP-004");
+    expect(rule(doc("Keep-alive connections are reused."))).toBe("SUP-004");
+    expect(rule(doc("We use Redis to cache sessions."))).toBe("SUP-004");
+    expect(rule(doc("Please use [kutt.to](https://kutt.to)."))).toBe("SUP-004");
+    expect(rule(doc("The prefix to use for branches (defaults to 'claude/')."))).toBe("SUP-004");
+    expect(rule(doc("Use the cache for a long time to come."))).toBe("SUP-004");
+  });
+
+  it("SUP-004's own directives are not directive language for REC-007 or the prompts", () => {
+    expect(hasDirective("Keep such commands self-contained.")).toBe(false);
+    expect(hasDirective("use npm to install them")).toBe(false);
+    expect(DIRECTIVE_WORDS).not.toContain("keep");
+  });
+
   it("SUP-004 does not apply to descriptive findings", () => {
     expect(rule(finding("Handlers return JSON.", [ev("return json(body);")]))).toBe(null);
   });
@@ -739,9 +783,11 @@ describe("word lists (IMPL §3.2.3)", () => {
       quantities: QUANTITY_WORDS,
       periodUnits: PERIOD_UNITS,
       listPrepositions: LIST_PREPOSITIONS,
+      sup004Directives: [...SUP004_DIRECTIVE_WORDS, USE_TO_PHRASE],
     }).toEqual({
+      sup004Directives: ["keep", "use … to"],
       listPrepositions: ["on"],
-      version: "validate/0.27.0",
+      version: "validate/0.28.0",
       periodUnits: [
         "ms",
         "milliseconds",

@@ -1,0 +1,19 @@
+{
+  "finding": {
+    "statement": "Packages must be added with pnpm.",
+    "mode": "prescriptive",
+    "evidence": [
+      {
+        "path": "README.md",
+        "basis": "documentation",
+        "excerpt": "Use pnpm\nto add packages."
+      }
+    ]
+  },
+  "expect": {
+    "outcome": "rejected",
+    "rule": "SUP-004"
+  },
+  "section": "IMPL §3.2.3",
+  "note": "'use' and 'to' are on different lines."
+}

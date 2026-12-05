@@ -1,0 +1,20 @@
+{
+  "finding": {
+    "statement": "Optional database clients must be installed with npm before use.",
+    "mode": "prescriptive",
+    "evidence": [
+      {
+        "path": "README.md",
+        "basis": "documentation",
+        "excerpt": "are not installed by default, use npm to install them before use"
+      }
+    ]
+  },
+  "expect": {
+    "outcome": "accepted",
+    "rule": null
+  },
+  "section": "IMPL §3.2.3",
+  "nearMissOf": "SUP-004",
+  "note": "'use … to' on one line of a documentation excerpt is one of SUP-004's own directives."
+}

@@ -2,8 +2,12 @@
 
 **AI Environment Architect · AI Product Studio**  
 **Date:** 5 December 2026  
-**Version:** 0.86  
+**Version:** 0.87  
 **Status:** Proposed specification. Sections 1–4 are proposed.
+
+### Changes from v0.86
+
+- **`SUP-004` reads *keep* and *use … to* (§3.2.3), `validate/0.28.0`.** Calibration round 1, change 2 (`docs/LIVE_RUNS.md`). A documentation or guidance excerpt holding *keep*, or *use … to* within three words, as an imperative at the start of a clause now gives a prescriptive finding its directive, as with claude-code-action's "Keep such commands self-contained" and kutt's "use `npm` to install them". The words are `SUP-004`'s own, so `REC-007` and the rendered prompts don't change. What is accepted changes, so the validator version increases.
 
 ### Changes from v0.85
 
@@ -1730,7 +1734,7 @@ They apply to each finding's `statement`, using the evidence of its accepted cit
 | `SUP-001` Anchoring | Every inline-code token and path-like token in a statement appears in at least one cited excerpt, or is a listed path (§1.11). | Reject |
 | `SUP-002` No model counts | A statement contains no quantity or frequency the model counted ("5 components", "most files"). Numbers are allowed only if they appear in a cited excerpt. Code computes and displays "seen in N cited files". | Reject |
 | `SUP-003` No universal claims from samples | A `descriptive` finding whose citations are all `code_observation` must not use universal quantifiers (*all*, *every*, *always*, *never*, *none*, *only*). Samples support "some" or "in the files inspected", not "all". | Reject |
-| `SUP-004` Prescriptive needs a prescriptive source | A `prescriptive` finding needs at least one citation with basis `documentation` or `existing_guidance` whose excerpt contains directive language (versioned word list: *must, should, always, never, do not, don't, required, prefer, use … instead*). | Reject |
+| `SUP-004` Prescriptive needs a prescriptive source | A `prescriptive` finding needs at least one citation with basis `documentation` or `existing_guidance` whose excerpt contains directive language (versioned word list: *must, should, always, never, do not, don't, required, prefer, use … instead*), or one of `SUP-004`'s own directives: *keep*, *use … to*. | Reject |
 | `SUP-005` Conflicts need distinct sources | Every member finding of a conflict cites at least one file that not every other member cites, so no side rests only on sources the others share. With at least two members (`CONF-001`), that means at least two files. A context item and an expansion item of the same file are one source. | Reject the conflict |
 
 **Tokens.** An inline-code token is the text between a pair of backticks, pairing from the left, so two adjacent backticks are an empty token; a last unpaired backtick is plain text. A path-like token is a whitespace-separated word, after removing any leading `(`, `"` or `'` and any trailing `.,;:!?)"'`, that contains `/` and whose last segment ends in a file extension: a dot and 1–10 ASCII letters or digits (§3.4). A URL ending in a file extension is path-like. A token appears in an excerpt when it is an exact, case-sensitive substring of any cited excerpt. It is a listed path when, after the path normalisation of §1.11, it equals a listed entry or a directory containing entries, ignoring one trailing `/`, and is not itself withheld; a directory whose only entries are withheld is listed, because its own name is not.
@@ -1752,6 +1756,13 @@ They apply to each finding's `statement`, using the evidence of its accepted cit
     - **Marker characters.** U+0000 and U+0001 in a statement are read as spaces. Code uses them to mark removed tokens.
   - **Quoted from the evidence.** The quantifier and its neighbouring words in the statement occur in one of the finding's cited excerpts, in that order and separated only by characters that aren't letters, digits or underscores. The neighbours are the word before the quantifier and the word after it. When one side has no word, they are the two nearest words on the other side. Fewer than two neighbours means the quantifier isn't quoted. An inline-code or path-like token ends a side, so a neighbour is always the statement's own word, never a word on the far side of a removed token. An example is *the header says to add a host only when a step needs it*, citing "Add a host only when a step needs it". The words match whole and case-insensitively. A word here is a run of letters, digits and underscores.
 - `SUP-004`: *do not* matches with spaces or tabs between the words, and *don't* with `'` or `’`. *Use … instead* matches when the word *use* is followed by the word *instead* on the same excerpt line.
+- `SUP-004`'s own directives:
+  - **What they are.** Both count only as imperatives, at the start of a clause. A clause starts at the start of an excerpt line, after any list marker (`-`, `*`, `+`, `1.` or `1)`), heading marks or `>`; or after `.`, `!`, `?`, `,`, `:` or `;` and spaces or tabs.
+    - *Keep* matches there as a whole word, case-insensitively, as in "Keep such commands self-contained". It doesn't match as part of a hyphenated compound such as *keep-alive*.
+    - *Use … to* matches when the word *use* is there and the word *to* follows it on the same line, within three whitespace-separated words, as in ", use `npm` to install them".
+    - Elsewhere they describe, so they don't match: "We use Redis to cache sessions", "we try to keep the original names", "the prefix to use".
+  - **Where they apply.** They count only for `SUP-004`. The shared list above, which `REC-007` (§3.3.5) and the prompts' directive wording also use, doesn't change. A recommendation's content holding *keep* or *use … to* isn't directive language for `REC-007`, and the prompts' list isn't re-rendered.
+  - **What they don't match.** Inflections don't match, so *keeps* and *used to* aren't directives.
 
 Event details name the rule's list entry, such as `counted quantity "most"`, never text from the statement.
 

@@ -1,0 +1,20 @@
+{
+  "finding": {
+    "statement": "Hook commands should be self-contained.",
+    "mode": "prescriptive",
+    "evidence": [
+      {
+        "path": "CLAUDE.md",
+        "basis": "existing_guidance",
+        "excerpt": "Keep such commands self-contained: invoke the tool directly."
+      }
+    ]
+  },
+  "expect": {
+    "outcome": "accepted",
+    "rule": null
+  },
+  "section": "IMPL §3.2.3",
+  "nearMissOf": "SUP-004",
+  "note": "'Keep' in a guidance excerpt is one of SUP-004's own directives."
+}

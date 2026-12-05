@@ -158,8 +158,25 @@ describe("replaying every completed call of every committed run (IMPL §3.8.1)",
       name: "kutt",
       dir: KUTT,
       calls: 5,
-      notes: [{ key: "f11", kind: "not_sent" }],
+      notes: [
+        { key: "f11", kind: "not_sent" },
+        { key: "f13", kind: "not_sent" },
+      ],
       differences: [
+        {
+          seq: 14,
+          cause: "SUP-004 reads its own directive use … to (validate/0.28.0)",
+          events: [
+            {
+              from: event(
+                "f13",
+                "SUP-004",
+                "no documentation or existing guidance citation with directive language",
+              ),
+              to: null,
+            },
+          ],
+        },
         {
           seq: 14,
           cause:
@@ -207,8 +224,22 @@ describe("replaying every completed call of every committed run (IMPL §3.8.1)",
       name: "claude-code-action",
       dir: CLAUDE_CODE_ACTION,
       calls: 5,
-      notes: [],
+      notes: [{ key: "f3", kind: "not_sent" }],
       differences: [
+        {
+          seq: 39,
+          cause: "SUP-004 reads its own directive keep (validate/0.28.0)",
+          events: [
+            {
+              from: event(
+                "f3",
+                "SUP-004",
+                "no documentation or existing guidance citation with directive language",
+              ),
+              to: null,
+            },
+          ],
+        },
         {
           seq: 100,
           cause:
@@ -239,8 +270,8 @@ describe("replaying every completed call of every committed run (IMPL §3.8.1)",
     },
   ];
 
-  it("runs under validate/0.27.0", () => {
-    expect(VALIDATOR_VERSION).toBe("validate/0.27.0");
+  it("runs under validate/0.28.0", () => {
+    expect(VALIDATOR_VERSION).toBe("validate/0.28.0");
   });
 
   for (const { name, dir, calls: count, differences, notes } of RUNS)
@@ -320,11 +351,12 @@ describe("replaying every completed call of every committed run (IMPL §3.8.1)",
 
   it("gives the claude-code-action run's recorded rejections by rule", () => {
     const [one, two] = replayed(CLAUDE_CODE_ACTION, 1, 2);
-    expect(one?.replayed.counts.rejectedByRule).toEqual({
+    expect(one?.recorded.counts.rejectedByRule).toEqual({
       "CONF-001": 1,
       "SUP-001": 12,
       "SUP-004": 1,
     });
+    expect(one?.replayed.counts.rejectedByRule).toEqual({ "CONF-001": 1, "SUP-001": 12 });
     expect(one?.replayed.counts.relabelled).toBe(4);
     expect(two?.recorded.counts.rejectedByRule).toEqual({ "REV-001": 1, "SUP-003": 1 });
     expect(two?.replayed.counts.rejectedByRule).toEqual({});

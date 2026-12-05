@@ -1,0 +1,19 @@
+{
+  "finding": {
+    "statement": "Sessions must be cached in Redis.",
+    "mode": "prescriptive",
+    "evidence": [
+      {
+        "path": "README.md",
+        "basis": "documentation",
+        "excerpt": "We use Redis to cache sessions."
+      }
+    ]
+  },
+  "expect": {
+    "outcome": "rejected",
+    "rule": "SUP-004"
+  },
+  "section": "IMPL §3.2.3",
+  "note": "'use … to' after 'We' describes; it isn't at a clause start, so it isn't a directive."
+}

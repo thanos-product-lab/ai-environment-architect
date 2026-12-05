@@ -302,3 +302,16 @@ IMPL §3.2.3 (v0.86).
 Replay of calls 1–5 of the three runs: no outcome changed.
 
 **Observation (support, not `SUP-003`).** ofetch `f5` says "the cited source files use `import type`", but only `src/fetch.ts` shows it. `src/index.ts` and `src/utils.ts` show the explicit annotations. A claim spread across several citations is checked against all of them together, never file by file. No rule checks that each cited file supports the part of the claim it is cited for.
+
+#### Change 2 · `SUP-004` reads *keep* and *use … to* (`validate/0.28.0`)
+
+IMPL §3.2.3 (v0.87). A documentation or guidance excerpt now gives a prescriptive finding its directive when it holds *keep*, or *use* with *to* within three words, as an imperative at the start of a clause.
+- A clause starts at a line's start (after any list marker, heading mark or quote mark), or after `.`, `!`, `?`, `,`, `:` or `;`.
+- The spec review counted descriptive lines in the three repositories that any *use … to* on a line would have matched: roughly double the directive lines in ofetch and kutt, and 47 more in claude-code-action. Examples are "We use Redis to cache sessions" and "Please use [kutt.to](…)". The rule was narrowed before measuring. Both target lines still match. These are `SUP-004`'s own words. The shared directive list is unchanged, because it is also rendered into the prompts and used by `REC-007`, and this round changes no prompt.
+
+Replay of calls 1–5 of the three runs: `SUP-004` rejections went from 2 to 0. Nothing else changed, the recommend calls' `REC-007` events included. Newly accepted items, to check by hand:
+
+- **claude-code-action, call 1, `f3`** (prescriptive): "Commands in base-branch `.claude/settings.json` hooks should be self-contained: invoke the tool directly with a pinned version and pass configuration on the command line, rather than `bun run format`, because package scripts resolve through PR-supplied files." It cites `T2-009` line 58: "Keep such commands self-contained: invoke the tool directly with a pinned version and pass its configuration on the command line". It wasn't sent to call 2.
+- **kutt, call 1, `f13`** (prescriptive): "`pg-native` and `sqlite3` DB clients are not installed by default and must be installed with `npm` before use; the default client is `better-sqlite3`." It cites `T2-001` line 112: "are not installed by default, use `npm` to install them before use". It wasn't sent to call 2.
+
+Target 2: no `SUP-003` or `SUP-004` rejection is left in the three runs.
