@@ -1,9 +1,13 @@
 # Implementation Specification
 
 **AI Environment Architect · AI Product Studio**  
-**Date:** 1 December 2026  
-**Version:** 0.82  
+**Date:** 5 December 2026  
+**Version:** 0.83  
 **Status:** Proposed specification. Sections 1–4 are proposed.
+
+### Changes from v0.82
+
+- **Replaying a live run (§3.8.1).** New section. Calls 1–2 of a saved run replay offline from the retained request and the session's records. Their validation context is parsed from what the call was sent, and checked against the recorded `contextHash`, manifest, expansion round and alias table. The tier membership is rebuilt from call 1's manifest. Each call is validated against its own input, with no cascade from call 1 to call 2. Replay measures validator changes only: a prompt change needs a live run. The calls 3–5 replay, built earlier for kutt alone, is described in the same section and now runs on every run, with the destination's bytes from the export's `content/`. The contract test covers every completed call of every committed run, against its recorded events with two listed differences in calls 4. The ofetch and kutt runs' calls 1–2, recorded under older validators, reproduce exactly under `validate/0.24.0`. No validator, schema, prompt or word list changes, so the validator stays `validate/0.24.0`.
 
 ### Changes from v0.81
 
@@ -2440,6 +2444,46 @@ A change to any prompt, schema, validator or detector requires the fixture suite
 - Reversing the delimiter escape gives back any text (§1.6).
 
 **Live suite:** manual runs against the product-development repositories, recording rejection and correction rates per rule, under the live-run protocol in [`MILESTONES.md`](../MILESTONES.md) (M6). It is never run against evaluation repositories or materials.
+
+#### 3.8.1 Replaying a live run
+
+**Purpose and limits.** Replay validates a saved live run's responses again under the current validator. It is for measuring a validator change (a rule, a word list or the reference detector, §3.4) on real responses, and for holding the validator to the outcomes the runs recorded (M6 live-run protocol, step 5). It can't measure a prompt change. A new prompt changes what the model writes, so only a live run shows its effect. Replay reads no repository and sends nothing over the network or to the API. Its inputs are a run's exported files (`test/fixtures/live/<repo>/<run-id>/`): `session.json`, `manifest.json`, and the retained requests and responses.
+
+**Calls 3–5.** Their validation contexts need only the records, the snapshot record's file list, exclusions and ignore rules, and the destination's bytes (§3.3.4–§3.3.6). The snapshot and generation config are those in force when the call started. Each call's alias table is rebuilt from the records before its `started` record, and must equal the table it recorded. The manifest's algorithm version isn't checked.
+
+**Calls 1–2: what is rebuilt.** A call's validation context (§3.3.2, §3.3.3) is rebuilt from what the call was sent, plus the session's records:
+
+- **From the retained request's user content:** each context item's ID, path, snapshot hash, reason, `excerpt`, `included` ranges and `totalLines`, read from its header. Each sent line's text is read from the numbered `CONTENT` lines, with the delimiter escape (§1.6) reversed, which gives the file's own line text. Live validation matches quotes against that text, after reversing the escape in the quote (§3.2.2). `OUTLINE` and `BLOCKS` lines are never citable, so they are only read past. The known-facts section gives the `F` aliases that were sent. Call 2's user content is split at the call-1 results frame: before it is the call's own context, and after it the `E` items, which are parsed the same way.
+- **From the session:** the snapshot record's files, statuses and hashes, its exclusions, ignore rules and scope roots, used for anchoring, gap and absence coverage (§1.11) and call 1's expansion requests (§1.8). The destination's blocks need its bytes, which the export keeps under `content/`. The call's recorded alias table, used as recorded. Each sent known fact's statement, scope and evidence paths, from the finding its `F` entry names. `maxExpansionRequests`, from the generation config in force when the call started. The files selection blocked, from the manifest's `excluded` entries with a `secret-scan:` reason. For call 2, the call-1 records, numbered as live (§3.2.6) from the records before its `started` record, less the gap of call 2's own token check (§1.10), which is recorded after its table is built. That gap is the token-limit gap recorded after the round and after any earlier send of call 2, since a resend numbers an earlier send's gap.
+- **Evidence basis** (§3.2.4) comes from the tier membership, which the session doesn't record. It is rebuilt from call 1's manifest, whose items and skipped entries each name a tier in their reason (`tier<n>:…` or `token-check:tier<n>`). Package READMEs and imported files are the only tier 2 and tier 1 files that the path rules alone don't place. So the packages are the directories of the tier 2 entries those rules don't place, and the imports are the tier 1 entries they don't place. A skipped entry's reason, such as `tier2:cap-reached`, doesn't name its group, which is why the group isn't used. The source extensions come from the generation config. Every entry must then get its recorded tier back from `tierOf`. A path the manifest doesn't place, and whose snapshot status is `listed_only`, can't be placed. It may be an import that was never read, or the README of a package with no README in the manifest. Only call 2 can cite such a file, through a range read.
+- **The current hash** of every item is its snapshot hash. Live validation reads each cited file again, and a file that changed fails `CIT-002`. Replay has no file to read, so a recorded `CIT-002` can't be reproduced and shows as an outcome change.
+
+**Parse and check.** Parsing is deterministic, and its result is checked before use. A failed check stops that call's replay with a named error. Replay never falls back to a repository.
+
+1. The call's context hashes to its manifest's `contextHash`: the whole user content for call 1, and the part before the results frame for call 2 (`context_hash_mismatch`).
+2. Each item frame is rendered again from what was parsed, and must equal the text read (`item_frame_unreadable`). The header lines are kept as read. Each content line is the line number, padded to the width of the larger of 4 and the digits of `totalLines`, then ` |`, then the escaped text after a space unless it is empty. A gap line (` …`) goes wherever the ranges leave lines out. An outline-only item sends no line, and its one gap line stands for the whole content.
+3. The items equal the manifest's `items`, in order, by ID, path, file hash, reason, included lines, total lines, `excerpt` and bytes (`item_mismatch`). For call 2, the `E` items equal the expansion round's items in the same way (`expansion_item_mismatch`).
+4. The recorded table's `T` entries are the items' IDs, and its `E` entries the `E` items' IDs. For call 1, the known-facts section's aliases are exactly its `F` entries. For call 2, they are exactly the known facts the numbering gives an alias, and the table rebuilt from the numbered records equals the recorded one (`alias_table_mismatch`).
+5. Every manifest entry's tier is reproduced, and no cited path is unplaceable (`tier_mismatch`, `tier_unplaceable`).
+
+A call that didn't complete, or whose request or response wasn't retained, isn't replayed, and is reported with the reason (`not_replayable`). That is a fact about the run, not a failed check.
+
+**No cascade.** Each call is replayed against its own recorded input. Suppose a changed rule accepts more in call 1: call 2 is still validated against what it was sent, because the model never saw the other state. Replay reports the call-2 items that refer, by alias in any field, to a call-1 record whose outcome changed. It reports a call-1 item that is now accepted as never sent to call 2. It simulates neither. A call-1 item is matched to its record by collection, and by its statement, glob or description, among the records call 1 produced. A match that isn't unique is reported as ambiguous. An item of another collection, such as an expansion request, has no record, so it is reported as unmatched. Whether an item was sent depends only on the events on its own key. A sub-item's rejection, such as a dropped citation, leaves its item accepted and sent.
+
+**Comparison.** An item's outcome is the rule and outcome of every event that names the item or one of its sub-items, such as `f3/citations/0`. For each replayed call, replay reports:
+
+- the validator and detector versions, recorded and replayed;
+- the events by rule and outcome (rejected, corrected or relabelled), recorded and replayed. These count sub-item events too, so a dropped citation's rule appears even though the recorded `rejectedByRule` counts only items;
+- every item whose outcome changed, with its key, its outcome before and after, and its statement. That is a finding's or gap's statement, an absence claim's glob, a conflict's description, a revision's or request's reason, or a recommendation's content;
+- for call 2, the notes above.
+
+A summary adds up the events by rule and outcome across all the runs and calls given, so one command shows a change's effect on every saved run.
+
+**Older validators.** Only the current validator can run. A call recorded under an older version is compared under the current one against a stored expected result. That result is its recorded events, with any differences listed in the test, each with its cause: a recorded event that is replaced by another, or that is gone. Calls 1–2 of the ofetch run (`validate/0.18.0`) and of the kutt run (`validate/0.20.0`) reproduce their recorded events exactly under `validate/0.24.0`. Two later calls differ, and both differences are listed. In ofetch's call 4, `r1`–`r3` no longer fail `REF-001`, because `references/1.3.0` finds a snapshot file named in inline code (v0.70). In kutt's call 4, the `REF-001` and `REF-003` details now name the value (v0.75).
+
+**The contract test** replays every completed call of every committed run. It expects the stored expected result: every rule, outcome and detail, including each relabelling and `CIT-R01` correction. Where no outcome differs, it also expects the recorded counts and corrected-citation rate. A mismatch is a bug in the rebuild, not a finding. A validator change that changes a recorded outcome lists the difference in the test deliberately, in its own commit (M6, step 5).
+
+**Command.** `pnpm live-replay [--calls <first>-<last>] <run-dir>…` replays the calls in the range (default `1-5`) of each run given, and prints the report and the summary. It exits with 1 when a call fails a check, and with 2 on bad usage.
 
 ### 3.9 Open points for this section
 

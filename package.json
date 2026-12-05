@@ -25,7 +25,8 @@
     "build": "tsc -p tsconfig.build.json",
     "check": "tsc --noEmit && biome ci . && vitest run && tsc -p tsconfig.build.json",
     "live-run": "node --import ./test/support/ts-resolve.mjs scripts/live-run.ts",
-    "live-rates": "node --import ./test/support/ts-resolve.mjs scripts/live-rates.ts"
+    "live-rates": "node --import ./test/support/ts-resolve.mjs scripts/live-rates.ts",
+    "live-replay": "node --import ./test/support/ts-resolve.mjs scripts/live-replay.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.4.0",

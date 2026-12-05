@@ -154,7 +154,7 @@ export function analyseValidationContext(
 
 /** Call 2 (§3.3.3): the call-1 records are exactly the table's `F` and `C` aliases, in order. */
 export function analyseExpansionValidationContext(
-  snapshot: Snapshot,
+  snapshot: RecordsSnapshot,
   aliases: AliasTable,
   citable: ReadonlyMap<string, CitableItem>,
   sent: readonly SentItem[],
