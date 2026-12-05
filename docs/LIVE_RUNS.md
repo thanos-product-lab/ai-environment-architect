@@ -332,3 +332,52 @@ Four detector fixtures changed deliberately: `tsconfig.json`, `pytest.ini`, `GNU
 Known misses, recorded in IMPL §3.9:
 - A file the repository doesn't have, such as `CONTRIBUTING.md`, passes when a supporting excerpt mentions it. The detector can't tell it from a run-time file.
 - The rule is for inline code only. The same name in plain text is still a path.
+
+#### Change 4 · `SUP-R01`, the anchoring correction (`validate/0.30.0`)
+
+IMPL §3.2.3 (v0.89), DM §6.2 (v0.38). New rule `SUP-R01`, recorded like `CIT-R01`. Before `SUP-001` rejects, each token it would reject is looked for in the sent lines of the items the finding cites. When every such token occurs there exactly once, code adds a citation of each token's line and records the citations before and after. A token that occurs more than once, or nowhere in the cited items, is rejected by `SUP-001` as before. The added citation's Evidence shows the token to the developer at review. The corrected-citation rate still counts `CIT-R01` only.
+
+Replay of calls 1–5 of the three runs: `SUP-001` rejections went from 36 to 32, and 4 findings are corrected. Nothing else changed. Corrected findings, to check item by item. For each: the statement, the token that was missing, and the line `SUP-R01` added.
+
+1. **claude-code-action, call 1, `f15`:** "`check_workflow_hardening.py` is meant to run from the repository root and needs PyYAML or the `yq` command to parse YAML."
+   - Cites `T5-003` lines 2–4 ("Run from the repository root.") and lines 38–51 ("Add a step that runs 'pip install pyyaml' before this check.").
+   - Missing token: `check_workflow_hardening.py`.
+   - Adds `T5-003` line 137: `"EXEMPT_FROM_AUTO_MODE (.github/scripts/check_workflow_hardening.py), and a job listed "`, a message string inside the script that names its own path.
+2. **kutt, call 1, `f3`:** "HTML responses in the cited handlers set htmx headers such as `HX-Trigger` (e.g. `reloadMainTable`), `HX-Reswap` and `HX-Redirect`; `static/scripts/main.js` listens for these custom events on the client."
+   - Cites `T5-025` lines 362–363 (corrected by `CIT-R01` from 360–362), `T5-004` line 239 and `T5-025` lines 576–578.
+   - Missing token: `HX-Reswap`.
+   - Adds `T5-025` line 361: `res.setHeader("HX-Reswap", "outerHTML");`.
+3. **kutt, call 1, `f23`:** "Authentication uses passport strategies in `server/passport.js`: JWT from the `token` cookie, local email/password (unless `DISALLOW_LOGIN_FORM`), API key via `x-api-key` header, and optional OIDC."
+   - Cites `T5-020` lines 11–14 and 58–61, and `T5-022` lines 84–90.
+   - Missing token: `DISALLOW_LOGIN_FORM`.
+   - Adds `T5-020` line 33: `if (!env.DISALLOW_LOGIN_FORM) {`.
+4. **ofetch, call 1, `f16`:** "The `params` fetch option is marked `@deprecated use query instead.` in `src/types.ts`, and `resolveFetchOptions` merges `params` and `query` together."
+   - Cites `T5-006` lines 31–34 and `T5-007` lines 101–110.
+   - Missing token: `resolveFetchOptions`.
+   - Adds `T5-007` line 85: `export function resolveFetchOptions<`.
+
+None of the four was sent to call 2.
+
+**What is left of `SUP-001`.** 32 rejections remain, so target 1 isn't met. Grouped by why the correction didn't apply (an approximate count over inline-code tokens):
+- in 22, a token occurs nowhere in the items the finding cites;
+- in 8, a token occurs more than once there;
+- in 2, both.
+
+A rule that only adds citations can't reach these. The model names things it didn't cite, which is the prompt candidate listed above.
+
+### Round 1 totals against the targets
+
+Replay of calls 1–5 of the three runs under `validate/0.30.0` and `references/1.4.0`.
+
+| Target | Before | After | Met |
+|---|---|---|---|
+| 1. `SUP-001` rejects under 10% of the 124 items proposed in calls 1–2 | 36 (29%) | 32 (26%) | No |
+| 2. No `SUP-003` or `SUP-004` false positive left | 5 and 2 | 0 and 0 | Yes |
+| 3. No correctly rejected item accepted | — | 8 newly accepted, plus 4 corrected, each checked by hand | To be confirmed by the check of change 4 |
+
+The 8 newly accepted items are these.
+- **Change 1:** claude-code-action `f2` and `revisions/2`, kutt `f11`, ofetch `f5`.
+- **Change 1b:** ofetch `f1` and `f6`.
+- **Change 2:** claude-code-action `f3`, kutt `f13`.
+
+Change 3 accepted nothing. Its expected item, claude-code-action recommend `r4`, is still rejected by `REF-001`, now on `/tmp/claude-execution-output.json`.
