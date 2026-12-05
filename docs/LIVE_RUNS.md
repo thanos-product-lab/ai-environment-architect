@@ -123,7 +123,7 @@ Caveat for those runs:
 - Priced from reported usage, summed: $1.1915 + 1 unknown
 - Tokens reported, summed: 223763 + 4 unknown
 - Console spend limit: 20 USD, set on 01 Dec 2026
-- Console spend for this run: 1.12 USD
+- Console spend for this run: 1.19 USD
 
 ### Across saved runs
 
