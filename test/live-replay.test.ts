@@ -386,8 +386,8 @@ describe("replaying every completed call of every committed run (IMPL §3.8.1)",
     },
   ];
 
-  it("runs under validate/0.31.0", () => {
-    expect(VALIDATOR_VERSION).toBe("validate/0.31.0");
+  it("runs under validate/0.32.0", () => {
+    expect(VALIDATOR_VERSION).toBe("validate/0.32.0");
   });
 
   for (const { name, dir, calls: count, differences, notes } of RUNS)
