@@ -365,7 +365,9 @@ None of the four was sent to call 2.
 
 A rule that only adds citations can't reach these. The model names things it didn't cite, which is the prompt candidate listed above.
 
-### Round 1 totals against the targets
+### Round 1 totals against the targets, as of change 4
+
+These are superseded by the totals at the end of the round.
 
 Replay of calls 1–5 of the three runs under `validate/0.30.0` and `references/1.4.0`.
 
@@ -381,3 +383,33 @@ The 8 newly accepted items are these.
 - **Change 2:** claude-code-action `f3`, kutt `f13`.
 
 Change 3 accepted nothing. Its expected item, claude-code-action recommend `r4`, is still rejected by `REF-001`, now on `/tmp/claude-execution-output.json`.
+
+#### Change 4 review
+
+You accepted kutt `f3`, kutt `f23` and ofetch `f16`. You didn't accept claude-code-action `f15`'s correction: its added line was a message string that only happens to contain the script's path. Change 4b replaces that correction.
+
+#### Change 4b · `SUP-001` accepts a cited item's name (`validate/0.31.0`)
+
+IMPL §3.2.3 (v0.90). A statement token equal to the path or file name of an item the finding cites counts as present. The match is exact, with no normalisation. It runs before `SUP-R01`.
+
+Expected replay: `f15` passes with no added citation, and nothing else changes.
+
+Actual replay: `SUP-001` rejections went from 32 to 29 and `CONF-001` from 2 to 1, and `SUP-R01` corrections from 4 to 3 (`f15` no longer needs one). Four more items than expected are accepted. In each, every token that was missing is the file name of an item the finding cites, so the rule applies as written. Newly accepted items, to check by hand:
+
+1. **claude-code-action, call 1, `f15`:** "`check_workflow_hardening.py` is meant to run from the repository root and needs PyYAML or the `yq` command to parse YAML."
+   - Cites `T5-003` (`.github/scripts/check_workflow_hardening.py`) lines 2–4 ("Run from the repository root.") and lines 38–51 ("Add a step that runs 'pip install pyyaml' before this check.").
+   - Now anchored by the cited file's own name. No citation is added.
+2. **claude-code-action, call 1, `f4`** (not expected): "The cited Claude-calling workflows (`claude-review.yml`, `issue-triage.yml`, `test-base-action.yml`) run on `ubuntu-24.04-firewall` and pass `--permission-mode auto` in `claude_args`."
+   - Cites `T3-010` (`.github/workflows/claude-review.yml`) lines 11–13 ("runs-on: ubuntu-24.04-firewall"), `T3-012` (`.github/workflows/issue-triage.yml`) line 41 ("'--model claude-opus-5 --permission-mode auto") and `T3-016` (`.github/workflows/test-base-action.yml`) lines 33–41 ("name: Test with inline prompt").
+   - All three workflow names are cited files.
+   - Note: the claim is spread across the citations. Each quote shows only part of it, the same kind of issue as `f5`'s, which support doesn't check file by file.
+3. **claude-code-action, call 1, `f20`** (not expected): "`base-action/CLAUDE.md` lists integration tests and full workflow tests in `.github/workflows/test-base-action.yml`, which runs `./base-action` against the Claude API and is called from `ci-all.yml`."
+   - Cites `T1-003` (`base-action/CLAUDE.md`) lines 50–52 ("Full workflow tests in `.github/workflows/test-base-action.yml`") and `T3-008` (`.github/workflows/ci-all.yml`) lines 22–23 ("uses: ./.github/workflows/test-base-action.yml").
+   - `ci-all.yml` was the only missing token, and it is the cited `T3-008`'s file name.
+4. **claude-code-action, call 1, `c2`** (not expected, follows from `f20`): "Root `CLAUDE.md` says integration testing happens elsewhere and this repo has unit tests, while `base-action/CLAUDE.md` and CI describe integration/workflow tests run from this repo."
+   - Its members are `f19` and `f20`. It was rejected only because `f20` had failed (`CONF-001`).
+5. **kutt, call 1, `f2`** (not expected): "In the cited handlers, a single handler serves both htmx HTML and JSON API clients: `req.isHTML` (set from the Accept header in `locals.handler.js`) selects `res.render` of a partial, otherwise a JSON response is sent."
+   - Cites `T5-026` (`server/handlers/locals.handler.js`) lines 5–9 ("req.isHTML = accepts === \"html\";"), `T5-023` lines 18–27 ("res.render(\"partials/settings/domain/table\", {") and `T5-004` lines 4–7.
+   - `locals.handler.js` was the only missing token.
+
+None of the five was sent to call 2.
