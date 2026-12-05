@@ -143,15 +143,18 @@ The export (IMPL §4.10) is specified here and built in M8.
 - [x] The scan of the complete request (IMPL §1.7): when it matches, leave out every record the match overlaps, and invalidate an overlapped recommendation as `secret_match`, then send the call again, instead of stopping it; a match that overlaps no record fails as an internal error. Deferred from the request-assembly step, where a match still stops the call.
 - [x] Live-run tooling: the run script that refuses any root or `HEAD` but a listed one, the fixture export, and the rates script that writes `docs/LIVE_RUNS.md` (`pnpm live-run`, `pnpm live-rates`). The run goes in three phases, each its own process: `analyse` (calls 1–3, then `answers.json` to fill in), `recommend` (the answers, call 4, and an in-memory assembly check) and `regenerate` (a correction and call 5, which may run again while every earlier call 5 failed, reusing the correction and keeping the failed calls). A later phase rebuilds call 1's context from the pinned repository and refuses unless it equals call 1's recorded manifest. `test/fixtures/live/` is added to the Layout section of `CLAUDE.md`.
 - [x] The contract test that replays the live fixtures through the validator and expects the same outcome (protocol step 5), and `pnpm live-replay`, which replays a range of calls of one or more saved runs and prints what a validator change would change (IMPL §3.8.1). Calls 1–2 are rebuilt from the retained request, checked against the recorded `contextHash`, manifest, expansion round and alias table, with the tier membership rebuilt from call 1's manifest; calls 3–5 from the records and the exported destination. Every completed call of the three runs is replayed in the contract test against its recorded events. Calls 1–2 reproduce exactly. The two differences are listed in the test, both in calls 4: ofetch's `r1`–`r3` now pass `REF-001` (IMPL v0.70), and kutt's details name the value (v0.75).
-- [ ] Manual live runs on each development repository, under the protocol below, and revise prompts with new versions.
-- [ ] Calibrate against real responses from the development repositories, citing the run IDs:
-  - everything marked provisional in IMPL §3.9, including `reservedOutputTokens` against the truncation rates;
-  - `effort`: compare `medium` and `high` on one repository;
-  - how often `REF-003` rejects real commands, and how often documentation sits outside the tier 2 locations (IMPL §3.9);
-  - the default caps, with real token counts (IMPL §1.16);
-  - whole-file write performance (IMPL §4.12).
+- [x] Manual live runs on each development repository, under the protocol below: ofetch (`ses_dd088742`), kutt (`ses_4c7e4dc7`) and claude-code-action (`ses_fa6c4629`), each exported as a fixture with its rates in `docs/LIVE_RUNS.md`. Prompt revisions from them so far: `recommend` 1.0.1 and 1.0.2. The rest go to calibration round 2 (M8).
+- [x] Calibration round 1, validator only, measured by replay of the three runs (`docs/LIVE_RUNS.md`): `SUP-003` and `SUP-004` false positives removed, the `SUP-R01` anchoring correction and its mark on Evidence, `SUP-001` accepting a cited item's name, and the detector's file names and outside paths (`validate/0.25.0` to `validate/0.33.0`, `references/1.4.0` and `1.5.0`). Target 2 met; target 1 not met (29 of 124 `SUP-001` rejections, 23%, against at most 12) and carried to round 2; target 3 met for the 11 items checked by hand, with 6 awaiting the check.
+- [ ] Calibrate against real responses from the development repositories, citing the run IDs. Not met in M6; moved to calibration round 2 (M8), which has the live re-runs these need:
+  - everything marked provisional in IMPL §3.9, including `reservedOutputTokens` against the truncation rates. Every call of the three runs had a truncation rate of 0%, so there is no evidence yet to change the setting;
+  - `effort`: compare `medium` and `high` on one repository. Not run: each comparison is a further paid live run, and the prompts it would measure are about to change;
+  - how often `REF-003` rejects real commands (once in three runs: kutt `r1`, a command cited with the wrong finding), and how often documentation sits outside the tier 2 locations, not yet counted (IMPL §3.9);
+  - the default caps, with real token counts (IMPL §1.16). The counts are recorded per run but not yet compared with the caps;
+  - whole-file write performance (IMPL §4.12). Not measured: apply needs the CLI screens of M7.
 
 **Done when:** a full session runs end to end on each development repository through the core API, and the live runs' rejection rates are recorded.
+
+Met: all three development repositories ran calls 1–5 end to end through the core API, and their rates are in `docs/LIVE_RUNS.md`. Not met within M6: the setting calibrations above and the prompt revisions, moved to calibration round 2 (M8), and the round 1 target for `SUP-001`.
 
 Live runs use the development repositories only.
 
@@ -204,6 +207,11 @@ Every run that calls the real API follows these steps.
 
 **Goal:** a complete, honest first slice that the evaluation pilot can use.
 
+- [ ] Calibration round 2 (prompts, caching, one live re-run of all three repositories). It comes first, before dogfooding and the hand-off, because the prompts must be final before the evaluation is frozen, and M7 doesn't depend on them. The items are in `docs/LIVE_RUNS.md`, "Round 2": the prompt items (`SUP-001` tokens beyond the cited lines, `replace` rather than `withdraw`, preferring `revise` when guidance elaborates or corrects an existing block, citing the script fact for a command), and prompt caching. Target 1 carries over: `SUP-001` rejects at most 10% of proposed items. The re-runs also cover M6's deferred calibrations (`effort`, `reservedOutputTokens`, the default caps, `REF-003` and tier 2 rates), and the open points of calibration round 1:
+  - a `run: |` block scalar opened above the cited lines, which `SUP-003` can't see (IMPL §3.9);
+  - an absence within one file, which has no form that passes and needs a new kind of evidence (ofetch's `ufo`, kutt's `f20`);
+  - claims spread across several citations, which support doesn't check file by file (ofetch `f5`, claude-code-action `f4`);
+  - partial duplication of an existing block, which no rule compares (claude-code-action `r5`).
 - [ ] Session export, mapped to the Evaluation Requirements (DM §14, IMPL §4), with text withheld for a secret match given as hashes, including the value a `REF-001` or `REF-003` detail names (IMPL §4.10), with each rationale's record references shown as labels (IMPL §3.2.6), with retained exchanges only under `--include-inputs`, and saying when they were purged (IMPL §4.8).
 - [ ] Check every item of ADR 0001's definition of done.
 - [ ] Dogfood: run the tool on this repository and compare its proposal with the hand-written setup. Write up the comparison.
