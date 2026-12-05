@@ -1,0 +1,356 @@
+{
+  "repository": "claude-code-action",
+  "commit": "1d6de8cb0c237e7c15e9e1bdf973826ebae490cc",
+  "sessionId": "ses_fa6c4629-466a-4829-af36-65c6ee074510",
+  "calls": [
+    {
+      "seq": 39,
+      "modelCallId": "call_c158ed7d-4bcf-4995-a8d4-1be757bbada1",
+      "purpose": "analyse",
+      "attempt": 1,
+      "state": "completed",
+      "request": "0039-analyse.request.json",
+      "response": "0039-analyse.response.json",
+      "retainedInputRef": "inputs/sha256-e3969113ca346cc01acebdf9245f0014ba4bb54062367e74ad6be04bbfb7f18b.json",
+      "retainedResponseRef": "responses/sha256-6fd8365a698095ec0e91ff013f1afc2b03d603e00fe86a63ea2857e187d9c583.json",
+      "versions": {
+        "prompt": "1.0.0 sha256:c6e81833a11190dacd0ec5568c0b5aa5e9e80768e4f5aafecaca818c7df4adc7",
+        "schema": "analyse/1.1.0 sha256:5df6b0adc41c3f69ca335bec41394d1cbf0cda469f22ba024be1eaafa5d34518",
+        "validator": "validate/0.24.0",
+        "detector": "references/1.3.0",
+        "apiVersion": "2026-10-21",
+        "priceTable": {
+          "version": "prices/1.0.0",
+          "date": "2026-11-15"
+        }
+      },
+      "requestedModel": "claude-opus-5-5",
+      "returnedModel": {
+        "state": "known",
+        "value": "claude-opus-5-5"
+      },
+      "counts": {
+        "proposed": {
+          "state": "known",
+          "value": 37
+        },
+        "accepted": 23,
+        "corrected": 0,
+        "relabelled": 4,
+        "rejectedByRule": {
+          "CONF-001": 1,
+          "SUP-001": 12,
+          "SUP-004": 1
+        }
+      },
+      "validationEvents": [
+        {
+          "itemKey": "f3",
+          "stage": "item",
+          "rule": "SUP-004",
+          "outcome": "rejected",
+          "detail": "no documentation or existing guidance citation with directive language"
+        },
+        {
+          "itemKey": "f4",
+          "stage": "item",
+          "rule": "SUP-001",
+          "outcome": "rejected",
+          "detail": "inline code not in a cited excerpt or the file list"
+        },
+        {
+          "itemKey": "f10",
+          "stage": "item",
+          "rule": "SUP-001",
+          "outcome": "rejected",
+          "detail": "inline code not in a cited excerpt or the file list"
+        },
+        {
+          "itemKey": "f11",
+          "stage": "item",
+          "rule": "SUP-001",
+          "outcome": "rejected",
+          "detail": "inline code not in a cited excerpt or the file list"
+        },
+        {
+          "itemKey": "f12",
+          "stage": "item",
+          "rule": "SUP-001",
+          "outcome": "rejected",
+          "detail": "inline code not in a cited excerpt or the file list"
+        },
+        {
+          "itemKey": "f13",
+          "stage": "item",
+          "rule": "SUP-001",
+          "outcome": "rejected",
+          "detail": "inline code not in a cited excerpt or the file list"
+        },
+        {
+          "itemKey": "f15",
+          "stage": "item",
+          "rule": "SUP-001",
+          "outcome": "rejected",
+          "detail": "inline code not in a cited excerpt or the file list"
+        },
+        {
+          "itemKey": "f16",
+          "stage": "item",
+          "rule": "SUP-001",
+          "outcome": "rejected",
+          "detail": "inline code not in a cited excerpt or the file list"
+        },
+        {
+          "itemKey": "f18",
+          "stage": "item",
+          "rule": "SUP-001",
+          "outcome": "rejected",
+          "detail": "inline code not in a cited excerpt or the file list"
+        },
+        {
+          "itemKey": "f20",
+          "stage": "item",
+          "rule": "SUP-001",
+          "outcome": "rejected",
+          "detail": "inline code not in a cited excerpt or the file list"
+        },
+        {
+          "itemKey": "f21",
+          "stage": "item",
+          "rule": "SUP-001",
+          "outcome": "rejected",
+          "detail": "inline code not in a cited excerpt or the file list"
+        },
+        {
+          "itemKey": "f23",
+          "stage": "item",
+          "rule": "SUP-001",
+          "outcome": "rejected",
+          "detail": "inline code not in a cited excerpt or the file list"
+        },
+        {
+          "itemKey": "f26",
+          "stage": "item",
+          "rule": "SUP-001",
+          "outcome": "rejected",
+          "detail": "inline code not in a cited excerpt or the file list"
+        },
+        {
+          "itemKey": "g1",
+          "stage": "item",
+          "rule": "GAP-002",
+          "outcome": "relabelled",
+          "detail": "not inspected: 2 entries not sent in full, 0 directories not entered"
+        },
+        {
+          "itemKey": "g2",
+          "stage": "item",
+          "rule": "GAP-002",
+          "outcome": "relabelled",
+          "detail": "not inspected: 2 entries not sent in full, 0 directories not entered"
+        },
+        {
+          "itemKey": "g3",
+          "stage": "item",
+          "rule": "GAP-002",
+          "outcome": "relabelled",
+          "detail": "not inspected: 1 entry not sent in full, 0 directories not entered"
+        },
+        {
+          "itemKey": "g4",
+          "stage": "item",
+          "rule": "GAP-002",
+          "outcome": "relabelled",
+          "detail": "not inspected: 2 entries not sent in full, 0 directories not entered"
+        },
+        {
+          "itemKey": "c2",
+          "stage": "cross_item",
+          "rule": "CONF-001",
+          "outcome": "rejected",
+          "detail": "fewer than two member findings survived"
+        }
+      ]
+    },
+    {
+      "seq": 100,
+      "modelCallId": "call_427354cb-06d4-44ad-8d57-a1931a5c98f2",
+      "purpose": "analyse_expansion",
+      "attempt": 1,
+      "state": "completed",
+      "request": "0100-analyse_expansion.request.json",
+      "response": "0100-analyse_expansion.response.json",
+      "retainedInputRef": "inputs/sha256-84831de79e94547081b85412263d0269598937c3a27e0971b1f4a0a4f8159205.json",
+      "retainedResponseRef": "responses/sha256-d2def466f83d844d7b76db2cdb42661cd171b15aef0d5aa235ada5dfff7f2dda.json",
+      "versions": {
+        "prompt": "1.0.0 sha256:6aebec78cb1cb169e77d23b539fa35654d45453725fb1a12bb1ed5526c4750ec",
+        "schema": "analyse_expansion/1.0.0 sha256:032802a5e0a9d16c14a740f670b29b7c38ab95eb96e724d20da32c133d9d42b6",
+        "validator": "validate/0.24.0",
+        "detector": "references/1.3.0",
+        "apiVersion": "2026-10-21",
+        "priceTable": {
+          "version": "prices/1.0.0",
+          "date": "2026-11-15"
+        }
+      },
+      "requestedModel": "claude-opus-5-5",
+      "returnedModel": {
+        "state": "known",
+        "value": "claude-opus-5-5"
+      },
+      "counts": {
+        "proposed": {
+          "state": "known",
+          "value": 8
+        },
+        "accepted": 6,
+        "corrected": 0,
+        "relabelled": 0,
+        "rejectedByRule": {
+          "REV-001": 1,
+          "SUP-003": 1
+        }
+      },
+      "validationEvents": [
+        {
+          "itemKey": "f2",
+          "stage": "item",
+          "rule": "SUP-003",
+          "outcome": "rejected",
+          "detail": "universal quantifier \"only\" from code observations only"
+        },
+        {
+          "itemKey": "revisions/2",
+          "stage": "cross_item",
+          "rule": "REV-001",
+          "outcome": "rejected",
+          "detail": "the replacement for F-34 did not pass validation"
+        }
+      ]
+    },
+    {
+      "seq": 120,
+      "modelCallId": "call_e2b5ec1b-c8fb-4fe1-822b-b4c3dcdfc1d9",
+      "purpose": "generate_questions",
+      "attempt": 1,
+      "state": "completed",
+      "request": "0120-generate_questions.request.json",
+      "response": "0120-generate_questions.response.json",
+      "retainedInputRef": "inputs/sha256-7d8b9ca3b399ddac61bc5e930081561e625c6e84f911a20bd16efc205e81225b.json",
+      "retainedResponseRef": "responses/sha256-b52cbe67bd6d3df00e8b088eb58690c1022ec355d51f27fdd5ceffd3bde2f6b9.json",
+      "versions": {
+        "prompt": "1.0.0 sha256:ea35475d2788490c14ed47504e7e71a221ca7843c56aeb2d242c530ce957ce07",
+        "schema": "generate_questions/1.0.0 sha256:a9944c89b648209b38642fb3e33a649383cc811d7428d029db1947c6fc7093d0",
+        "validator": "validate/0.24.0",
+        "detector": "references/1.3.0",
+        "apiVersion": "2026-10-21",
+        "priceTable": {
+          "version": "prices/1.0.0",
+          "date": "2026-11-15"
+        }
+      },
+      "requestedModel": "claude-opus-5-5",
+      "returnedModel": {
+        "state": "known",
+        "value": "claude-opus-5-5"
+      },
+      "counts": {
+        "proposed": {
+          "state": "known",
+          "value": 8
+        },
+        "accepted": 8,
+        "corrected": 0,
+        "relabelled": 0,
+        "rejectedByRule": {}
+      },
+      "validationEvents": []
+    },
+    {
+      "seq": 139,
+      "modelCallId": "call_946ea94d-41a0-4368-8e41-e807322373fd",
+      "purpose": "recommend",
+      "attempt": 1,
+      "state": "completed",
+      "request": "0139-recommend.request.json",
+      "response": "0139-recommend.response.json",
+      "retainedInputRef": "inputs/sha256-92791e9e051bc38e79cfaa6b94f371eb9dd8c9563b26542a69c0111042e9fd8e.json",
+      "retainedResponseRef": "responses/sha256-cceb2e638ec481edd5226cc22ed836757f7d73fb41a888cf3a2ef944b9509e97.json",
+      "versions": {
+        "prompt": "1.0.2 sha256:5fc81fa95602188a5dc9ed679190419ff8f9de16113848434bde6a8af01d54a5",
+        "schema": "recommend/1.1.0 sha256:5910184ac7655fefa4eedbfb0153e256e7809f28c37e0c023761b626cd42d4a7",
+        "validator": "validate/0.24.0",
+        "detector": "references/1.3.0",
+        "apiVersion": "2026-10-21",
+        "priceTable": {
+          "version": "prices/1.0.0",
+          "date": "2026-11-15"
+        }
+      },
+      "requestedModel": "claude-opus-5-5",
+      "returnedModel": {
+        "state": "known",
+        "value": "claude-opus-5-5"
+      },
+      "counts": {
+        "proposed": {
+          "state": "known",
+          "value": 10
+        },
+        "accepted": 9,
+        "corrected": 0,
+        "relabelled": 0,
+        "rejectedByRule": {
+          "REF-001": 1
+        }
+      },
+      "validationEvents": [
+        {
+          "itemKey": "r4",
+          "stage": "item",
+          "rule": "REF-001",
+          "outcome": "rejected",
+          "detail": "a path or command in the content is not declared: path \"claude-execution-output.json\""
+        }
+      ]
+    },
+    {
+      "seq": 152,
+      "modelCallId": "call_362d2a8e-b679-440d-bf5c-518df214c5f3",
+      "purpose": "regenerate_recommendations",
+      "attempt": 1,
+      "state": "completed",
+      "request": "0152-regenerate_recommendations.request.json",
+      "response": "0152-regenerate_recommendations.response.json",
+      "retainedInputRef": "inputs/sha256-0edceef8642388d641a62da3f4410380295f1149fe7ea9c5355c6187e5b57007.json",
+      "retainedResponseRef": "responses/sha256-1536c7a4d51fbb17978a9836342724f916a4654e73b7f227bef07007cf10b434.json",
+      "versions": {
+        "prompt": "1.0.2 sha256:bc5075055757a25e7f8d533bbe8194648a390ceecdcd8eaa5ce3bd4a87b79687",
+        "schema": "regenerate_recommendations/1.2.0 sha256:d57a773827d9b895674c9283940514fe539f6dc5c3519e32bc1afbfa508692f6",
+        "validator": "validate/0.24.0",
+        "detector": "references/1.3.0",
+        "apiVersion": "2026-10-21",
+        "priceTable": {
+          "version": "prices/1.0.0",
+          "date": "2026-11-15"
+        }
+      },
+      "requestedModel": "claude-opus-5-5",
+      "returnedModel": {
+        "state": "known",
+        "value": "claude-opus-5-5"
+      },
+      "counts": {
+        "proposed": {
+          "state": "known",
+          "value": 1
+        },
+        "accepted": 1,
+        "corrected": 0,
+        "relabelled": 0,
+        "rejectedByRule": {}
+      },
+      "validationEvents": []
+    }
+  ]
+}

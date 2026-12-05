@@ -1,0 +1,91 @@
+{
+  "runId": "ses_fa6c4629-466a-4829-af36-65c6ee074510",
+  "questions": [
+    {
+      "questionId": "q_e587a85c-59f3-462f-b011-10f280d2d4d6",
+      "prompt": "Where should the base action's execution log go: under `RUNNER_TEMP` as the code writes it, or `/tmp/claude-execution-output.json` as `base-action/CLAUDE.md` says?",
+      "reason": "`base-action/CLAUDE.md` names a fixed `/tmp` path, but `execution-file.ts` writes the file under `RUNNER_TEMP`. The evidence can't tell whether the doc is stale or the code drifted from the intended path.",
+      "options": [
+        "`RUNNER_TEMP` is correct; update base-action/CLAUDE.md",
+        "`/tmp` is intended; the code should change"
+      ],
+      "answer": {
+        "statement": "`RUNNER_TEMP` is correct; `base-action/CLAUDE.md` is out of date",
+        "scope": {
+          "kind": "paths",
+          "paths": [
+            "base-action/CLAUDE.md",
+            "base-action/src/execution-file.ts"
+          ]
+        },
+        "exceptions": []
+      }
+    },
+    {
+      "questionId": "q_50d7e21a-01b6-499b-8785-83d89b7c1844",
+      "prompt": "What does `.github/egress-firewall.yaml`'s header require when adding a host to the allow list?",
+      "reason": "CLAUDE.md says to follow that file's header when adding a host, but the header wasn't read, so the rule it sets is unknown.",
+      "options": [],
+      "answer": {
+        "statement": "Add a host only when a workflow step needs it, name it in full with no `*`, and say what uses it",
+        "scope": {
+          "kind": "paths",
+          "paths": [
+            ".github/egress-firewall.yaml"
+          ]
+        },
+        "exceptions": []
+      }
+    },
+    {
+      "questionId": "q_4d90cdf2-13eb-4b10-915f-ecba960b7942",
+      "prompt": "What is `.claude/workflows/pr-stamp-sweep.js` for, and should CLAUDE.md mention it?",
+      "reason": "This agent configuration file wasn't read because of the analysis budget, so its purpose and whether agents need to know about it are open.",
+      "options": [
+        "Internal tooling; no mention needed",
+        "Mention it briefly in CLAUDE.md"
+      ],
+      "answer": null
+    },
+    {
+      "questionId": "q_7e3c6270-c597-4b59-a734-c8794a80665f",
+      "prompt": "Is preferring `type` over `interface` (and avoiding `any`) a project rule that CLAUDE.md should state?",
+      "reason": "The code-quality reviewer agent calls it a project standard, and the cited files use `type` aliases, but no contributor documentation states it.",
+      "options": [
+        "Yes, it's a rule; add it",
+        "Preference only; leave it out"
+      ],
+      "answer": {
+        "statement": "Yes: prefer `type` over `interface`, and avoid `any`",
+        "scope": {
+          "kind": "repository"
+        },
+        "exceptions": []
+      }
+    },
+    {
+      "questionId": "q_281355fe-e525-4867-b98a-a43150a1cdf3",
+      "prompt": "Should workflows that run Claude in tests pin `ANTHROPIC_MODEL` at workflow level, as the cited test workflows do?",
+      "reason": "The cited test workflows pin `claude-opus-5` with a comment explaining why, but it's unclear whether this is a rule for new test workflows or a local choice.",
+      "options": [
+        "Yes, required for new test workflows",
+        "No, local choice only"
+      ],
+      "answer": {
+        "statement": "No, it is a local choice for those workflows, not a rule",
+        "scope": {
+          "kind": "repository"
+        },
+        "exceptions": []
+      }
+    }
+  ],
+  "correction": {
+    "questionId": "q_7e3c6270-c597-4b59-a734-c8794a80665f",
+    "statement": "No, it is a preference only; leave it out of CLAUDE.md",
+    "scope": {
+      "kind": "repository"
+    },
+    "exceptions": []
+  }
+}
