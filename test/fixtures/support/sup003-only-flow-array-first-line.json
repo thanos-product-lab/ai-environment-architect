@@ -1,0 +1,21 @@
+{
+  "finding": {
+    "statement": "The package publishes only `dist`.",
+    "mode": "descriptive",
+    "evidence": [
+      {
+        "path": "package.json",
+        "basis": "code_observation",
+        "excerpt": "  \"files\": [\"dist\",",
+        "lineStart": 7,
+        "totalLines": 30
+      }
+    ]
+  },
+  "expect": {
+    "outcome": "rejected",
+    "rule": "SUP-003"
+  },
+  "section": "IMPL §3.2.3",
+  "note": "A multi-line array cited by its first line only: `dist` is in the cited line, but the closing bracket isn't."
+}

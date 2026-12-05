@@ -1,6 +1,6 @@
 import { isWithheldPath } from "../context/secrets.js";
 import { comparePaths, normalisePath } from "../paths.js";
-import type { Basis, Evidence } from "./citations.js";
+import type { Basis, CitableItem, Evidence } from "./citations.js";
 import {
   type AcceptedItems,
   accept,
@@ -28,6 +28,9 @@ export const DIRECTIVE_WORDS = [
   "required",
   "prefer",
 ] as const;
+
+/** Words that may come between "only" and the list it names, as in "only on `main`" (SUP-003). */
+export const LIST_PREPOSITIONS = ["on"] as const;
 
 /** Universal quantifiers that samples can't support (SUP-003). */
 export const UNIVERSAL_WORDS = ["all", "every", "always", "never", "none", "only"] as const;
@@ -82,6 +85,14 @@ export interface SupportContext {
   /** Listed paths that may anchor a statement: never a withheld one (§1.11). */
   readonly anchorable: ReadonlySet<string>;
 }
+
+/**
+ * What support may also see (§3.2.3): the call's citable items (§3.2.2), from which SUP-003
+ * learns whether a citation runs to its file's last line. Without them, it never does.
+ */
+export type SupportInput = SupportContext & {
+  readonly items?: ReadonlyMap<string, Pick<CitableItem, "path" | "snapshotHash" | "totalLines">>;
+};
 
 /** A finding as support sees it: its statement, and the evidence of its accepted citations. */
 export interface SupportedFinding {
@@ -176,22 +187,114 @@ const MARKERS = new RegExp(`[${REMOVED}${CODE}]`, "gu");
  * such run. Each `CODE` in the run is the next token of `code`.
  */
 const CODE_RUN = new RegExp(
-  `^ ${CODE}(?:(?:\\s*,\\s*${CODE})*\\s*,?\\s*(?:and|or)\\s+${CODE})?(?!\\S)`,
+  `^(?: (?:${LIST_PREPOSITIONS.join("|")}))? ${CODE}(?:(?:\\s*,\\s*${CODE})*\\s*,?\\s*(?:and|or)\\s+${CODE})?(?!\\S)`,
   "iu",
 );
 /** A bracketed list in an excerpt: a JSON array or a YAML flow sequence, with no bracket inside. */
 const LIST = /\[([^[\]]*)\]/gu;
 /** Files whose bracketed lists are JSON arrays or YAML flow sequences (SUP-003). */
 const LIST_FILE = /\.(?:json|jsonc|yaml|yml)$/u;
+/** Files whose block sequences are lists (SUP-003). */
+const YAML_FILE = /\.(?:yaml|yml)$/u;
+const QUOTED = /^(["'])(.*)\1$/su;
 
-/** The elements of each list in `excerpt` with no brace inside, trimmed and unquoted. */
-function listsIn(excerpt: string): string[][] {
+/**
+ * The elements of each list in one citation's lines (SUP-003, §3.2.3): a flow list that is a
+ * key's value or the root list, with both brackets in the lines, and in a YAML file a block
+ * sequence of scalars under one key, or at the root, that is seen to end. `endsFile` is whether
+ * the lines run to the file's last line.
+ */
+function listsIn(evidence: Evidence, endsFile: boolean): string[][] {
+  if (!LIST_FILE.test(evidence.path)) return [];
+  const { excerpt } = evidence;
+  const atStart = evidence.lineStart === 1;
   const lists: string[][] = [];
-  for (const [, body = ""] of excerpt.matchAll(LIST)) {
+  for (const match of excerpt.matchAll(LIST)) {
+    const body = match[1] ?? "";
     if (/[{}]/u.test(body)) continue;
+    const before = excerpt.slice(0, match.index).trimEnd();
+    if (!before.endsWith(":") && !(atStart && before === "")) continue;
     const parts = body.split(",").map((part) => part.trim());
     if (parts.length > 0 && parts.at(-1) === "") parts.pop();
-    lists.push(parts.map((part) => /^(["'])(.*)\1$/su.exec(part)?.[2] ?? part));
+    lists.push(parts.map((part) => QUOTED.exec(part)?.[2] ?? part));
+  }
+  if (YAML_FILE.test(evidence.path)) lists.push(...blockSequences(excerpt, atStart, endsFile));
+  return lists;
+}
+
+/** A key line with nothing after its colon but an optional comment; never an item. */
+const KEY_LINE = /^( *)(?!-(?:\s|$)|#)[^#\s][^#]*?:(?:[ \t]+#.*)?[ \t]*$/u;
+/** A line that opens a block scalar (`key: |`, `key: >-`), whose lines are text, not YAML. */
+const BLOCK_SCALAR = /:[ \t]*[|>][-+0-9]*[ \t]*(?:#.*)?$/u;
+/** A block sequence item: its indentation and its text. */
+const ITEM_LINE = /^( *)-(?:[ \t]+(.*?))?[ \t]*$/u;
+const SKIPPED = /^\s*(?:#.*)?$/u;
+
+/** An item's scalar, unquoted and without its comment; undefined when it isn't a scalar. */
+function scalarOf(text: string | undefined): string | undefined {
+  const value = (text ?? "").replace(/[ \t]+#.*$/u, "").trim();
+  if (value === "" || /^[[{|>&*!]/u.test(value) || /^-(?:\s|$)/u.test(value)) return undefined;
+  const quoted = QUOTED.exec(value);
+  if (quoted !== null) {
+    const [, mark = "", inner = ""] = quoted;
+    return inner.includes(mark) ? undefined : inner;
+  }
+  if (value.includes(": ") || value.endsWith(":")) return undefined;
+  return value;
+}
+
+/**
+ * Whether line `at`, indented `indent`, lies inside a block scalar opened by an earlier line of
+ * the excerpt: each less-indented line above it, nearest first, is its parent, up to one that
+ * opens a block scalar.
+ */
+function inBlockScalar(lines: readonly string[], at: number, indent: number): boolean {
+  let within = indent;
+  for (let above = at - 1; above >= 0 && within > 0; above--) {
+    const line = lines[above] ?? "";
+    if (SKIPPED.test(line)) continue;
+    const depth = line.length - line.trimStart().length;
+    if (depth >= within) continue;
+    if (BLOCK_SCALAR.test(line)) return true;
+    within = depth;
+  }
+  return false;
+}
+
+/** The YAML block sequences in `excerpt`, under one key or at the root, seen to end. */
+function blockSequences(excerpt: string, atStart: boolean, endsFile: boolean): string[][] {
+  const lines = excerpt.split("\n");
+  const lists: string[][] = [];
+  for (let at = 0; at < lines.length; at++) {
+    const key = KEY_LINE.exec(lines[at] ?? "");
+    const root = at === 0 && atStart && key === null;
+    if (key === null && !root) continue;
+    const keyIndent = key === null ? 0 : (key[1] ?? "").length;
+    if (key !== null && inBlockScalar(lines, at, keyIndent)) continue;
+    let next = key === null ? at : at + 1;
+    while (next < lines.length && SKIPPED.test(lines[next] ?? "")) next++;
+    const first = ITEM_LINE.exec(lines[next] ?? "");
+    if (first === null) continue;
+    const indent = (first[1] ?? "").length;
+    if (indent < keyIndent || (root && indent !== 0)) continue;
+    const items: string[] = [];
+    let ended = false;
+    let scalar = true;
+    for (; next < lines.length; next++) {
+      const line = lines[next] ?? "";
+      if (SKIPPED.test(line)) continue;
+      const item = ITEM_LINE.exec(line);
+      if (item !== null && (item[1] ?? "").length === indent) {
+        const value = scalarOf(item[2]);
+        if (value === undefined) scalar = false;
+        else items.push(value);
+        continue;
+      }
+      if (line.length - line.trimStart().length > indent) scalar = false;
+      ended = true;
+      break;
+    }
+    if (scalar && (ended || endsFile)) lists.push(items);
   }
   return lists;
 }
@@ -206,19 +309,18 @@ function namesCitedList(
   end: number,
   code: readonly string[],
   evidence: readonly Evidence[],
+  endsFile: (evidence: Evidence) => boolean,
 ): boolean {
   const run = CODE_RUN.exec(text.slice(end));
   if (run === null) return false;
   const first = text.slice(0, end).split(CODE).length - 1;
   const count = run[0].split(CODE).length - 1;
   const tokens = new Set(code.slice(first, first + count));
-  return evidence.some(
-    (e) =>
-      LIST_FILE.test(e.path) &&
-      listsIn(e.excerpt).some((list) => {
-        const elements = new Set(list);
-        return elements.size === tokens.size && [...elements].every((x) => tokens.has(x));
-      }),
+  return evidence.some((e) =>
+    listsIn(e, endsFile(e)).some((list) => {
+      const elements = new Set(list);
+      return elements.size === tokens.size && [...elements].every((x) => tokens.has(x));
+    }),
   );
 }
 
@@ -270,6 +372,7 @@ function universalClaim(
   text: string,
   code: readonly string[],
   evidence: readonly Evidence[],
+  endsFile: (evidence: Evidence) => boolean,
 ): string | undefined {
   const excerpts = evidence.map((e) => e.excerpt);
   for (const word of UNIVERSAL_WORDS) {
@@ -279,7 +382,7 @@ function universalClaim(
       const end = start + match[0].length;
       if (joined(text, start - 1, start - 2) || joined(text, end, end + 1)) continue;
       if (word === "every" && PERIOD.test(text.slice(end))) continue;
-      if (word === "only" && namesCitedList(text, end, code, evidence)) continue;
+      if (word === "only" && namesCitedList(text, end, code, evidence, endsFile)) continue;
       if (quotedFromExcerpt(text, start, end, excerpts)) continue;
       return word;
     }
@@ -357,7 +460,7 @@ function tokenize(statement: string): Tokens {
   return { code, paths, rest: rest.join(" "), masked: masked.join(" ") };
 }
 
-export function checkSupport(finding: SupportedFinding, context: SupportContext): SupportResult {
+export function checkSupport(finding: SupportedFinding, context: SupportInput): SupportResult {
   const evidence = finding.evidence;
   if (evidence === undefined) throw new Error("support checks run after citations");
   const excerpts = evidence.map((e) => e.excerpt);
@@ -385,7 +488,12 @@ export function checkSupport(finding: SupportedFinding, context: SupportContext)
 
   // SUP-003: samples support "some", not "all".
   if (finding.mode === "descriptive" && evidence.every((e) => e.basis === "code_observation")) {
-    const word = universalClaim(masked, code, evidence);
+    const endsFile = (e: Evidence) =>
+      [...(context.items?.values() ?? [])].some(
+        (item) =>
+          item.path === e.path && item.snapshotHash === e.fileHash && item.totalLines === e.lineEnd,
+      );
+    const word = universalClaim(masked, code, evidence, endsFile);
     if (word !== undefined)
       return failure("SUP-003", `universal quantifier "${word}" from code observations only`);
   }
@@ -413,10 +521,10 @@ function failure(rule: string, detail: string): SupportResult {
 }
 
 /** SUP-001 to SUP-004 as an item check, after provenance (§3.3.2 step 3). */
-export function supportCheck<V extends SupportedFinding, C extends SupportContext>(): ItemCheck<
-  V,
-  C
-> {
+export function supportCheck<
+  V extends SupportedFinding,
+  C extends SupportContext & Required<Pick<SupportInput, "items">>,
+>(): ItemCheck<V, C> {
   return (value, context) => {
     const result = checkSupport(value, context);
     return result.ok ? accept(value) : reject(result.rule, result.detail);

@@ -26,7 +26,14 @@ type Case =
       readonly finding: {
         readonly statement: string;
         readonly mode: "descriptive" | "prescriptive";
-        readonly evidence: readonly { path: string; basis: Basis; excerpt: string }[];
+        readonly evidence: readonly {
+          path: string;
+          basis: Basis;
+          excerpt: string;
+          /** Optional: where the cited lines start, and the cited file's length. */
+          lineStart?: number;
+          totalLines?: number;
+        }[];
       };
       readonly expect: Expect;
       readonly nearMissOf?: string;
@@ -66,14 +73,29 @@ function outcome(fixtureCase: Case): Expect {
     )
       ? { outcome: "accepted", rule: null }
       : { outcome: "rejected", rule: "SUP-005" };
-  const evidence: Evidence[] = fixtureCase.finding.evidence.map((e) => ({
-    kind: "lines",
-    ...e,
-    fileHash: "sha256:1111",
-    lineStart: 1,
-    lineEnd: 1,
-  }));
-  const result = checkSupport({ ...fixtureCase.finding, evidence }, context);
+  const evidence: Evidence[] = fixtureCase.finding.evidence.map(
+    ({ lineStart = 1, totalLines: _, ...e }) => ({
+      kind: "lines",
+      ...e,
+      fileHash: "sha256:1111",
+      lineStart,
+      lineEnd: lineStart + e.excerpt.split("\n").length - 1,
+    }),
+  );
+  // The call's items, which tell support whether a citation runs to its file's last line.
+  const items = new Map(
+    fixtureCase.finding.evidence.flatMap((e, i) =>
+      e.totalLines === undefined
+        ? []
+        : [
+            [
+              `T1-${i}`,
+              { path: e.path, snapshotHash: "sha256:1111" as const, totalLines: e.totalLines },
+            ],
+          ],
+    ),
+  );
+  const result = checkSupport({ ...fixtureCase.finding, evidence }, { ...context, items });
   return result.ok
     ? { outcome: "accepted", rule: null }
     : { outcome: "rejected", rule: result.rule };

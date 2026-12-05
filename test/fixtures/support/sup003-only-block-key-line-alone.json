@@ -1,0 +1,21 @@
+{
+  "finding": {
+    "statement": "The workflow runs only on `develop`.",
+    "mode": "descriptive",
+    "evidence": [
+      {
+        "path": ".github/workflows/ci.yml",
+        "basis": "code_observation",
+        "excerpt": "    branches: # develop",
+        "lineStart": 5,
+        "totalLines": 6
+      }
+    ]
+  },
+  "expect": {
+    "outcome": "rejected",
+    "rule": "SUP-003"
+  },
+  "section": "IMPL §3.2.3",
+  "note": "Only the `branches:` line is cited (its comment names `develop`), so no item of the sequence is in the cited lines."
+}

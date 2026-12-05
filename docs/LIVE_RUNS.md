@@ -266,7 +266,7 @@ Replay of calls 1–5 of the three runs: `SUP-003` rejections went from 5 to 2, 
 
 Still rejected, outside this change: ofetch `f1` ("publishes only `dist`") and `f6` ("type-checks only `src` and `test`"). In both, *only* is a free word, and the config excerpt it restates (`"files"` and `"include"`) states the restriction. They count against target 2.
 
-Checked by hand: items 1–3 accepted. For item 4 (`f5`), the four cited excerpts were printed in full for checking.
+Checked by hand: items 1–4 accepted. `f5` was accepted although its claim about `import type` holds for only one of its cited files (see the observation under change 1b). It had been rejected for the compound "type-only", not for its support.
 
 #### Change 1b · `SUP-003` reads a cited list (`validate/0.26.0`)
 
@@ -283,3 +283,22 @@ The spec review tightened the rule before measuring, and the replay result didn'
 - a marker character written in the statement is read as a space, so it can't shift which token is compared.
 
 Target 2 for `SUP-003`: no rejection is left.
+
+Checked by hand: `f1` and `f6` accepted.
+
+#### Change 1c · `SUP-003` block sequences, and only a key's or the root's list (`validate/0.27.0`)
+
+IMPL §3.2.3 (v0.86).
+- 1b already required a flow list to lie inside one citation's lines, both brackets included, because each citation's excerpt is exactly its own lines. 1c states this and tests it with a multi-line array cited by its first line only.
+- A YAML block sequence of scalars under one key, or at the file's root, now counts. Its end has to be visible, so that every item is known: either a line ending it is cited, or the citation runs to the file's last line.
+- A list counts only if it is a key's direct value or the document's root list, so a list nested in another list doesn't.
+- So that "runs only on `develop`" passes, *on* may come between *only* and its list. The list holds only *on*. The spec review showed that *to* would let "pushes only to `main`" pass on a `pull_request` branch list.
+- The spec review also tightened the rule:
+  - a key line's colon has nothing after it but a comment;
+  - a quoted item with its own quote mark inside isn't a scalar;
+  - a key line inside a block scalar whose opening line is cited isn't a key.
+- **Known gap (IMPL §3.9):** a block scalar opened above the cited lines can't be seen, so YAML-like lines inside it may be read as a list.
+
+Replay of calls 1–5 of the three runs: no outcome changed.
+
+**Observation (support, not `SUP-003`).** ofetch `f5` says "the cited source files use `import type`", but only `src/fetch.ts` shows it. `src/index.ts` and `src/utils.ts` show the explicit annotations. A claim spread across several citations is checked against all of them together, never file by file. No rule checks that each cited file supports the part of the claim it is cited for.

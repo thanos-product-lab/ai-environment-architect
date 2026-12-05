@@ -1,0 +1,21 @@
+{
+  "finding": {
+    "statement": "The config names only `src`.",
+    "mode": "descriptive",
+    "evidence": [
+      {
+        "path": "config.json",
+        "basis": "code_observation",
+        "excerpt": "[[\"src\"], \"test\"]",
+        "lineStart": 1,
+        "totalLines": 1
+      }
+    ]
+  },
+  "expect": {
+    "outcome": "rejected",
+    "rule": "SUP-003"
+  },
+  "section": "IMPL §3.2.3",
+  "note": "`[\"src\"]` is nested in another list, so it isn't a key's value or the root list."
+}

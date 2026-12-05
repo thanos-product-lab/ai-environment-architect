@@ -14,11 +14,13 @@ import {
   DIRECTIVE_WORDS,
   distinctSourcesCheck,
   hasDistinctSources,
+  LIST_PREPOSITIONS,
   NUMBER_WORDS,
   PERIOD_UNITS,
   QUANTITY_WORDS,
   type SupportContext,
   type SupportedFinding,
+  type SupportInput,
   supportCheck,
   UNIVERSAL_WORDS,
 } from "./support.js";
@@ -59,6 +61,31 @@ function finding(
 
 function rule(f: SupportedFinding): string | null {
   const result = checkSupport(f, context);
+  return result.ok ? null : result.rule;
+}
+
+/**
+ * Evidence for cited lines `lineStart`–`lineEnd` of a file of `totalLines` lines, with the
+ * context that knows the file's length, as the call's items do (§3.2.2).
+ */
+function lines(
+  path: string,
+  lineStart: number,
+  excerpt: string,
+  totalLines = 1000,
+): { evidence: Evidence; context: SupportInput } {
+  const lineEnd = lineStart + excerpt.split("\n").length - 1;
+  return {
+    evidence: { ...ev(excerpt, "code_observation", path), lineStart, lineEnd },
+    context: {
+      ...context,
+      items: new Map([["T1-001", { path, snapshotHash: "sha256:1111", totalLines }]]),
+    },
+  };
+}
+
+function ruleAt(statement: string, cited: { evidence: Evidence; context: SupportInput }) {
+  const result = checkSupport(finding(statement, [cited.evidence]), cited.context);
   return result.ok ? null : result.rule;
 }
 
@@ -390,11 +417,88 @@ describe("SUP-003 no universal claims from samples", () => {
     expect(rule(finding("It reads only `key`.", [ev("return config[key];")]))).toBe("SUP-003");
     const link = ev("See [Setup](#setup)", "code_observation", "README.md");
     expect(rule(finding("It documents only `Setup`.", [link]))).toBe("SUP-003");
-    const block = ev("hosts:\n  - a", "code_observation", "hosts.yml");
-    expect(rule(finding("Hosts: only `a`.", [block]))).toBe("SUP-003");
     expect(rule(finding("Hosts: only `a`.", [ev("[a]", "code_observation", "a.jsonc")]))).toBe(
       null,
     );
+  });
+
+  it("SUP-003 reads a flow list only if both its brackets are in one citation's lines", () => {
+    const first = lines("package.json", 7, '  "files": ["dist",');
+    expect(ruleAt("It publishes only `dist`.", first)).toBe("SUP-003");
+    const whole = lines("package.json", 7, '  "files": [\n    "dist"\n  ],');
+    expect(ruleAt("It publishes only `dist`.", whole)).toBe(null);
+  });
+
+  it("SUP-003 reads only a key's list or the root list, never one nested in a list", () => {
+    expect(ruleAt("Only `src`.", lines("a.json", 1, '[["src"], "test"]'))).toBe("SUP-003");
+    expect(ruleAt("Only `src`.", lines("a.json", 3, '  ["src"],'))).toBe("SUP-003");
+    expect(ruleAt("Only `src`.", lines("a.json", 3, '{ "a": ["src"] }'))).toBe(null);
+    expect(ruleAt("Only `src` and `test`.", lines("a.json", 1, '["src", "test"]'))).toBe(null);
+    expect(ruleAt("Only `src` and `test`.", lines("a.json", 2, '["src", "test"]'))).toBe("SUP-003");
+    expect(ruleAt("Only `a`.", lines("a.yml", 4, "branches:\n  [a]"))).toBe(null);
+  });
+
+  it("SUP-003 lets one listed preposition come between only and its list", () => {
+    const include = lines("tsconfig.json", 3, '  "include": ["src", "test"]');
+    expect(ruleAt("It checks only on `src` and `test`.", include)).toBe(null);
+    expect(ruleAt("It checks only in `src` and `test`.", include)).toBe("SUP-003");
+    expect(ruleAt("It checks only within `src` and `test`.", include)).toBe("SUP-003");
+    expect(ruleAt("It checks only on in `src` and `test`.", include)).toBe("SUP-003");
+    expect(ruleAt("It checks `src` only on `test`.", include)).toBe("SUP-003");
+    const pr = lines("ci.yml", 3, "pull_request:\n  branches: [main]");
+    expect(ruleAt("It pushes only to `main`.", pr)).toBe("SUP-003");
+  });
+
+  it("SUP-003 reads a YAML block sequence under one key whose end is in the cited lines", () => {
+    const workflow = "    branches:\n      - develop";
+    expect(ruleAt("It runs only on `develop`.", lines("ci.yml", 5, workflow, 6))).toBe(null);
+    expect(
+      ruleAt("It runs only on `develop`.", lines("ci.yml", 5, "    branches: # develop", 6)),
+    ).toBe("SUP-003");
+    expect(ruleAt("It runs only on `develop`.", lines("ci.yml", 5, workflow, 9))).toBe("SUP-003");
+    const ended = "    branches:\n      - develop\n      - main\n    tags:";
+    expect(ruleAt("It runs only on `develop`.", lines("ci.yml", 5, ended))).toBe("SUP-003");
+    expect(ruleAt("It runs only on `develop` and `main`.", lines("ci.yml", 5, ended))).toBe(null);
+    const spaced = 'on:\n  - develop # default\n\n  # release\n  - "main"\nx: 1';
+    expect(ruleAt("Only `main` or `develop`.", lines("a.yaml", 3, spaced))).toBe(null);
+    const level = "key:\n- a\n- b\nother: 1";
+    expect(ruleAt("Only `a` and `b`.", lines("a.yml", 3, level))).toBe(null);
+  });
+
+  it("SUP-003 reads a key line only with nothing after its colon but a comment", () => {
+    expect(ruleAt("Only `a`.", lines("a.yml", 3, "foo: bar # note:\n- a\nx: 1"))).toBe("SUP-003");
+    expect(ruleAt("Only `a`.", lines("a.yml", 3, "key:#c\n  - a\nx: 1"))).toBe("SUP-003");
+    expect(ruleAt("Only `a`.", lines("a.yml", 3, "key: # list\n  - a\nx: 1"))).toBe(null);
+  });
+
+  it("SUP-003 reads a quoted item only if its quote mark isn't inside it", () => {
+    expect(ruleAt("Only `a: b`.", lines("a.yml", 3, 'k:\n  - "a: b"\nz: 1'))).toBe(null);
+    const mapping = lines("a.yml", 3, 'k:\n  - "a": "b"\nz: 1');
+    expect(ruleAt('Only `a": "b`.', mapping)).toBe("SUP-003");
+  });
+
+  it("SUP-003 doesn't read a block sequence inside a cited block scalar", () => {
+    const script = "run: |\n  cat <<EOF\n  branches:\n    - develop\n  EOF";
+    expect(ruleAt("It runs only on `develop`.", lines("ci.yml", 3, script))).toBe("SUP-003");
+    const folded = "note: >-\n  text\n  branches:\n    - develop\n  more";
+    expect(ruleAt("It runs only on `develop`.", lines("ci.yml", 3, folded))).toBe("SUP-003");
+    const sibling = "run: |\n  echo\nbranches:\n  - develop\nx: 1";
+    expect(ruleAt("It runs only on `develop`.", lines("ci.yml", 3, sibling))).toBe(null);
+  });
+
+  it("SUP-003 reads a root block sequence from the file's first line", () => {
+    expect(ruleAt("Only `a` and `b`.", lines("a.yml", 1, "- a\n- b", 2))).toBe(null);
+    expect(ruleAt("Only `a` and `b`.", lines("a.yml", 2, "- a\n- b", 3))).toBe("SUP-003");
+  });
+
+  it("SUP-003 doesn't read a block sequence of non-scalars, or in a JSON file", () => {
+    expect(ruleAt("Only `a`.", lines("a.yml", 3, "k:\n  - - a\nz: 1"))).toBe("SUP-003");
+    expect(ruleAt("Only `a`.", lines("a.yml", 3, "k:\n  - name: a\nz: 1"))).toBe("SUP-003");
+    expect(ruleAt("Only `a`.", lines("a.yml", 3, "k:\n  - a\n    b\nz: 1"))).toBe("SUP-003");
+    expect(ruleAt("Only `a`.", lines("a.yml", 3, "k:\n  - [a]\nz: 1"))).toBe("SUP-003");
+    expect(ruleAt("Only `a`.", lines("a.yml", 3, "k: # a\n  -\nz: 1"))).toBe("SUP-003");
+    expect(ruleAt("Only `a`.", lines("a.json", 3, "k:\n  - a\nz: 1"))).toBe("SUP-003");
+    expect(ruleAt("Only `a`.", lines("a.yml", 3, "k: x\n  - a\nz: 1"))).toBe("SUP-003");
   });
 
   it("SUP-003 treats a marker character written in the statement as a space", () => {
@@ -496,7 +600,8 @@ describe("support check order (IMPL §3.2.3, §3.5)", () => {
       ),
     });
     type Item = SupportedFinding & { key: string };
-    const call: CallValidator<z.infer<typeof schema>, SupportContext, { findings: Item }> = {
+    type Context = SupportContext & Required<Pick<SupportInput, "items">>;
+    const call: CallValidator<z.infer<typeof schema>, Context, { findings: Item }> = {
       schema,
       order: ["findings"],
       collections: {
@@ -522,7 +627,7 @@ describe("support check order (IMPL §3.2.3, §3.5)", () => {
           { key: "f2", statement: "Files are small.", mode: "descriptive", excerpt: "x" },
         ],
       }),
-      context,
+      { ...context, items: new Map() },
     );
     expect(result.events).toEqual([
       {
@@ -633,8 +738,10 @@ describe("word lists (IMPL §3.2.3)", () => {
       numbers: NUMBER_WORDS,
       quantities: QUANTITY_WORDS,
       periodUnits: PERIOD_UNITS,
+      listPrepositions: LIST_PREPOSITIONS,
     }).toEqual({
-      version: "validate/0.26.0",
+      listPrepositions: ["on"],
+      version: "validate/0.27.0",
       periodUnits: [
         "ms",
         "milliseconds",

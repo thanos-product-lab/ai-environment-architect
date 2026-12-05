@@ -1,0 +1,22 @@
+{
+  "finding": {
+    "statement": "The workflow runs only on `develop`.",
+    "mode": "descriptive",
+    "evidence": [
+      {
+        "path": ".github/workflows/ci.yml",
+        "basis": "code_observation",
+        "excerpt": "    branches:\n      - develop",
+        "lineStart": 5,
+        "totalLines": 6
+      }
+    ]
+  },
+  "expect": {
+    "outcome": "accepted",
+    "rule": null
+  },
+  "section": "IMPL §3.2.3",
+  "nearMissOf": "SUP-003",
+  "note": "`develop` is every item of the block sequence under `branches:`, which runs to the file's last line."
+}
