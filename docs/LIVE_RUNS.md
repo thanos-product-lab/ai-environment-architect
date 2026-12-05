@@ -153,3 +153,55 @@ Observations, for calibration once all three repositories have run. No calibrati
 - **A command cited with the wrong finding.** `r1` cited `F-10` for `npm start` instead of `F-2`, the `start` script fact. Rejecting it was correct; count how often this recurs.
 - **Q-3's status.** Q-3 was `[open]` for recommend, and will be `[skipped]` for the regenerate re-run, since a `null` answer now records a skip.
 - **C-1 was never resolved.** Calls 4 and 5 were sent `C-1 [unresolved]` although D-1 answered Q-1, whose `resolves` named it, because nothing ever resolved a conflict in a real run: `resolveConflict` was only called in tests. F-13 and F-14, C-1's members, were therefore unusable as support. Fixed in IMPL v0.82, where resolution is derived from the decisions; this run's recommend rates reflect the old behaviour.
+
+## ses_fa6c4629-466a-4829-af36-65c6ee074510 · 2026-12-05 · claude-code-action
+
+- Commit: `1d6de8cb0c237e7c15e9e1bdf973826ebae490cc`
+- Model: `claude-opus-5-5`, effort `medium`
+- Call 2: sent
+- Budget: not reached
+- Expansion round: 2 requests, 2 executed
+
+### Sends
+
+| Seq | Call | Attempt | State | Error | Proposed | Accepted | Corrected | Relabelled | Rejected | Input | Output | Cache read | Cache write | Cost |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 39 | analyse | 1 | completed |  | 37 | 23 | 0 | 4 | 14 | 131008 | 11013 | 0 | 0 | $0.7443 |
+| 100 | analyse_expansion | 1 | completed |  | 8 | 6 | 0 | 0 | 2 | 140622 | 2901 | 0 | 0 | $0.6205 |
+| 120 | generate_questions | 1 | completed |  | 8 | 8 | 0 | 0 | 0 | 14110 | 2114 | 0 | 0 | $0.0987 |
+| 139 | recommend | 1 | completed |  | 10 | 9 | 0 | 0 | 1 | 17322 | 5827 | 0 | 0 | $0.1858 |
+| 152 | regenerate_recommendations | 1 | completed |  | 1 | 1 | 0 | 0 | 0 | 18787 | 248 | 0 | 0 | $0.0801 |
+
+### By call
+
+| Call | Sends | Retries | Schema failures | Refusals | Truncated | Truncation rate | Corrected citations |
+|---|---|---|---|---|---|---|---|
+| analyse | 1 | 0 | 0 | 0 | 0 | 0.0% | 0 of 44 |
+| analyse_expansion | 1 | 0 | 0 | 0 | 0 | 0.0% | 0 of 15 |
+| generate_questions | 1 | 0 | 0 | 0 | 0 | 0.0% |  |
+| recommend | 1 | 0 | 0 | 0 | 0 | 0.0% |  |
+| regenerate_recommendations | 1 | 0 | 0 | 0 | 0 | 0.0% |  |
+
+### Rejections and corrections by rule
+
+| Call | Rule | Rejected | Corrected | Relabelled |
+|---|---|---|---|---|
+| analyse | CONF-001 | 1 | 0 | 0 |
+| analyse | GAP-002 | 0 | 0 | 4 |
+| analyse | SUP-001 | 12 | 0 | 0 |
+| analyse | SUP-004 | 1 | 0 | 0 |
+| analyse_expansion | REV-001 | 1 | 0 | 0 |
+| analyse_expansion | SUP-003 | 1 | 0 | 0 |
+| recommend | REF-001 | 1 | 0 | 0 |
+
+### Cost
+
+- Estimated before each send, summed: $2.8074
+- Priced from reported usage, summed: $1.7295
+- Tokens reported, summed: 343952
+- Console spend limit: 20 USD, set on 01 Dec 2026
+- Console spend for this run: 1.82 USD
+
+### Across saved runs
+
+- Call 2 ran in 3 of 3 saved sessions where it is known whether it was needed.
