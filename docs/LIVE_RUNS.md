@@ -315,3 +315,5 @@ Replay of calls 1–5 of the three runs: `SUP-004` rejections went from 2 to 0. 
 - **kutt, call 1, `f13`** (prescriptive): "`pg-native` and `sqlite3` DB clients are not installed by default and must be installed with `npm` before use; the default client is `better-sqlite3`." It cites `T2-001` line 112: "are not installed by default, use `npm` to install them before use". It wasn't sent to call 2.
 
 Target 2: no `SUP-003` or `SUP-004` rejection is left in the three runs.
+
+Checked by hand: `f3` and `f13` accepted. `f3`'s reason ("package scripts resolve through PR-supplied files") is on its cited line 58 of `docs/security.md`. `f13`'s "the default client is `better-sqlite3`" is on its cited line 112, in the Default column of the `DB_CLIENT` row.
