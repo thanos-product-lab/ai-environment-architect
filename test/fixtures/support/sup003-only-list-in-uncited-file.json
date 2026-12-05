@@ -1,0 +1,19 @@
+{
+  "finding": {
+    "statement": "The package publishes only `dist`.",
+    "mode": "descriptive",
+    "evidence": [
+      {
+        "path": "src/index.ts",
+        "basis": "code_observation",
+        "excerpt": "export const files = \"dist\";"
+      }
+    ]
+  },
+  "expect": {
+    "outcome": "rejected",
+    "rule": "SUP-003"
+  },
+  "section": "IMPL §3.2.3",
+  "note": "The list `\"files\": [\"dist\"]` is in package.json, which the finding doesn't cite; only cited excerpts are read."
+}

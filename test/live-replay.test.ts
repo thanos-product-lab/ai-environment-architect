@@ -62,14 +62,14 @@ interface Difference {
 }
 
 /** The recorded events with the listed differences applied: the stored expected result. */
-function expected(recorded: readonly ValidationEvent[], difference: Difference | undefined) {
+function expected(recorded: readonly ValidationEvent[], differences: readonly Difference[]) {
   const same = (a: ValidationEvent, b: Event) =>
     a.itemKey === b.itemKey &&
     a.rule === b.rule &&
     a.outcome === b.outcome &&
     a.detail === b.detail;
   return recorded.flatMap((e) => {
-    const listed = difference?.events.find((d) => same(e, d.from));
+    const listed = differences.flatMap((d) => d.events).find((d) => same(e, d.from));
     if (listed === undefined) return [e];
     return listed.to === null ? [] : [listed.to];
   });
@@ -91,7 +91,11 @@ describe("replaying every completed call of every committed run (IMPL §3.8.1)",
       name: "ofetch",
       dir: OFETCH,
       calls: 4,
-      notes: [{ key: "f5", kind: "not_sent" }],
+      notes: [
+        { key: "f1", kind: "not_sent" },
+        { key: "f5", kind: "not_sent" },
+        { key: "f6", kind: "not_sent" },
+      ],
       differences: [
         {
           seq: 18,
@@ -100,6 +104,29 @@ describe("replaying every completed call of every committed run (IMPL §3.8.1)",
             {
               from: event(
                 "f5",
+                "SUP-003",
+                'universal quantifier "only" from code observations only',
+              ),
+              to: null,
+            },
+          ],
+        },
+        {
+          seq: 18,
+          cause:
+            "SUP-003 doesn't count only before inline code naming a whole cited list (validate/0.26.0)",
+          events: [
+            {
+              from: event(
+                "f1",
+                "SUP-003",
+                'universal quantifier "only" from code observations only',
+              ),
+              to: null,
+            },
+            {
+              from: event(
+                "f6",
                 "SUP-003",
                 'universal quantifier "only" from code observations only',
               ),
@@ -212,8 +239,8 @@ describe("replaying every completed call of every committed run (IMPL §3.8.1)",
     },
   ];
 
-  it("runs under validate/0.25.0", () => {
-    expect(VALIDATOR_VERSION).toBe("validate/0.25.0");
+  it("runs under validate/0.26.0", () => {
+    expect(VALIDATOR_VERSION).toBe("validate/0.26.0");
   });
 
   for (const { name, dir, calls: count, differences, notes } of RUNS)
@@ -229,9 +256,9 @@ describe("replaying every completed call of every committed run (IMPL §3.8.1)",
 
       it("gives the recorded events, detail and corrections included, with the listed differences", () => {
         for (const call of calls) {
-          const difference = differences.find((d) => d.seq === call.seq);
+          const listed = differences.filter((d) => d.seq === call.seq);
           expect(call.replayed.events, `${call.purpose} ${call.seq}`).toEqual(
-            expected(call.recorded.events, difference),
+            expected(call.recorded.events, listed),
           );
         }
       });
@@ -253,10 +280,16 @@ describe("replaying every completed call of every committed run (IMPL §3.8.1)",
           const removed = differences
             .filter((d) => d.seq === call.seq)
             .flatMap((d) => d.events.filter((e) => e.to === null).map((e) => e.from));
+          // Changes come in response order, the order of the recorded events; the listed ones
+          // come in the order of the changes made, so they are put in recorded order first.
+          const order = call.recorded.events.map((e) => e.itemKey);
+          const inOrder = [...removed].sort(
+            (a, b) => order.indexOf(a.itemKey) - order.indexOf(b.itemKey),
+          );
           expect(
             call.changes.map((c) => [c.key, c.before, c.after]),
             `${call.purpose} ${call.seq}`,
-          ).toEqual(removed.map((e) => [e.itemKey, [`${e.rule} ${e.outcome}`], []]));
+          ).toEqual(inOrder.map((e) => [e.itemKey, [`${e.rule} ${e.outcome}`], []]));
           for (const change of call.changes.filter((c) => c.collection === "findings"))
             expect(change.citations.length, change.key).toBeGreaterThan(0);
         }

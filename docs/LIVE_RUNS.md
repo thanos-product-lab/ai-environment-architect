@@ -265,3 +265,21 @@ Replay of calls 1–5 of the three runs: `SUP-003` rejections went from 5 to 2, 
 - **ofetch, call 1, `f5`:** "`tsconfig.json` enables `strict`, `verbatimModuleSyntax` and `isolatedDeclarations`; the cited source files use `import type` for type-only imports and annotate exported functions and constants with explicit types." It cites `T3-004` lines 10–15, `T5-002` lines 13–15, `T5-007` line 13 and `T5-005` lines 11–19. It wasn't sent to call 2.
 
 Still rejected, outside this change: ofetch `f1` ("publishes only `dist`") and `f6` ("type-checks only `src` and `test`"). In both, *only* is a free word, and the config excerpt it restates (`"files"` and `"include"`) states the restriction. They count against target 2.
+
+Checked by hand: items 1–3 accepted. For item 4 (`f5`), the four cited excerpts were printed in full for checking.
+
+#### Change 1b · `SUP-003` reads a cited list (`validate/0.26.0`)
+
+IMPL §3.2.3 (v0.85). *Only* no longer counts when it is directly followed by inline-code tokens, joined by commas, *and* or *or*, that name every element of one JSON array or YAML flow sequence in a cited excerpt, in any order.
+
+Replay of calls 1–5 of the three runs: `SUP-003` rejections went from 2 to 0. Nothing else changed. Newly accepted items, to check by hand:
+
+- **ofetch, call 1, `f1`:** "The package is an ESM-only library (`"type": "module"`) that publishes only `dist`, with `exports`, `main` and `types` pointing at `./dist/index.mjs` and `./dist/index.d.mts`." It cites `T3-001` lines 7–14 of `package.json`, which hold `"files": [ "dist" ],`. It wasn't sent to call 2.
+- **ofetch, call 1, `f6`:** "`tsconfig.json` type-checks only `src` and `test` with `noEmit`; `examples` is outside it, and `examples/type-safety.ts` uses `// @ts-ignore` on its `ofetch` import." It cites `T3-004` lines 18–20 (`"noEmit": true`, `"include": ["src", "test"]`) and `T5-017` lines 1–2 (`// @ts-ignore`, `import { ofetch } from "ofetch";`). It wasn't sent to call 2.
+
+The spec review tightened the rule before measuring, and the replay result didn't change:
+- lists are read only from cited `.json`, `.jsonc`, `.yaml` and `.yml` files, so `config[key]` and Markdown link text don't count;
+- a run of two or more tokens needs *and* or *or* before its last token;
+- a marker character written in the statement is read as a space, so it can't shift which token is compared.
+
+Target 2 for `SUP-003`: no rejection is left.

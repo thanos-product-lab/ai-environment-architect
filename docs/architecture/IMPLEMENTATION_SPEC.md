@@ -2,8 +2,12 @@
 
 **AI Environment Architect · AI Product Studio**  
 **Date:** 5 December 2026  
-**Version:** 0.84  
+**Version:** 0.85  
 **Status:** Proposed specification. Sections 1–4 are proposed.
+
+### Changes from v0.84
+
+- **`SUP-003` reads a cited list (§3.2.3), `validate/0.26.0`.** Calibration round 1, change 1b (`docs/LIVE_RUNS.md`). *Only* followed by inline-code tokens that name every element of one JSON array or YAML flow sequence, in a cited `.json`, `.jsonc`, `.yaml` or `.yml` file, restates that list, so it no longer counts. Examples are ofetch's "publishes only `dist`" with `"files": ["dist"]`, and "type-checks only `src` and `test`" with `"include": ["src", "test"]`. What is accepted changes, so the validator version increases.
 
 ### Changes from v0.83
 
@@ -1731,9 +1735,13 @@ They apply to each finding's `statement`, using the evidence of its accepted cit
 
 - `SUP-002`, numbers: each run of Unicode decimal digits (`Nd`) must occur in a cited excerpt as a whole run, not inside a longer one, so `500` isn't found in `5000`. Digits match as written: `５` (fullwidth) is not `5`. Spelled numbers (*two* to *twelve*, *dozen*, *dozens*, *hundred*, *hundreds*, *thousand*, *thousands*) are allowed when a cited excerpt holds the same word. *One* is not on the list, because it is too often a pronoun.
 - `SUP-002`, quantities, always rejected: *most, many, several, few, numerous, majority, minority, half, mostly, usually, often, typically, frequently, rarely, seldom, multiple*.
-- `SUP-003`, uses that aren't universal claims. Each occurrence of a quantifier is checked on its own, and the finding is rejected if any occurrence is left. Three kinds don't count:
+- `SUP-003`, uses that aren't universal claims. Each occurrence of a quantifier is checked on its own, and the finding is rejected if any occurrence is left. Four kinds don't count:
   - **In a compound.** A quantifier joined to a word by a hyphen (`-` or `‐`, U+2010), with a letter, digit or underscore on the hyphen's other side, as in *ESM-only* or *type-only*. A hyphen with no word beyond it, as in *validated--all*, is a dash.
   - **A period.** *Every* followed by whitespace, a number and a unit of time, as in *every 30_000 ms*, *every 5 minutes* or *every 5s*. The number is a run of digits, which `_`, `,` or `.` may split, and whitespace before the unit is optional. The unit is one of *ms, millisecond(s), s, sec, second(s), min, minute(s), h, hr, hour(s), day(s), week(s), month(s), year(s)*, matched case-insensitively.
+  - **A cited list.** *Only* directly followed by inline-code tokens, whose contents together equal every element of one list in a cited JSON or YAML file, in any order. The tokens are one token, or several joined by commas with *and* or *or* before the last, as in *only `src` and `test`* or *only `a`, `b`, or `c`*. *And* and *or* match case-insensitively. Only whitespace may come between *only* and the first token. The run is the longest that fits this pattern, so a run ending in a bare comma, as in *only `src`, `test` being skipped*, is just its first token. A token named twice counts once.
+    - **Lists.** A list is read only from a cited file whose path ends in `.json`, `.jsonc`, `.yaml` or `.yml`. It is a JSON array or a YAML flow sequence: `[`, then elements separated by commas, then `]`, possibly over several lines, with no bracket or brace inside. A YAML block sequence (`- item` lines) isn't a list. In a nested array, the innermost list counts. Elements are split at every comma, even one inside quotes, so such an element never matches. Each element is trimmed of whitespace and of one pair of matching `"` or `'` quotes. One trailing comma adds no element; any other empty element is kept and matches only an empty token. An element listed twice counts once.
+    - **Still a quantifier.** A run that names only some of a list's elements, or a token that isn't in it, still counts. So does a list in a file the finding doesn't cite, because only cited excerpts are read.
+    - **Marker characters.** U+0000 and U+0001 in a statement are read as spaces. Code uses them to mark removed tokens.
   - **Quoted from the evidence.** The quantifier and its neighbouring words in the statement occur in one of the finding's cited excerpts, in that order and separated only by characters that aren't letters, digits or underscores. The neighbours are the word before the quantifier and the word after it. When one side has no word, they are the two nearest words on the other side. Fewer than two neighbours means the quantifier isn't quoted. An inline-code or path-like token ends a side, so a neighbour is always the statement's own word, never a word on the far side of a removed token. An example is *the header says to add a host only when a step needs it*, citing "Add a host only when a step needs it". The words match whole and case-insensitively. A word here is a run of letters, digits and underscores.
 - `SUP-004`: *do not* matches with spaces or tabs between the words, and *don't* with `'` or `’`. *Use … instead* matches when the word *use* is followed by the word *instead* on the same excerpt line.
 

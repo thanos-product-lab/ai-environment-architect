@@ -1,0 +1,20 @@
+{
+  "finding": {
+    "statement": "The package publishes only `dist`.",
+    "mode": "descriptive",
+    "evidence": [
+      {
+        "path": "package.json",
+        "basis": "code_observation",
+        "excerpt": "  \"files\": [\n    \"dist\"\n  ],"
+      }
+    ]
+  },
+  "expect": {
+    "outcome": "accepted",
+    "rule": null
+  },
+  "section": "IMPL §3.2.3",
+  "nearMissOf": "SUP-003",
+  "note": "`dist` is every element of the cited array, so 'only' restates the list."
+}

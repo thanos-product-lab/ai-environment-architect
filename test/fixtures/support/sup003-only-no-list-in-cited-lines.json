@@ -1,0 +1,19 @@
+{
+  "finding": {
+    "statement": "TypeScript type-checks only `src`.",
+    "mode": "descriptive",
+    "evidence": [
+      {
+        "path": "tsconfig.json",
+        "basis": "code_observation",
+        "excerpt": "  \"include\": \"src\""
+      }
+    ]
+  },
+  "expect": {
+    "outcome": "rejected",
+    "rule": "SUP-003"
+  },
+  "section": "IMPL §3.2.3",
+  "note": "The cited lines hold no list."
+}

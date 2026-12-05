@@ -345,6 +345,69 @@ describe("SUP-003 no universal claims from samples", () => {
     );
   });
 
+  it("SUP-003 doesn't count only before inline code naming every element of a cited list", () => {
+    const include = ev('  "include": ["src", "test"]', "code_observation", "tsconfig.json");
+    expect(rule(finding("It type-checks only `src` and `test`.", [include]))).toBe(null);
+    expect(rule(finding("It type-checks only `test` OR `src`.", [include]))).toBe(null);
+    expect(rule(finding("It type-checks only `src`, and `test`.", [include]))).toBe(null);
+    expect(rule(finding("It type-checks only `src`, `src` and `test`.", [include]))).toBe(null);
+    const files = ev('"files": [\n  "dist",\n]', "code_observation", "package.json");
+    expect(rule(finding("It publishes only `dist`.", [files]))).toBe(null);
+    const hosts = ev("hosts: [a, 'b', c]", "code_observation", ".github/hosts.yml");
+    expect(rule(finding("Hosts: only `a`, `b`, and `c`.", [hosts]))).toBe(null);
+  });
+
+  it("SUP-003 still counts only before part of a list, an extra token or no list", () => {
+    const include = ev('  "include": ["src", "test"]', "code_observation", "tsconfig.json");
+    expect(rule(finding("It type-checks only `src`.", [include]))).toBe("SUP-003");
+    const extra = ev('["src", "test"],\n"docs": true', "code_observation", "tsconfig.json");
+    expect(rule(finding("Only `src`, `test` and `docs`.", [extra]))).toBe("SUP-003");
+    const scalar = ev('"include": "src"', "code_observation", "tsconfig.json");
+    expect(rule(finding("It type-checks only `src`.", [scalar]))).toBe("SUP-003");
+    expect(rule(finding("It type-checks only `src` `test`.", [include]))).toBe("SUP-003");
+    const path = ev('["src/a.ts"]', "code_observation", "tsconfig.json");
+    expect(rule(finding("It reads only src/a.ts.", [path]))).toBe("SUP-003");
+    const braces = ev('[{"x": 1}, "a"]', "code_observation", "a.json");
+    expect(rule(finding("Only `a`.", [braces]))).toBe("SUP-003");
+    expect(rule(finding("All of `src` and `test`.", [include]))).toBe("SUP-003");
+    expect(
+      rule(
+        finding("It type-checks only `src` and `test`.", [
+          ev('"include": ["src"]', "code_observation", "tsconfig.json"),
+          ev('"exclude": ["test"]', "code_observation", "b.json"),
+        ]),
+      ),
+    ).toBe("SUP-003");
+  });
+
+  it("SUP-003 ends a list run that has no and or or before its last token", () => {
+    const include = ev('  "include": ["src", "test"]', "code_observation", "tsconfig.json");
+    expect(rule(finding("It lints only `src`, `test` being skipped.", [include]))).toBe("SUP-003");
+    expect(rule(finding("It lints only `src`, `test`, with care.", [include]))).toBe("SUP-003");
+  });
+
+  it("SUP-003 reads lists only in cited JSON and YAML files", () => {
+    expect(rule(finding("It reads only `key`.", [ev("return config[key];")]))).toBe("SUP-003");
+    const link = ev("See [Setup](#setup)", "code_observation", "README.md");
+    expect(rule(finding("It documents only `Setup`.", [link]))).toBe("SUP-003");
+    const block = ev("hosts:\n  - a", "code_observation", "hosts.yml");
+    expect(rule(finding("Hosts: only `a`.", [block]))).toBe("SUP-003");
+    expect(rule(finding("Hosts: only `a`.", [ev("[a]", "code_observation", "a.jsonc")]))).toBe(
+      null,
+    );
+  });
+
+  it("SUP-003 treats a marker character written in the statement as a space", () => {
+    const files = ev('"files": ["dist"], "everything": 1', "code_observation", "package.json");
+    expect(rule(finding("\u0001 It publishes only `everything`; `dist` is built.", [files]))).toBe(
+      "SUP-003",
+    );
+    expect(rule(finding("It publishes only \u0001everything; see `dist`.", [files]))).toBe(
+      "SUP-003",
+    );
+    expect(rule(finding("It publishes only \u0000 `dist`.", [files]))).toBe(null);
+  });
+
   it("SUP-003 runs after SUP-002", () => {
     expect(rule(finding("All 4 handlers return JSON.", [ev("return json(body);")]))).toBe(
       "SUP-002",
@@ -571,7 +634,7 @@ describe("word lists (IMPL §3.2.3)", () => {
       quantities: QUANTITY_WORDS,
       periodUnits: PERIOD_UNITS,
     }).toEqual({
-      version: "validate/0.25.0",
+      version: "validate/0.26.0",
       periodUnits: [
         "ms",
         "milliseconds",

@@ -163,8 +163,64 @@ function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-/** Stands in `masked` for a removed inline-code or path-like token, which ends a phrase. */
+/** Stands in `masked` for a removed path-like token, which ends a phrase. */
 const REMOVED = "\u0000";
+/** Stands in `masked` for an inline-code token, in order, which ends a phrase too. */
+const CODE = "\u0001";
+const MARKER = new RegExp(`[${REMOVED}${CODE}]`, "u");
+const MARKERS = new RegExp(`[${REMOVED}${CODE}]`, "gu");
+
+/**
+ * The inline-code tokens directly after "only" (SUP-003, a cited list): one token, or several
+ * joined by commas whose last join holds "and" or "or", as in "`a`, `b` and `c"`. The longest
+ * such run. Each `CODE` in the run is the next token of `code`.
+ */
+const CODE_RUN = new RegExp(
+  `^ ${CODE}(?:(?:\\s*,\\s*${CODE})*\\s*,?\\s*(?:and|or)\\s+${CODE})?(?!\\S)`,
+  "iu",
+);
+/** A bracketed list in an excerpt: a JSON array or a YAML flow sequence, with no bracket inside. */
+const LIST = /\[([^[\]]*)\]/gu;
+/** Files whose bracketed lists are JSON arrays or YAML flow sequences (SUP-003). */
+const LIST_FILE = /\.(?:json|jsonc|yaml|yml)$/u;
+
+/** The elements of each list in `excerpt` with no brace inside, trimmed and unquoted. */
+function listsIn(excerpt: string): string[][] {
+  const lists: string[][] = [];
+  for (const [, body = ""] of excerpt.matchAll(LIST)) {
+    if (/[{}]/u.test(body)) continue;
+    const parts = body.split(",").map((part) => part.trim());
+    if (parts.length > 0 && parts.at(-1) === "") parts.pop();
+    lists.push(parts.map((part) => /^(["'])(.*)\1$/su.exec(part)?.[2] ?? part));
+  }
+  return lists;
+}
+
+/**
+ * Whether "only", ending at `end` of `text`, is directly followed by inline-code tokens that
+ * together name every element of one list in a cited excerpt, in any order (SUP-003): it
+ * restates the list. Part of a list, or a token not in it, doesn't.
+ */
+function namesCitedList(
+  text: string,
+  end: number,
+  code: readonly string[],
+  evidence: readonly Evidence[],
+): boolean {
+  const run = CODE_RUN.exec(text.slice(end));
+  if (run === null) return false;
+  const first = text.slice(0, end).split(CODE).length - 1;
+  const count = run[0].split(CODE).length - 1;
+  const tokens = new Set(code.slice(first, first + count));
+  return evidence.some(
+    (e) =>
+      LIST_FILE.test(e.path) &&
+      listsIn(e.excerpt).some((list) => {
+        const elements = new Set(list);
+        return elements.size === tokens.size && [...elements].every((x) => tokens.has(x));
+      }),
+  );
+}
 
 /**
  * Whether the quantifier at `start`–`end` of `text` is quoted from a cited excerpt (SUP-003): the
@@ -180,10 +236,9 @@ function quotedFromExcerpt(
 ): boolean {
   const left = text.slice(0, start);
   const right = text.slice(end);
-  const beforeWords = [...left.slice(left.lastIndexOf(REMOVED) + 1).matchAll(WORD_RUN)].map(
-    (m) => m[0],
-  );
-  const cut = right.indexOf(REMOVED);
+  const from = Math.max(left.lastIndexOf(REMOVED), left.lastIndexOf(CODE)) + 1;
+  const beforeWords = [...left.slice(from).matchAll(WORD_RUN)].map((m) => m[0]);
+  const cut = right.search(MARKER);
   const afterWords = [...(cut < 0 ? right : right.slice(0, cut)).matchAll(WORD_RUN)].map(
     (m) => m[0],
   );
@@ -208,10 +263,15 @@ function joined(text: string, hyphen: number, far: number): boolean {
 
 /**
  * The first universal quantifier in `text` that is a claim (SUP-003, §3.2.3), checking each
- * occurrence: one in a hyphenated compound, "every" as a period, or one quoted with its
- * neighbours from a cited excerpt doesn't count.
+ * occurrence: one in a hyphenated compound, "every" as a period, "only" naming a cited list, or
+ * one quoted with its neighbours from a cited excerpt doesn't count.
  */
-function universalClaim(text: string, excerpts: readonly string[]): string | undefined {
+function universalClaim(
+  text: string,
+  code: readonly string[],
+  evidence: readonly Evidence[],
+): string | undefined {
+  const excerpts = evidence.map((e) => e.excerpt);
   for (const word of UNIVERSAL_WORDS) {
     const pattern = new RegExp(`(?<!${WORD})${word}(?!${WORD})`, "giu");
     for (const match of text.matchAll(pattern)) {
@@ -219,6 +279,7 @@ function universalClaim(text: string, excerpts: readonly string[]): string | und
       const end = start + match[0].length;
       if (joined(text, start - 1, start - 2) || joined(text, end, end + 1)) continue;
       if (word === "every" && PERIOD.test(text.slice(end))) continue;
+      if (word === "only" && namesCitedList(text, end, code, evidence)) continue;
       if (quotedFromExcerpt(text, start, end, excerpts)) continue;
       return word;
     }
@@ -269,7 +330,7 @@ interface Tokens {
   readonly paths: readonly string[];
   /** The statement without its inline code and path-like tokens, which SUP-001 checks. */
   readonly rest: string;
-  /** As `rest`, with each removed token marked by `REMOVED` (SUP-003's phrases). */
+  /** As `rest`, with each path-like token marked by `REMOVED` and each inline-code token by `CODE`. */
   readonly masked: string;
 }
 
@@ -278,12 +339,16 @@ function tokenize(statement: string): Tokens {
   const paths: string[] = [];
   const rest: string[] = [];
   const masked: string[] = [];
-  for (const token of statement.replace(INLINE_CODE, ` ${REMOVED} `).split(/\s+/)) {
-    const bare = token === REMOVED ? undefined : barePathToken(token);
+  // A marker character written in the statement itself would stand for a token; it is a space.
+  for (const token of statement
+    .replace(MARKERS, " ")
+    .replace(INLINE_CODE, ` ${CODE} `)
+    .split(/\s+/)) {
+    const bare = token === CODE ? undefined : barePathToken(token);
     if (bare !== undefined) {
       paths.push(bare);
       masked.push(REMOVED);
-    } else if (token === REMOVED) masked.push(REMOVED);
+    } else if (token === CODE) masked.push(CODE);
     else {
       rest.push(token);
       masked.push(token);
@@ -320,7 +385,7 @@ export function checkSupport(finding: SupportedFinding, context: SupportContext)
 
   // SUP-003: samples support "some", not "all".
   if (finding.mode === "descriptive" && evidence.every((e) => e.basis === "code_observation")) {
-    const word = universalClaim(masked, excerpts);
+    const word = universalClaim(masked, code, evidence);
     if (word !== undefined)
       return failure("SUP-003", `universal quantifier "${word}" from code observations only`);
   }
