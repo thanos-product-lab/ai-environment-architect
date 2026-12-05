@@ -200,7 +200,7 @@ Observations, for calibration once all three repositories have run. No calibrati
 - Priced from reported usage, summed: $1.7295
 - Tokens reported, summed: 343952
 - Console spend limit: 20 USD, set on 01 Dec 2026
-- Console spend for this run: 1.82 USD
+- Console spend for this run: 1.75 USD
 
 ### Across saved runs
 
@@ -225,4 +225,4 @@ Calibration candidates, now that all three development repositories have run. No
 - **Additions instead of revisions.** On an existing `CLAUDE.md`, all five accepted recommendations are additions; so was the rejected `r4`. `r2` states the egress rules in a new paragraph after B-31, although its rationale says B-28's "Follow that file's header" is what's lacking. Prompt candidate: prefer `revise` when new guidance elaborates or corrects an existing block.
 - **Partial duplication.** `r5` repeats the three check commands B-3 already lists, adding where they come from in `CONTRIBUTING.md` and CI. No rule compares a recommendation with the destination's existing blocks: `DUP-004` drops only a recommendation identical to another one.
 - **Cost.** Analyse (131k input tokens) and expansion (141k) were $1.36 of the $1.73 priced. The case for caching is strongest here. Estimates ran about 1.6 times the actual cost.
-- **Console spend.** The Console's 1.82 USD is 0.09 above the priced $1.7295. Its per-day view shows that it includes the kutt regenerate re-run's 0.07, which leaves about 1.75 for this run.
+- **Console spend.** The Console showed 1.82 USD, 0.09 above the priced $1.7295. Its per-day view shows that this includes the kutt regenerate re-run's 0.07, so this run's spend is recorded as 1.75.
