@@ -241,14 +241,17 @@ class Recorder {
       const { value } = item;
       const citations = proposed[item.index]?.citations ?? [];
       const failedCitations: FailedCitation[] = [];
-      const kept: (ReturnType<typeof correctionOf> | undefined)[] = [];
+      const kept: EvidenceMark[] = [];
       citations.forEach((citation, index) => {
         const events = this.#events.get(`${item.key}/citations/${index}`) ?? [];
         const rejectedBy = [
           ...new Set(events.filter((e) => e.outcome === "rejected").map((e) => e.rule)),
         ];
         if (rejectedBy.length > 0) failedCitations.push({ ...citation, rejectedBy });
-        else kept.push(correctionOf(events));
+        else {
+          const correction = correctionOf(events);
+          kept.push(correction === undefined ? {} : { correction });
+        }
       });
       if (
         value.evidence === undefined ||
@@ -269,7 +272,7 @@ class Recorder {
           : ranges.correctedCitations.length - ranges.originalCitations.length;
       if (evidence.length !== kept.length + added)
         throw new Error(`${item.key}: evidence and citations differ`);
-      for (let i = 0; i < added; i++) kept.push(undefined);
+      for (let i = 0; i < added; i++) kept.push({ added: { rule: "SUP-R01" } });
       const evidenceIds = evidence.map((e, i) => appendEvidence(log, snapshotId, e, kept[i]).id);
       const finding = log.start({
         type: "finding",
@@ -402,13 +405,20 @@ function correctionOf(events: readonly ValidationEvent[]) {
     | undefined;
 }
 
+/** What code records on a `lines` Evidence record besides the citation: a CIT-R01 range correction, or that SUP-R01 added it (DM §6.2). */
+interface EvidenceMark {
+  readonly correction?: { readonly originalLines: string; readonly correctedLines: string };
+  readonly added?: { readonly rule: "SUP-R01" };
+}
+
 function appendEvidence(
   log: SessionLog,
   snapshotId: string,
   evidence: Evidence | EntryEvidence,
-  correction?: { readonly originalLines: string; readonly correctedLines: string },
+  mark: EvidenceMark = {},
 ): RecordOf<"evidence"> {
   if (evidence.kind === "entry") return log.append({ type: "evidence", snapshotId, ...evidence });
+  const { correction, added } = mark;
   return log.append({
     type: "evidence",
     snapshotId,
@@ -417,5 +427,6 @@ function appendEvidence(
       correction === undefined
         ? undefined
         : { originalLines: correction.originalLines, correctedLines: correction.correctedLines },
+    added: added === undefined ? undefined : { rule: added.rule },
   });
 }

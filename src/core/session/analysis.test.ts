@@ -953,6 +953,41 @@ describe("SUP-R01 corrected findings are recorded (IMPL §3.2.3, §4.5)", () => 
       { lineStart: 1, lineEnd: 1 },
     ]);
     expect(evidence[1]).not.toHaveProperty("correction");
+    // Code added it: the record says so and by which rule (DM §6.2). The model's own has no mark.
+    expect(evidence[1]).toMatchObject({ added: { rule: "SUP-R01" } });
+    expect(evidence[0]).not.toHaveProperty("added");
+    // It saves and loads in format 2, as the CIT-R01 correction does.
+    const file: SessionFile = {
+      format: SESSION_FORMAT,
+      schemaVersion: SESSION_SCHEMA_VERSION,
+      writtenBy: "0.1.0",
+      session: {
+        id: "ses_0001",
+        createdAt: "2026-11-01T10:15:00.000Z",
+        productVersion: "0.1.0",
+        adapter: "claude-code" as const,
+        outputScope: ["root CLAUDE.md"] as ["root CLAUDE.md"],
+        repository: { name: "fixture", root: "/tmp/fixture" },
+        targetPath: "CLAUDE.md" as const,
+      },
+      records: [...log.records],
+    };
+    const parsed = sessionFile.parse(JSON.parse(serialiseSession(file)));
+    expect(ofType(parsed.records, "evidence").at(-1)).toMatchObject({ added: { rule: "SUP-R01" } });
+    const both = { ...evidence[1], correction: { originalLines: "1-1", correctedLines: "2-2" } };
+    const refused = sessionFile.safeParse({
+      ...file,
+      records: [...log.records.slice(0, -1), both],
+    });
+    expect(JSON.stringify(refused.error?.issues)).toContain(
+      "an added citation has no corrected range",
+    );
+    const long = { ...evidence[1], lineEnd: 2 };
+    const tooLong = sessionFile.safeParse({
+      ...file,
+      records: [...log.records.slice(0, -1), long],
+    });
+    expect(JSON.stringify(tooLong.error?.issues)).toContain("an added citation is one line");
     expect(ofType(records, "finding")[0]).toMatchObject({
       evidenceIds: [expect.any(String), expect.any(String)],
     });

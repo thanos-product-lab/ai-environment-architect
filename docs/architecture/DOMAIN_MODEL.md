@@ -2,7 +2,7 @@
 
 **AI Environment Architect · AI Product Studio**  
 **Date:** 5 December 2026  
-**Version:** 0.38 — consolidated specification  
+**Version:** 0.39 — consolidated specification  
 **Status:** Proposed specification for the first implementation slice. Not implemented code.
 
 **Supersedes:** the earlier Data Model and Review Decisions v0.1 and Domain Model v0.2 design drafts, which are not kept in this repository. This is the single authoritative domain model.
@@ -10,6 +10,10 @@
 **Authorities:** [Product Thesis](../product/PRODUCT_THESIS.md) v0.1, [Product Evaluation Requirements](../product/EVALUATION_REQUIREMENTS.md) (5 October 2026), [ADR 0001: Standalone TypeScript CLI](../decisions/0001-standalone-typescript-cli.md) (5 October 2026). The evaluation requirements are a product-facing document outside the frozen evaluation materials; their export requirements are adopted directly in §14.
 
 **Companion:** [Implementation Specification](IMPLEMENTATION_SPEC.md).
+
+### Changes from v0.38
+
+- **An added citation is marked (§6.2).** Evidence that code added under `SUP-R01` records `added`, with the rule, as a corrected range records `correction`. The review and the export show it as added by code. The field is optional, so sessions saved before it still load (IMPL §4.9). It is one line and never has a `correction`. The table now also lists `correction?`, which code already recorded for a `CIT-R01` correction.
 
 ### Changes from v0.37
 
@@ -322,6 +326,8 @@ A reference to specific captured content.
 | `path`, `fileHash` | `lines` and `entry` only. Must match a `read` or `listed_only` entry in the snapshot |
 | `pathGlob`, `unenteredDirectories` | `absence_check` only: the glob after path normalisation, and the directories capture didn't enter that it could reach: shown ones in path order, then withheld ones by hash, in hash order |
 | `lineStart`, `lineEnd` | `lines` only. Validated at capture time |
+| `correction?` | `lines` only. Set when code corrected the cited range: the original and corrected lines (`CIT-R01`, [`IMPLEMENTATION_SPEC.md`](IMPLEMENTATION_SPEC.md) §3.2.2) |
+| `added?` | `lines` only. Set when code added the citation, not the model: `{ rule }`, the rule that added it (`SUP-R01`, [`IMPLEMENTATION_SPEC.md`](IMPLEMENTATION_SPEC.md) §3.2.3). The review and the export show it as added by code. Always one line, and never set with `correction` |
 | `excerpt` | `lines` only. The cited lines: at most 40, provisionally, and never truncated, so a citation of a longer range is rejected ([`IMPLEMENTATION_SPEC.md`](IMPLEMENTATION_SPEC.md) §3.2.2, `CIT-010`) |
 | `basis` | `documentation`, `code_observation`, `existing_guidance` (§6.4). `entry` and `absence_check` evidence is always `code_observation`, because it only observes the file list ([`IMPLEMENTATION_SPEC.md`](IMPLEMENTATION_SPEC.md) §3.2.4) |
 

@@ -549,21 +549,30 @@ const snapshotId = recordId("snapshot");
 const lineRangeText = z.string().regex(/^[1-9][0-9]*-[1-9][0-9]*$/);
 
 export const evidenceRecord = z.union([
-  z.strictObject({
-    ...envelope("evidence"),
-    snapshotId,
-    kind: z.literal("lines"),
-    path: z.string(),
-    fileHash: hash,
-    lineStart: lineNumber,
-    lineEnd: lineNumber,
-    excerpt: z.string(),
-    basis,
-    /** A `CIT-R01` correction records both ranges (DM §6.2). */
-    correction: z
-      .strictObject({ originalLines: lineRangeText, correctedLines: lineRangeText })
-      .optional(),
-  }),
+  z
+    .strictObject({
+      ...envelope("evidence"),
+      snapshotId,
+      kind: z.literal("lines"),
+      path: z.string(),
+      fileHash: hash,
+      lineStart: lineNumber,
+      lineEnd: lineNumber,
+      excerpt: z.string(),
+      basis,
+      /** A `CIT-R01` correction records both ranges (DM §6.2). */
+      correction: z
+        .strictObject({ originalLines: lineRangeText, correctedLines: lineRangeText })
+        .optional(),
+      /** A citation code added, not the model, and the rule that added it (DM §6.2). */
+      added: z.strictObject({ rule: z.literal("SUP-R01") }).optional(),
+    })
+    .refine((r) => r.added === undefined || r.correction === undefined, {
+      message: "an added citation has no corrected range",
+    })
+    .refine((r) => r.added === undefined || r.lineStart === r.lineEnd, {
+      message: "an added citation is one line",
+    }),
   z.strictObject({
     ...envelope("evidence"),
     snapshotId,

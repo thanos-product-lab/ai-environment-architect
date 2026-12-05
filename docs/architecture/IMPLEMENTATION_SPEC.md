@@ -2,8 +2,12 @@
 
 **AI Environment Architect · AI Product Studio**  
 **Date:** 5 December 2026  
-**Version:** 0.90  
+**Version:** 0.91  
 **Status:** Proposed specification. Sections 1–4 are proposed.
+
+### Changes from v0.90
+
+- **Citations code added are marked (§3.2.3, §2.5, §4.10; [`DOMAIN_MODEL.md`](DOMAIN_MODEL.md) §6.2 v0.39).** Calibration round 1, change 4c. An Evidence record that `SUP-R01` created records `added: { rule: "SUP-R01" }`, as a `CIT-R01` correction records its ranges. The findings screen's evidence view and the export show it as added by code. No new session format: the field is optional, so `schemaVersion` stays 2 and every saved session still loads; as in v0.70, a reader older than v0.91 refuses a session holding it at its record check. What is accepted doesn't change, so the validator stays `validate/0.31.0`.
 
 ### Changes from v0.89
 
@@ -1392,7 +1396,7 @@ Gaps  (2)
 
 - Basis labels are always words: **documented**, **observed**, **existing guidance**, **your decision**.
 - Symbols: `●` finding, `▲` conflict, `○` gap or not inspected. Each is paired with its group name, so colour and symbol are never the only signal.
-- `e` shows the cited excerpts with paths and line numbers.
+- `e` shows the cited excerpts with paths and line numbers. An excerpt whose Evidence records `added` is labelled "added by code", with the rule; one whose range was corrected shows the original and corrected lines.
 - `w` records a **correction**: the developer says what is wrong in a short note. It becomes a `developer_correction` decision. The finding is kept, marked "corrected by you", and is not used to support recommendations.
 
 ### 2.6 Clarify
@@ -1758,7 +1762,7 @@ They apply to each finding's `statement`, using the evidence of its accepted cit
 - **When it corrects.** Every such token must occur exactly once. If any occurs more than once, or nowhere in the cited items' sent lines (including when it occurs only in an item the finding doesn't cite), nothing is added, and `SUP-001` rejects the finding as before, with the same detail.
 - **What it adds.** For each token, a citation of the line where it occurs, after the finding's own citations, in the order the tokens appear in the statement. Two tokens on one line give one citation. The citation names the item whose sent lines hold the occurrence; when two items hold the same line, it names the first of them in the finding's citation order. Its lines are that one line (`N-N`), and its quote is the whole line as sent. Code creates it, so `CIT-001` to `CIT-010` don't check it, and no per-item limit counts it. It gets Evidence like any accepted citation (§3.2.2), with the item's basis, so the developer sees the token in an excerpt at review.
 - **What is recorded.** One event on the finding: `rule: "SUP-R01"`, `outcome: "corrected"`, a fixed detail, and `original: { originalCitations, correctedCitations }`, each a list of `{ item, lines }`. `originalCitations` are the finding's accepted citations as `SUP-R01` found them, after any `CIT-R01` correction. `correctedCitations` are those followed by the added ones. The correction is recorded even when a later support rule rejects the finding.
-- **After it.** `SUP-001` to `SUP-004` then run on the corrected finding and see the added evidence. `SUP-001` passes, because each token is now in a cited excerpt. A `SUP-R01` event isn't a `CIT-R01` event, so it doesn't count towards the corrected-citation rate. It does make the finding a corrected item in the call's counts. Because the later rules read every excerpt, an added line can also decide them: a directive on it can satisfy `SUP-004`, and an added last line of a file can end a cited list for `SUP-003`. That is accepted: the line holds a token the statement names, and the developer sees it at review. The Evidence record of an added citation has no mark that code chose it; the event on the call holds the citations before and after.
+- **After it.** `SUP-001` to `SUP-004` then run on the corrected finding and see the added evidence. `SUP-001` passes, because each token is now in a cited excerpt. A `SUP-R01` event isn't a `CIT-R01` event, so it doesn't count towards the corrected-citation rate. It does make the finding a corrected item in the call's counts. Because the later rules read every excerpt, an added line can also decide them: a directive on it can satisfy `SUP-004`, and an added last line of a file can end a cited list for `SUP-003`. That is accepted: the line holds a token the statement names, and the developer sees it at review. Its Evidence record records `added: { rule: "SUP-R01" }`, and the review and the export show it as added by code ([`DOMAIN_MODEL.md`](DOMAIN_MODEL.md) §6.2); the event on the call holds the citations before and after.
 
 **Tokens.** An inline-code token is the text between a pair of backticks, pairing from the left, so two adjacent backticks are an empty token; a last unpaired backtick is plain text. A path-like token is a whitespace-separated word, after removing any leading `(`, `"` or `'` and any trailing `.,;:!?)"'`, that contains `/` and whose last segment ends in a file extension: a dot and 1–10 ASCII letters or digits (§3.4). A URL ending in a file extension is path-like. A token appears in an excerpt when it is an exact, case-sensitive substring of any cited excerpt. It is a listed path when, after the path normalisation of §1.11, it equals a listed entry or a directory containing entries, ignoring one trailing `/`, and is not itself withheld; a directory whose only entries are withheld is listed, because its own name is not.
 
@@ -2978,7 +2982,7 @@ inputs/, responses/    only with --include-inputs
 |---|---|---|
 | `identity` | Identity | Session ID, `createdAt`, `completedAt`, `productVersion` (creating and last writing), `adapter`, `outputScope` |
 | `inputs` | Inputs | Each snapshot: ID, `capturedAt`, `git` as recorded (unknown states with reasons), scope, exclusions, ignore rules, stability, file list with hashes; initial destination state and hash, with its Guidance Blocks; each `generation_config`; for each call, the requested and returned model, `apiVersion`, prompt, schema, validator and detector versions and hashes, budget, input manifest (§1.13) and alias table (§3.2.1) |
-| `reasoningEvidence` | Reasoning evidence | Findings of every kind and status, failed and corrected ones included, with uncertainty, basis, coverage, `droppedCitations` and `failedCitations`; evidence references (excerpts only if included), `absence_check` evidence included; conflicts with every revision; content notices; questions with every revision and status, with `unreachedReason`; decisions including superseded ones and corrections; `failed_item` records; validation events and counts per call |
+| `reasoningEvidence` | Reasoning evidence | Findings of every kind and status, failed and corrected ones included, with uncertainty, basis, coverage, `droppedCitations` and `failedCitations`; evidence references (excerpts only if included), each with its `correction` or `added` mark, `absence_check` evidence included; conflicts with every revision; content notices; questions with every revision and status, with `unreachedReason`; decisions including superseded ones and corrections; `failed_item` records; validation events and counts per call |
 | `review` | Review | Every recommendation revision, with its status (`valid`, `failed_validation` with `rejectedBy`, `invalidated` with its reason), developer edits (`producedBy: developer_edit`); held-back entries and no-change reasons; selection history, `rejected` selections included; reviews |
 | `outputs` | Outputs | The final diff, artifact revisions with state, applied file list (the destination path and its hash after apply, or empty), the final configuration hash, and the unresolved gaps, conflicts and questions (open, skipped, unreached) |
 | `measurements` | Measurements | Elapsed time (created to completed, unknown while in progress); generation time, the sum of call durations; active effort with its method (`awaiting_user_intervals`), as a value or a lower bound (§4.6), and the correction; tokens and cost per call and in total, with `costBasis` and the price table's version and date |
@@ -3003,6 +3007,7 @@ A `failed` session's failure details come from the `error` fields of its failed 
 ### 4.11 Verification
 
 - Every record type round-trips: write, load, and derive the same current state; the bytes are identical when nothing changed, and keys are in bytewise order.
+- An Evidence record `SUP-R01` added records `added: { rule: "SUP-R01" }` and saves and loads in format 2; one the model cited has no `added`.
 - A session interrupted after any write (simulated by stopping before each rename) loads as either the previous or the next state, never a mix, and resume continues from it.
 - Corrupted files are rejected with the check that failed: truncated JSON, an unknown field, a duplicate ID, a gap in `seq`, a revision that doesn't supersede the one before, a dangling record or lineage reference, a reference to a later record, a record superseded twice, a reference to a failed record, a missing or altered content file, a block hash that doesn't match, an outcome that isn't on the last state, an apply attempt without a matching approved review.
 - An older and a newer `schemaVersion` are each refused with their message; nothing is written.
