@@ -812,7 +812,7 @@ describe("word lists (IMPL §3.2.3)", () => {
     }).toEqual({
       sup004Directives: ["keep", "use … to"],
       listPrepositions: ["on"],
-      version: "validate/0.31.0",
+      version: "validate/0.32.0",
       periodUnits: [
         "ms",
         "milliseconds",
@@ -1090,6 +1090,59 @@ describe("SUP-R01 anchoring correction (IMPL §3.2.3)", () => {
     const result = run(cited("`getJson` is called 3 times.", cite("T5-001", 4)));
     expect(result).toMatchObject({ kind: "reject", rule: "SUP-002" });
     expect(result.events.map((e) => e.rule)).toEqual(["SUP-R01"]);
+  });
+
+  const ownItem = (path: string, lines: readonly string[], basis: Basis): CitableItem => ({
+    ...item(path, lines),
+    basis,
+  });
+  const checkWith = (
+    found: CitableItem,
+    alias: string,
+    statement: string,
+    line: number,
+    mode: "descriptive" | "prescriptive",
+  ) => {
+    const run0 = found.sent[0] as { first: number; lines: readonly string[] };
+    const text = run0.lines[line - 1] as string;
+    return supportCheck<Cited, SupportContext & { items: ReadonlyMap<string, CitableItem> }>()(
+      {
+        statement,
+        mode,
+        citations: [{ item: alias, lines: `${line}-${line}`, quote: text }],
+        evidence: [{ ...ev(text, found.basis, found.path), lineStart: line, lineEnd: line }],
+      },
+      { ...context, items: new Map([[alias, found]]) },
+      { localKeys: new Set() },
+    );
+  };
+
+  it("SUP-004 judges only the model's own citations: an added line's directive doesn't count", () => {
+    const guide = ownItem(
+      "docs/guide.md",
+      ["## Packages", "The repository is a workspace.", "You must use `pnpm` for every install."],
+      "documentation",
+    );
+    const result = checkWith(guide, "T2-001", "Installs go through `pnpm`.", 2, "prescriptive");
+    expect(result).toMatchObject({ kind: "reject", rule: "SUP-004" });
+    expect(result.events.map((e) => e.rule)).toEqual(["SUP-R01"]);
+    // With the directive line cited by the model itself, it passes.
+    expect(checkWith(guide, "T2-001", "Installs go through `pnpm`.", 3, "prescriptive").kind).toBe(
+      "accept",
+    );
+  });
+
+  it("SUP-003 judges only the model's own citations: an added line can't supply a quoted phrase", () => {
+    const code = ownItem(
+      "src/retry.ts",
+      ["export const retries = 3;", "// withRetry says that all calls retry once"],
+      "code_observation",
+    );
+    const statement = "For `withRetry`, the comment says that all calls retry once.";
+    const result = checkWith(code, "T5-003", statement, 1, "descriptive");
+    expect(result).toMatchObject({ kind: "reject", rule: "SUP-003" });
+    expect(result.events.map((e) => e.rule)).toEqual(["SUP-R01"]);
+    expect(checkWith(code, "T5-003", statement, 2, "descriptive").kind).toBe("accept");
   });
 
   it("SUP-R01 never matches a token holding a line break", () => {

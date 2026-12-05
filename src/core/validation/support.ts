@@ -492,9 +492,21 @@ function tokenize(statement: string): Tokens {
   return { code, paths, ordered, rest: rest.join(" "), masked: masked.join(" ") };
 }
 
-export function checkSupport(finding: SupportedFinding, context: SupportInput): SupportResult {
+/**
+ * SUP-001 to SUP-004 on one finding. `own` is how many of its Evidence entries come from the
+ * model's citations, the rest being added by SUP-R01: SUP-003 and SUP-004 judge only those.
+ * The default counts all of them as the model's, so a caller holding a corrected finding must pass
+ * it. Added lines come from items the finding already cites, so the set of bases is unchanged.
+ */
+export function checkSupport(
+  finding: SupportedFinding,
+  context: SupportInput,
+  own: number = finding.evidence?.length ?? 0,
+): SupportResult {
   const evidence = finding.evidence;
   if (evidence === undefined) throw new Error("support checks run after citations");
+  // The model's own citations; an added line can't supply directive language or a phrase.
+  const cited = evidence.slice(0, own);
   const excerpts = evidence.map((e) => e.excerpt);
   const { code, paths, rest, masked } = tokenize(finding.statement);
 
@@ -518,13 +530,13 @@ export function checkSupport(finding: SupportedFinding, context: SupportInput): 
     if (containsWord(rest, word)) return failure("SUP-002", `counted quantity "${word}"`);
 
   // SUP-003: samples support "some", not "all".
-  if (finding.mode === "descriptive" && evidence.every((e) => e.basis === "code_observation")) {
+  if (finding.mode === "descriptive" && cited.every((e) => e.basis === "code_observation")) {
     const endsFile = (e: Evidence) =>
       [...(context.items?.values() ?? [])].some(
         (item) =>
           item.path === e.path && item.snapshotHash === e.fileHash && item.totalLines === e.lineEnd,
       );
-    const word = universalClaim(masked, code, evidence, endsFile);
+    const word = universalClaim(masked, code, cited, endsFile);
     if (word !== undefined)
       return failure("SUP-003", `universal quantifier "${word}" from code observations only`);
   }
@@ -532,7 +544,7 @@ export function checkSupport(finding: SupportedFinding, context: SupportInput): 
   // SUP-004: a prescriptive finding needs a documented or configured directive.
   if (
     finding.mode === "prescriptive" &&
-    !evidence.some((e) => PRESCRIPTIVE_BASES.has(e.basis) && hasSupportDirective(e.excerpt))
+    !cited.some((e) => PRESCRIPTIVE_BASES.has(e.basis) && hasSupportDirective(e.excerpt))
   )
     return failure(
       "SUP-004",
@@ -658,7 +670,7 @@ export function supportCheck<
     const correction = anchoringCorrection(value, context);
     const finding = correction?.value ?? value;
     const events = correction === undefined ? [] : [correction.event];
-    const result = checkSupport(finding, context);
+    const result = checkSupport(finding, context, value.evidence?.length ?? 0);
     return result.ok ? accept(finding, ...events) : reject(result.rule, result.detail, ...events);
   };
 }
