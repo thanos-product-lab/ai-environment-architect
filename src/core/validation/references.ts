@@ -6,7 +6,7 @@ import { barePathToken, stripTokenPunctuation } from "./support.js";
 // rejected recommendation, under-detection lets an unchecked reference into the developer's file.
 
 /** Changes whenever what the detector finds changes, including any of the lists below. */
-export const DETECTOR_VERSION = "references/1.3.0";
+export const DETECTOR_VERSION = "references/1.4.0";
 
 /** Words that start a command in code, each matched as a whole word, case-insensitively. */
 export const RUNNERS = [
@@ -194,6 +194,35 @@ function isKnownFile(token: string): boolean {
   return dot > 0 && !last.includes("*") && EXTENSIONS.has(last.slice(dot + 1));
 }
 
+/** Whether `a` and `b` are at most one edit apart: one code point inserted, removed or replaced. */
+function withinOneEdit(a: string, b: string): boolean {
+  const x = [...a];
+  const y = [...b];
+  if (Math.abs(x.length - y.length) > 1) return false;
+  const [short, long] = x.length <= y.length ? [x, y] : [y, x];
+  let i = 0;
+  while (i < short.length && short[i] === long[i]) i++;
+  if (i === short.length) return true;
+  // At the first difference: replace one (same length), or insert one into the shorter.
+  const skip = short.length === long.length ? 1 : 0;
+  return short.slice(i + skip).join("") === long.slice(i + 1).join("");
+}
+
+/**
+ * Whether a span with no `/`, path-like only as a known file, is a path (1.4.0): it names a
+ * snapshot entry, or is within one edit of a snapshot name or a name's last segment. Without
+ * the snapshot's names it is, as before.
+ */
+function isNearSnapshot(span: string, names: ReadonlySet<string>): boolean {
+  if (names.size === 0 || names.has(span)) return true;
+  for (const name of names) {
+    if (withinOneEdit(span, name)) return true;
+    const last = name.slice(name.lastIndexOf("/") + 1);
+    if (last !== name && withinOneEdit(span, last)) return true;
+  }
+  return false;
+}
+
 /**
  * Classifies an inline code span, or a fenced line, after trimming it (§3.4). `names` are the
  * snapshot's entries and the directories that hold them, any status; fenced lines pass none.
@@ -208,7 +237,10 @@ export function classifySpan(
     if (WHITESPACE.test(text)) return "command";
     return isPathLike(text, names) ? "path" : "command";
   }
-  return isPathLike(text, names) ? "path" : "identifier";
+  if (!isPathLike(text, names)) return "identifier";
+  // A known file name with no `/` outside the snapshot, and no near miss of one (1.4.0).
+  if (!text.includes("/") && !isNearSnapshot(text, names)) return "identifier";
+  return "path";
 }
 
 /** The contents of a text's inline code spans, untrimmed, paired from the left (§3.2.3). */

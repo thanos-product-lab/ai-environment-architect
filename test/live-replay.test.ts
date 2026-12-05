@@ -241,6 +241,25 @@ describe("replaying every completed call of every committed run (IMPL §3.8.1)",
           ],
         },
         {
+          seq: 139,
+          cause:
+            "references/1.4.0 reads `claude-execution-output.json` as an identifier; r4 still names `/tmp/claude-execution-output.json`, a path it doesn't declare",
+          events: [
+            {
+              from: event(
+                "r4",
+                "REF-001",
+                'a path or command in the content is not declared: path "claude-execution-output.json"',
+              ),
+              to: event(
+                "r4",
+                "REF-001",
+                'a path or command in the content is not declared: path "/tmp/claude-execution-output.json"',
+              ),
+            },
+          ],
+        },
+        {
           seq: 100,
           cause:
             "SUP-003 doesn't count a quantifier quoted from a cited excerpt, so f2 passes and the revision it replaces F-34 with does too (validate/0.25.0)",
@@ -270,8 +289,8 @@ describe("replaying every completed call of every committed run (IMPL §3.8.1)",
     },
   ];
 
-  it("runs under validate/0.28.0", () => {
-    expect(VALIDATOR_VERSION).toBe("validate/0.28.0");
+  it("runs under validate/0.29.0", () => {
+    expect(VALIDATOR_VERSION).toBe("validate/0.29.0");
   });
 
   for (const { name, dir, calls: count, differences, notes } of RUNS)
@@ -680,7 +699,7 @@ describe("the kutt run's calls 3–5 (IMPL §3.8.1)", () => {
 });
 
 describe("the live-replay report (IMPL §3.8.1)", () => {
-  it("shows ofetch's r1–r3, rejected under references/1.2.0 and accepted under 1.3.0", () => {
+  it("shows ofetch's r1–r3, rejected under references/1.2.0 and accepted since 1.3.0", () => {
     const run = replayRun(OFETCH, { first: 4, last: 4 });
     const [call] = run.calls;
     expect(
@@ -691,7 +710,7 @@ describe("the live-replay report (IMPL §3.8.1)", () => {
       ["r3", ["REF-001 rejected"], []],
     ]);
     const report = renderReport([run]);
-    expect(report).toContain("detector:  recorded references/1.2.0, replayed references/1.3.0");
+    expect(report).toContain("detector:  recorded references/1.2.0, replayed references/1.4.0");
     expect(report).toContain("REF-001 rejected             recorded   3  replayed   0  *");
     expect(report).toContain("    r1: REF-001 rejected → accepted");
     expect(report).toContain("Summary across 1 run");

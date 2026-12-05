@@ -1,0 +1,32 @@
+{
+  "content": "Edit `pakage.json`, `index.tsx` and `guide.mdx`, not `src/new.ts`.\n",
+  "expect": {
+    "references": [
+      {
+        "kind": "path",
+        "value": "pakage.json"
+      },
+      {
+        "kind": "path",
+        "value": "index.tsx"
+      },
+      {
+        "kind": "path",
+        "value": "guide.mdx"
+      },
+      {
+        "kind": "path",
+        "value": "src/new.ts"
+      }
+    ],
+    "identifiers": []
+  },
+  "listed": {
+    "pakage.json": false,
+    "index.tsx": false,
+    "guide.mdx": false,
+    "src/new.ts": false
+  },
+  "section": "IMPL §3.4",
+  "note": "references/1.4.0 near misses: `pakage.json` is one edit from the `package.json` entry, `index.tsx` and `guide.mdx` one edit from the last segments `index.ts` and `guide.md`. They stay paths, which REF-002 rejects as unlisted. A span with a `/` stays a path whatever its distance."
+}

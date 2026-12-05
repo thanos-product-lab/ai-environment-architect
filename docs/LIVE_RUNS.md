@@ -317,3 +317,18 @@ Replay of calls 1–5 of the three runs: `SUP-004` rejections went from 2 to 0. 
 Target 2: no `SUP-003` or `SUP-004` rejection is left in the three runs.
 
 Checked by hand: `f3` and `f13` accepted. `f3`'s reason ("package scripts resolve through PR-supplied files") is on its cited line 58 of `docs/security.md`. `f13`'s "the default client is `better-sqlite3`" is on its cited line 112, in the Default column of the `DB_CLIENT` row.
+
+#### Change 3 · inline-code file names outside the snapshot (`references/1.4.0`, `validate/0.29.0`)
+
+IMPL §3.4 (v0.88). An inline code span with no `/`, path-like only as a known file, is an identifier when it names no snapshot entry and is more than one edit from every snapshot name and every name's last segment. `REF-005` then checks it against the support, instead of `REF-001` requiring it to be declared. A near miss stays a path and still fails. For example, `pakage.json` next to `package.json`, or `execution-file.js` next to `base-action/src/execution-file.ts`. It changes what is accepted, so the validator version increases too.
+
+Replay of calls 1–5 of the three runs: no outcome changed. Expected: claude-code-action recommend `r4` newly accepted. Actual: `r4` is still rejected by `REF-001`, with a different detail.
+- Under 1.3.0 the undeclared path was `claude-execution-output.json`. Under 1.4.0 that span is an identifier, so the detail names the next undeclared path, `/tmp/claude-execution-output.json`, from "The `/tmp/claude-execution-output.json` location stated in `base-action/CLAUDE.md` is out of date."
+- That span holds a `/`, so it is a path under every detector version. The 1.3.0 detail named only the first undeclared path.
+- Accepting `r4` would need another rule, such as an absolute path outside the repository being an identifier. It isn't part of this change.
+
+Four detector fixtures changed deliberately: `tsconfig.json`, `pytest.ini`, `GNUmakefile`, `Dockerfile`, `LICENSE`, the lockfiles and `.eslintrc.json` are identifiers where the fixture snapshot lacks them. A recommendation that names such a file in inline code now needs it in a supporting excerpt (`REF-005`), not a declared path that `REF-002` would reject as unlisted.
+
+Known misses, recorded in IMPL §3.9:
+- A file the repository doesn't have, such as `CONTRIBUTING.md`, passes when a supporting excerpt mentions it. The detector can't tell it from a run-time file.
+- The rule is for inline code only. The same name in plain text is still a path.

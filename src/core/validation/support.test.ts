@@ -787,7 +787,7 @@ describe("word lists (IMPL §3.2.3)", () => {
     }).toEqual({
       sup004Directives: ["keep", "use … to"],
       listPrepositions: ["on"],
-      version: "validate/0.28.0",
+      version: "validate/0.29.0",
       periodUnits: [
         "ms",
         "milliseconds",

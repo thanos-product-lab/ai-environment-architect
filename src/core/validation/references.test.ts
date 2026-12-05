@@ -15,8 +15,8 @@ const ref = (kind: "path" | "command", value: string, match = value) => ({ kind,
 const id = (value: string, match = value) => ({ value, match });
 
 describe("detector version and lists", () => {
-  it("is references/1.3.0", () => {
-    expect(DETECTOR_VERSION).toBe("references/1.3.0");
+  it("is references/1.4.0", () => {
+    expect(DETECTOR_VERSION).toBe("references/1.4.0");
   });
 
   it("has the runners, extensions and file names of §3.4", () => {
@@ -139,6 +139,59 @@ describe("classifySpan", () => {
       expect(classifySpan(span, names)).not.toBe("path");
     },
   );
+});
+
+describe("classifySpan: file names outside the snapshot (1.4.0)", () => {
+  // From the claude-code-action run ses_fa6c4629 (recommend r4): `claude-execution-output.json`,
+  // a file the code writes at run time, failed REF-001 as an undeclared path.
+  const snapshot = new Set([
+    "base-action",
+    "base-action/CLAUDE.md",
+    "base-action/src",
+    "base-action/src/execution-file.ts",
+    "package.json",
+    "Makefile",
+  ]);
+
+  it.each([["claude-execution-output.json"], ["report.md"], ["tsconfig.base.json"]])(
+    "%j is an identifier when no snapshot name is within one edit",
+    (span) => {
+      expect(classifySpan(span, snapshot)).toBe("identifier");
+    },
+  );
+
+  it.each([
+    ["pakage.json"],
+    ["package.jsonc"],
+    ["Package.json"],
+    ["ackage.json"],
+    ["CLAUDE.mdx"],
+    ["execution-file.js"],
+    ["CLAUDE.md"],
+  ])("%j stays a path within one edit of a snapshot name, or naming a last segment", (span) => {
+    expect(classifySpan(span, snapshot)).toBe("path");
+  });
+
+  it("keeps a span with a `/`, a snapshot name, and every span without a snapshot, as before", () => {
+    expect(classifySpan("out/claude-execution-output.json", snapshot)).toBe("path");
+    expect(classifySpan("package.json", snapshot)).toBe("path");
+    expect(classifySpan("claude-execution-output.json")).toBe("path");
+  });
+
+  it("leaves a span starting with `./` a path", () => {
+    expect(classifySpan("./claude-execution-output.json", snapshot)).toBe("path");
+  });
+
+  it("finds no path in r4's content but its declared ones", () => {
+    const content =
+      "The base action writes its execution log, `claude-execution-output.json`, under `RUNNER_TEMP` (see `base-action/src/execution-file.ts`).";
+    const detection = detectReferences(content, { names: snapshot });
+    expect(detection.references.map((r) => r.match)).toEqual(["base-action/src/execution-file.ts"]);
+    expect(detection.identifiers.map((i) => i.match)).toEqual([
+      "claude-execution-output.json",
+      "RUNNER_TEMP",
+    ]);
+  });
 });
 
 describe("detectReferences", () => {

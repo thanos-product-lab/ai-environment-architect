@@ -1,0 +1,12 @@
+{
+  "content": "The action writes `claude-execution-output.json` and `report.md` at run time.\n",
+  "expect": {
+    "references": [],
+    "identifiers": [
+      "claude-execution-output.json",
+      "report.md"
+    ]
+  },
+  "section": "IMPL §3.4",
+  "note": "references/1.4.0, from the claude-code-action run ses_fa6c4629 (r4): an inline code span with no `/` that is a known file only by its extension, names no snapshot entry and is more than one edit from every snapshot name is an identifier, checked by REF-005."
+}
