@@ -421,3 +421,15 @@ DM §6.2 (v0.39), IMPL v0.91. An Evidence record that `SUP-R01` created records 
 #### Change 4d · `SUP-003` and `SUP-004` judge only the model's citations (`validate/0.32.0`)
 
 IMPL §3.2.3 (v0.92). An added citation still anchors a token for `SUP-001` and holds numbers for `SUP-002`. It can't supply directive language for `SUP-004`, or a quoted phrase, a cited list or a basis for `SUP-003`. Replay of the three runs: unchanged. None of the three corrected findings depended on its added line for `SUP-003` or `SUP-004`.
+
+#### Change 3b · outside paths are identifiers (`references/1.5.0`, `validate/0.33.0`)
+
+IMPL §3.4 (v0.93). An inline code span starting with `/` or `~/`, after trimming, is an outside path. It is an identifier, never checked against the snapshot, and `REF-005` accepts it only where a supporting excerpt or decision holds it as written. In bare text such a path stays a path.
+
+Expected replay: claude-code-action recommend `r4` accepted. Actual replay: as expected. `REF-001` rejections in the recommend calls went from 2 to 1, and nothing else changed. Newly accepted, to check by hand:
+
+1. **claude-code-action, recommend (seq 139), `r4`:** "The base action writes its execution log, `claude-execution-output.json`, under `RUNNER_TEMP` (see `base-action/src/execution-file.ts`), and returns no path when `RUNNER_TEMP` is unset. The `/tmp/claude-execution-output.json` location stated in `base-action/CLAUDE.md` is out of date."
+   - `claude-execution-output.json` has been an identifier since 1.4.0.
+   - `/tmp/claude-execution-output.json` is now an outside path. `REF-005` finds it in F-22's excerpt.
+
+One synthetic fixture changed meaning. `/src/a.ts` used to be an unlisted path that `REF-001`/`REF-002` rejected. It is now an outside path that `REF-005` rejects unless support holds `/src/a.ts` as written. It still fails closed.
