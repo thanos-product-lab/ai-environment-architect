@@ -205,3 +205,24 @@ Observations, for calibration once all three repositories have run. No calibrati
 ### Across saved runs
 
 - Call 2 ran in 3 of 3 saved sessions where it is known whether it was needed.
+
+### Observations
+
+Worked as intended:
+
+- **Derived conflict resolution, live.** Call 4 was sent `C-1 [resolved · D-1]` next to `Q-1 [answered · D-1]` (IMPL v0.82).
+- **A "no" decision.** D-4, which made pinning `ANTHROPIC_MODEL` a local choice rather than a rule, produced no guidance. The topics blocked by the skipped Q-3 and the unreached Q-6, Q-7 and Q-8 were held back, one each.
+- **Regenerate.** Correcting D-3 (`type` over `interface`) to "preference only" sent only `r1` for reconsideration, as `R-1`, and call 5 returned `drop`. Call 5 numbers the decisions afresh, so there the correcting decision is D-4 and Q-5's is D-3. All four held-back topics are still current after it.
+- **`REV-001` kept the egress gap.** The expansion's `replace` of the gap that `.github/egress-firewall.yaml`'s header wasn't read was refused because its replacement, `f2`, failed `SUP-003`, so the gap was kept. On ofetch, a `withdraw` lost a gap in the same situation.
+
+Calibration candidates, now that all three development repositories have run. No calibration item is changed for them yet.
+
+- **`SUP-001`.** It rejected 12 of the 45 items proposed in calls 1–2, all of them call 1 findings. Across the three repositories: 10 of 37, 14 of 42 and 12 of 45, 36 of 124, about 29%. These counts, like the earlier entries', are of every proposed item (findings, gaps, absence claims, conflicts, expansion requests and revisions), not of findings alone.
+- **`SUP-001` cost a conflict again.** `c2`, the root `CLAUDE.md` saying integration tests live in another repository against `base-action/CLAUDE.md` and CI running them here, failed `CONF-001` because its member `f20` failed `SUP-001`. That contradiction with existing guidance was the natural target for a `revise`. Second case, after ofetch's `ufo`.
+- **`SUP-003` on a quoted "only".** Expansion `f2` was rejected for "only" as a universal claim from code, but "only" is inside its own cited quote from `.github/egress-firewall.yaml` ("Add a host only when a workflow step needs it…"). A clear false positive. It also kept the egress gap, so Q-2 asked about a header the tool had already read.
+- **`SUP-004`, "keep".** `f3` cites "Keep such commands self-contained…" from `docs/security.md`, but "keep" isn't recognised as directive. Second case, after kutt's "use".
+- **`REF-001` on `claude-execution-output.json`.** An inline-code file name with an extension, no `/`, and not a snapshot entry, so it was taken as an undeclared path. This cost `r4`, the only recommendation from the resolved conflict. Same family as kutt's `Node.js`, but in inline code rather than plain text. Any fix has to keep a mistyped real path failing.
+- **Additions instead of revisions.** On an existing `CLAUDE.md`, all five accepted recommendations are additions; so was the rejected `r4`. `r2` states the egress rules in a new paragraph after B-31, although its rationale says B-28's "Follow that file's header" is what's lacking. Prompt candidate: prefer `revise` when new guidance elaborates or corrects an existing block.
+- **Partial duplication.** `r5` repeats the three check commands B-3 already lists, adding where they come from in `CONTRIBUTING.md` and CI. No rule compares a recommendation with the destination's existing blocks: `DUP-004` drops only a recommendation identical to another one.
+- **Cost.** Analyse (131k input tokens) and expansion (141k) were $1.36 of the $1.73 priced. The case for caching is strongest here. Estimates ran about 1.6 times the actual cost.
+- **Console spend.** The Console's 1.82 USD is 0.09 above the priced $1.7295. Its per-day view shows that it includes the kutt regenerate re-run's 0.07, which leaves about 1.75 for this run.
