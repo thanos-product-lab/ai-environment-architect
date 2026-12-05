@@ -1,0 +1,20 @@
+{
+  "finding": {
+    "statement": "The package is ESM-only and uses type-only imports.",
+    "mode": "descriptive",
+    "evidence": [
+      {
+        "path": "package.json",
+        "basis": "code_observation",
+        "excerpt": "\"type\": \"module\","
+      }
+    ]
+  },
+  "expect": {
+    "outcome": "accepted",
+    "rule": null
+  },
+  "section": "IMPL §3.2.3",
+  "nearMissOf": "SUP-003",
+  "note": "'only' joined by a hyphen is part of a compound, not a quantifier."
+}

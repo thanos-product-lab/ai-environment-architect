@@ -1,0 +1,19 @@
+{
+  "finding": {
+    "statement": "The package is ESM-only and publishes only the dist folder.",
+    "mode": "descriptive",
+    "evidence": [
+      {
+        "path": "package.json",
+        "basis": "code_observation",
+        "excerpt": "\"files\": [\"dist\"],"
+      }
+    ]
+  },
+  "expect": {
+    "outcome": "rejected",
+    "rule": "SUP-003"
+  },
+  "section": "IMPL §3.2.3",
+  "note": "The compound doesn't count, but the second 'only' stands alone and is rejected."
+}

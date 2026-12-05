@@ -1,0 +1,19 @@
+{
+  "finding": {
+    "statement": "Every handler returns JSON.",
+    "mode": "descriptive",
+    "evidence": [
+      {
+        "path": "src/api.ts",
+        "basis": "code_observation",
+        "excerpt": "return json(body);"
+      }
+    ]
+  },
+  "expect": {
+    "outcome": "rejected",
+    "rule": "SUP-003"
+  },
+  "section": "IMPL §3.2.3",
+  "note": "'every' with no number and unit of time is a quantifier."
+}

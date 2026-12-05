@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   type CallReplay,
   changedItems,
+  type DownstreamNote,
   downstreamNotes,
   type LoadedRun,
   loadRun,
@@ -83,12 +84,29 @@ describe("replaying every completed call of every committed run (IMPL §3.8.1)",
     dir: string;
     calls: number;
     differences: readonly Difference[];
+    /** Call 2's notes on the listed call-1 changes: what it was sent, not simulated. */
+    notes: readonly DownstreamNote[];
   }[] = [
     {
       name: "ofetch",
       dir: OFETCH,
       calls: 4,
+      notes: [{ key: "f5", kind: "not_sent" }],
       differences: [
+        {
+          seq: 18,
+          cause: "SUP-003 doesn't count a quantifier in a hyphenated compound (validate/0.25.0)",
+          events: [
+            {
+              from: event(
+                "f5",
+                "SUP-003",
+                'universal quantifier "only" from code observations only',
+              ),
+              to: null,
+            },
+          ],
+        },
         {
           seq: 99,
           cause: "references/1.3.0 finds a snapshot file named in inline code (IMPL v0.70)",
@@ -113,7 +131,23 @@ describe("replaying every completed call of every committed run (IMPL §3.8.1)",
       name: "kutt",
       dir: KUTT,
       calls: 5,
+      notes: [{ key: "f11", kind: "not_sent" }],
       differences: [
+        {
+          seq: 14,
+          cause:
+            "SUP-003 reads every with a number and a unit of time as a period (validate/0.25.0)",
+          events: [
+            {
+              from: event(
+                "f11",
+                "SUP-003",
+                'universal quantifier "every" from code observations only',
+              ),
+              to: null,
+            },
+          ],
+        },
         {
           seq: 103,
           cause: "REF-001 and REF-003 details name the value (IMPL v0.75)",
@@ -142,14 +176,47 @@ describe("replaying every completed call of every committed run (IMPL §3.8.1)",
         },
       ],
     },
-    { name: "claude-code-action", dir: CLAUDE_CODE_ACTION, calls: 5, differences: [] },
+    {
+      name: "claude-code-action",
+      dir: CLAUDE_CODE_ACTION,
+      calls: 5,
+      notes: [],
+      differences: [
+        {
+          seq: 100,
+          cause:
+            "SUP-003 doesn't count a quantifier quoted from a cited excerpt, so f2 passes and the revision it replaces F-34 with does too (validate/0.25.0)",
+          events: [
+            {
+              from: event(
+                "f2",
+                "SUP-003",
+                'universal quantifier "only" from code observations only',
+              ),
+              to: null,
+            },
+            {
+              from: {
+                ...event(
+                  "revisions/2",
+                  "REV-001",
+                  "the replacement for F-34 did not pass validation",
+                ),
+                stage: "cross_item",
+              },
+              to: null,
+            },
+          ],
+        },
+      ],
+    },
   ];
 
-  it("runs under validate/0.24.0", () => {
-    expect(VALIDATOR_VERSION).toBe("validate/0.24.0");
+  it("runs under validate/0.25.0", () => {
+    expect(VALIDATOR_VERSION).toBe("validate/0.25.0");
   });
 
-  for (const { name, dir, calls: count, differences } of RUNS)
+  for (const { name, dir, calls: count, differences, notes } of RUNS)
     describe(name, () => {
       const calls = replayed(dir, 1, 5);
 
@@ -178,8 +245,28 @@ describe("replaying every completed call of every committed run (IMPL §3.8.1)",
             call.recorded.correctedCitationRate,
           );
           expect(call.changes, call.purpose).toEqual([]);
-          expect(call.notes, call.purpose).toEqual([]);
         }
+      });
+
+      it("reports each listed outcome change, with a finding's citations", () => {
+        for (const call of calls) {
+          const removed = differences
+            .filter((d) => d.seq === call.seq)
+            .flatMap((d) => d.events.filter((e) => e.to === null).map((e) => e.from));
+          expect(
+            call.changes.map((c) => [c.key, c.before, c.after]),
+            `${call.purpose} ${call.seq}`,
+          ).toEqual(removed.map((e) => [e.itemKey, [`${e.rule} ${e.outcome}`], []]));
+          for (const change of call.changes.filter((c) => c.collection === "findings"))
+            expect(change.citations.length, change.key).toBeGreaterThan(0);
+        }
+      });
+
+      it("gives call 2's notes on the listed call-1 changes, and none elsewhere", () => {
+        for (const call of calls)
+          expect(call.notes, call.purpose).toEqual(
+            call.purpose === "analyse_expansion" ? notes : [],
+          );
       });
     });
 
@@ -206,7 +293,8 @@ describe("replaying every completed call of every committed run (IMPL §3.8.1)",
       "SUP-004": 1,
     });
     expect(one?.replayed.counts.relabelled).toBe(4);
-    expect(two?.replayed.counts.rejectedByRule).toEqual({ "REV-001": 1, "SUP-003": 1 });
+    expect(two?.recorded.counts.rejectedByRule).toEqual({ "REV-001": 1, "SUP-003": 1 });
+    expect(two?.replayed.counts.rejectedByRule).toEqual({});
   });
 
   it("reproduces the kutt run's CIT-R01 correction of f3", () => {
@@ -448,6 +536,8 @@ describe("outcome changes and their effect on call 2 (IMPL §3.8.1)", () => {
   const changes = changedItems(one.recorded.events, events, one.response);
 
   it("names each item whose outcome changed, with its rules before and after and its statement", () => {
+    expect(changes.find((c) => c.key === "f20")?.citations.length).toBeGreaterThan(0);
+    expect(changes.find((c) => c.key === "f20")?.citations[0]).toMatch(/^[TE]\d?-\d+ \d+-\d+: "/);
     expect(changes.map((c) => [c.key, c.before, c.after])).toEqual([
       ["f20", ["SUP-001 rejected"], []],
       ["c1", [], ["CONF-001 rejected"]],

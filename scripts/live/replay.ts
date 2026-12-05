@@ -295,6 +295,8 @@ export interface ItemChange {
   readonly rejectedBefore: boolean;
   readonly rejectedAfter: boolean;
   readonly statement: string | undefined;
+  /** The item's cited lines as proposed, `<item> <lines>: <quote>`, for checking it by hand. */
+  readonly citations: readonly string[];
   /** The response collection the item is in, when the response names it. */
   readonly collection: string | undefined;
 }
@@ -363,6 +365,17 @@ function responseItems(response: unknown): Map<string, { collection: string; ite
   return items;
 }
 
+function citationsOf(item: unknown): string[] {
+  if (typeof item !== "object" || item === null || !("citations" in item)) return [];
+  const citations = (item as { citations: unknown }).citations;
+  if (!Array.isArray(citations)) return [];
+  return citations.flatMap((c: unknown) => {
+    if (typeof c !== "object" || c === null) return [];
+    const { item, lines, quote } = c as Record<string, unknown>;
+    return [`${String(item)} ${String(lines)}: ${JSON.stringify(quote)}`];
+  });
+}
+
 function statementOf(item: unknown): string | undefined {
   if (typeof item !== "object" || item === null) return undefined;
   const fields = item as Record<string, unknown>;
@@ -409,6 +422,7 @@ export function changedItems(
         rejectedBefore: rejects(recorded, key),
         rejectedAfter: rejects(replayed, key),
         statement: statementOf(found?.item),
+        citations: citationsOf(found?.item),
         collection: found?.collection,
       },
     ];
@@ -1124,6 +1138,7 @@ export function renderReport(runs: readonly RunReplay[]): string {
             ...(change.statement === undefined
               ? []
               : [`      ${JSON.stringify(change.statement)}`]),
+            ...change.citations.map((citation) => `      cites ${citation}`),
           );
       }
       if (call.purpose === "analyse_expansion" && call.notes.length > 0) {

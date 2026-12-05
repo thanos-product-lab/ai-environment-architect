@@ -15,6 +15,7 @@ import {
   distinctSourcesCheck,
   hasDistinctSources,
   NUMBER_WORDS,
+  PERIOD_UNITS,
   QUANTITY_WORDS,
   type SupportContext,
   type SupportedFinding,
@@ -284,6 +285,66 @@ describe("SUP-003 no universal claims from samples", () => {
     expect(rule(finding("Scripts call `npm run all`.", [ev("npm run all")]))).toBe(null);
   });
 
+  it("SUP-003 doesn't count a quantifier in a hyphenated compound", () => {
+    expect(rule(finding("An ESM-only package with type-only imports.", [ev("x")]))).toBe(null);
+    expect(rule(finding("A type‐only import.", [ev("x")]))).toBe(null);
+    expect(rule(finding("Routes are validated--all of them.", [ev("x")]))).toBe("SUP-003");
+    expect(rule(finding("Handlers return -only JSON.", [ev("x")]))).toBe("SUP-003");
+    expect(rule(finding("An ESM-only package that publishes only dist.", [ev("x")]))).toBe(
+      "SUP-003",
+    );
+  });
+
+  it("SUP-003 reads every with a number and a unit of time as a period", () => {
+    expect(rule(finding("The job runs every 30_000 ms.", [ev("setInterval(run, 30_000)")]))).toBe(
+      null,
+    );
+    expect(rule(finding("The job runs every 5 minutes.", [ev("cron('*/5', run) // 5")]))).toBe(
+      null,
+    );
+    expect(rule(finding("The job runs every 1,000 seconds.", [ev("1,000")]))).toBe(null);
+    expect(rule(finding("The job runs every 5s.", [ev("5")]))).toBe(null);
+    expect(rule(finding("The job runs every 5 MS.", [ev("5")]))).toBe(null);
+    expect(rule(finding("The job runs every, 5 ms.", [ev("5")]))).toBe("SUP-003");
+    expect(rule(finding("The job runs every 5 jobs.", [ev("5")]))).toBe("SUP-003");
+    expect(rule(finding("Every job runs.", [ev("x")]))).toBe("SUP-003");
+  });
+
+  it("SUP-003 doesn't count a quantifier quoted, with its neighbours, from a cited excerpt", () => {
+    const excerpt = ev("# Add a host only when a workflow step needs it.");
+    expect(rule(finding("It says to add a host only when a step needs it.", [excerpt]))).toBe(null);
+    expect(rule(finding("Add a HOST only, when a step needs it.", [excerpt]))).toBe(null);
+    expect(rule(finding("Hosts are added only for steps.", [excerpt]))).toBe("SUP-003");
+    expect(rule(finding("Only add a host when needed.", [excerpt]))).toBe("SUP-003");
+  });
+
+  it("SUP-003 needs two neighbours to call a quantifier quoted", () => {
+    expect(rule(finding("All handlers return JSON.", [ev("// register all handlers")]))).toBe(
+      "SUP-003",
+    );
+    expect(rule(finding("All handlers return JSON.", [ev("all handlers return JSON")]))).toBe(null);
+    expect(rule(finding("Handlers return JSON always.", [ev("return JSON always")]))).toBe(null);
+    expect(rule(finding("Only.", [ev("Only.")]))).toBe("SUP-003");
+  });
+
+  it("SUP-003 ends a quoted phrase at inline code or a path", () => {
+    expect(rule(finding("`ofetch` always retries `GET`.", [ev("ofetch always retries GET")]))).toBe(
+      "SUP-003",
+    );
+    expect(rule(finding("`a` never `b`.", [ev("a never b")]))).toBe("SUP-003");
+    expect(rule(finding("It publishes only `dist`.", [ev('it publishes only "dist"')]))).toBe(null);
+    expect(rule(finding("It publishes only `dist`.", [ev('publishes only "dist"')]))).toBe(
+      "SUP-003",
+    );
+  });
+
+  it("SUP-003 rejects when any occurrence is left", () => {
+    const excerpt = ev("# Add a host only when a workflow step needs it.");
+    expect(rule(finding("Add a host only when needed; it is only read by CI.", [excerpt]))).toBe(
+      "SUP-003",
+    );
+  });
+
   it("SUP-003 runs after SUP-002", () => {
     expect(rule(finding("All 4 handlers return JSON.", [ev("return json(body);")]))).toBe(
       "SUP-002",
@@ -508,8 +569,33 @@ describe("word lists (IMPL §3.2.3)", () => {
       universal: UNIVERSAL_WORDS,
       numbers: NUMBER_WORDS,
       quantities: QUANTITY_WORDS,
+      periodUnits: PERIOD_UNITS,
     }).toEqual({
-      version: "validate/0.24.0",
+      version: "validate/0.25.0",
+      periodUnits: [
+        "ms",
+        "milliseconds",
+        "millisecond",
+        "s",
+        "sec",
+        "seconds",
+        "second",
+        "min",
+        "minutes",
+        "minute",
+        "h",
+        "hr",
+        "hours",
+        "hour",
+        "days",
+        "day",
+        "weeks",
+        "week",
+        "months",
+        "month",
+        "years",
+        "year",
+      ],
       directive: ["must", "should", "always", "never", "do not", "don't", "required", "prefer"],
       universal: ["all", "every", "always", "never", "none", "only"],
       numbers: [

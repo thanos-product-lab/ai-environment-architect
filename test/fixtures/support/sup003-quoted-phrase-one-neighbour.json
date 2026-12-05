@@ -1,0 +1,12 @@
+{
+  "finding": {
+    "statement": "All handlers return JSON.",
+    "mode": "descriptive",
+    "evidence": [
+      { "path": "src/routes.ts", "basis": "code_observation", "excerpt": "// register all handlers\nrouter.use(handlers);" }
+    ]
+  },
+  "expect": { "outcome": "rejected", "rule": "SUP-003" },
+  "section": "IMPL §3.2.3",
+  "note": "'all handlers' occurs in the excerpt, but at the start of the statement the phrase needs two words after it ('All handlers return'), which the excerpt doesn't hold."
+}

@@ -2,8 +2,12 @@
 
 **AI Environment Architect · AI Product Studio**  
 **Date:** 5 December 2026  
-**Version:** 0.83  
+**Version:** 0.84  
 **Status:** Proposed specification. Sections 1–4 are proposed.
+
+### Changes from v0.83
+
+- **`SUP-003` reads compounds, periods and quoted phrases (§3.2.3), `validate/0.25.0`.** Calibration round 1, change 1 (`docs/LIVE_RUNS.md`). Three kinds of quantifier no longer count: one inside a hyphenated compound (ofetch's "ESM-only" and "type-only"), *every* with a number and a unit of time (kutt's "every 30_000 ms"), and one quoted from a cited excerpt with two neighbouring words (claude-code-action's "add a host only when a workflow step needs it"). The check is on the cited excerpt, which code holds, not on the model's quote, which the excerpt contains. What is accepted changes, so the validator version increases. The replay report (§3.8.1) also shows each changed finding's citations, and the contract test lists the three outcome changes.
 
 ### Changes from v0.82
 
@@ -1727,6 +1731,10 @@ They apply to each finding's `statement`, using the evidence of its accepted cit
 
 - `SUP-002`, numbers: each run of Unicode decimal digits (`Nd`) must occur in a cited excerpt as a whole run, not inside a longer one, so `500` isn't found in `5000`. Digits match as written: `５` (fullwidth) is not `5`. Spelled numbers (*two* to *twelve*, *dozen*, *dozens*, *hundred*, *hundreds*, *thousand*, *thousands*) are allowed when a cited excerpt holds the same word. *One* is not on the list, because it is too often a pronoun.
 - `SUP-002`, quantities, always rejected: *most, many, several, few, numerous, majority, minority, half, mostly, usually, often, typically, frequently, rarely, seldom, multiple*.
+- `SUP-003`, uses that aren't universal claims. Each occurrence of a quantifier is checked on its own, and the finding is rejected if any occurrence is left. Three kinds don't count:
+  - **In a compound.** A quantifier joined to a word by a hyphen (`-` or `‐`, U+2010), with a letter, digit or underscore on the hyphen's other side, as in *ESM-only* or *type-only*. A hyphen with no word beyond it, as in *validated--all*, is a dash.
+  - **A period.** *Every* followed by whitespace, a number and a unit of time, as in *every 30_000 ms*, *every 5 minutes* or *every 5s*. The number is a run of digits, which `_`, `,` or `.` may split, and whitespace before the unit is optional. The unit is one of *ms, millisecond(s), s, sec, second(s), min, minute(s), h, hr, hour(s), day(s), week(s), month(s), year(s)*, matched case-insensitively.
+  - **Quoted from the evidence.** The quantifier and its neighbouring words in the statement occur in one of the finding's cited excerpts, in that order and separated only by characters that aren't letters, digits or underscores. The neighbours are the word before the quantifier and the word after it. When one side has no word, they are the two nearest words on the other side. Fewer than two neighbours means the quantifier isn't quoted. An inline-code or path-like token ends a side, so a neighbour is always the statement's own word, never a word on the far side of a removed token. An example is *the header says to add a host only when a step needs it*, citing "Add a host only when a step needs it". The words match whole and case-insensitively. A word here is a run of letters, digits and underscores.
 - `SUP-004`: *do not* matches with spaces or tabs between the words, and *don't* with `'` or `’`. *Use … instead* matches when the word *use* is followed by the word *instead* on the same excerpt line.
 
 Event details name the rule's list entry, such as `counted quantity "most"`, never text from the statement.
@@ -2474,14 +2482,14 @@ A call that didn't complete, or whose request or response wasn't retained, isn't
 
 - the validator and detector versions, recorded and replayed;
 - the events by rule and outcome (rejected, corrected or relabelled), recorded and replayed. These count sub-item events too, so a dropped citation's rule appears even though the recorded `rejectedByRule` counts only items;
-- every item whose outcome changed, with its key, its outcome before and after, and its statement. That is a finding's or gap's statement, an absence claim's glob, a conflict's description, a revision's or request's reason, or a recommendation's content;
+- every item whose outcome changed, with its key, its outcome before and after, and its statement. That is a finding's or gap's statement, an absence claim's glob, a conflict's description, a revision's or request's reason, or a recommendation's content. A finding's proposed citations follow, each with its item, lines and quote, so a newly accepted item can be checked by hand;
 - for call 2, the notes above.
 
 A summary adds up the events by rule and outcome across all the runs and calls given, so one command shows a change's effect on every saved run.
 
 **Older validators.** Only the current validator can run. A call recorded under an older version is compared under the current one against a stored expected result. That result is its recorded events, with any differences listed in the test, each with its cause: a recorded event that is replaced by another, or that is gone. Calls 1–2 of the ofetch run (`validate/0.18.0`) and of the kutt run (`validate/0.20.0`) reproduce their recorded events exactly under `validate/0.24.0`. Two later calls differ, and both differences are listed. In ofetch's call 4, `r1`–`r3` no longer fail `REF-001`, because `references/1.3.0` finds a snapshot file named in inline code (v0.70). In kutt's call 4, the `REF-001` and `REF-003` details now name the value (v0.75).
 
-**The contract test** replays every completed call of every committed run. It expects the stored expected result: every rule, outcome and detail, including each relabelling and `CIT-R01` correction. Where no outcome differs, it also expects the recorded counts and corrected-citation rate. A mismatch is a bug in the rebuild, not a finding. A validator change that changes a recorded outcome lists the difference in the test deliberately, in its own commit (M6, step 5).
+**The contract test** replays every completed call of every committed run. It expects the stored expected result: every rule, outcome and detail, including each relabelling and `CIT-R01` correction. Where no outcome differs, it also expects the recorded counts and corrected-citation rate. A mismatch is a bug in the rebuild, not a finding. A validator change that changes a recorded outcome lists the difference in the test deliberately, in its own commit (M6, step 5), with call 2's notes on it. The calibration changes in `docs/LIVE_RUNS.md` are listed this way.
 
 **Command.** `pnpm live-replay [--calls <first>-<last>] <run-dir>…` replays the calls in the range (default `1-5`) of each run given, and prints the report and the summary. It exits with 1 when a call fails a check, and with 2 on bad usage.
 

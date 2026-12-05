@@ -1,0 +1,20 @@
+{
+  "finding": {
+    "statement": "Expired links are removed every 30_000 ms by the cron job.",
+    "mode": "descriptive",
+    "evidence": [
+      {
+        "path": "server/cron.js",
+        "basis": "code_observation",
+        "excerpt": "setInterval(removeExpired, 30_000);"
+      }
+    ]
+  },
+  "expect": {
+    "outcome": "accepted",
+    "rule": null
+  },
+  "section": "IMPL §3.2.3",
+  "nearMissOf": "SUP-003",
+  "note": "'every 30_000 ms' is a period, and the excerpt holds 30 and 000."
+}

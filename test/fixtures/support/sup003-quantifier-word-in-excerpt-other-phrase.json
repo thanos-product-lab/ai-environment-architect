@@ -1,0 +1,19 @@
+{
+  "finding": {
+    "statement": "Hosts are added only for workflow steps.",
+    "mode": "descriptive",
+    "evidence": [
+      {
+        "path": ".github/egress-firewall.yaml",
+        "basis": "code_observation",
+        "excerpt": "# Add a host only when a workflow step needs it."
+      }
+    ]
+  },
+  "expect": {
+    "outcome": "rejected",
+    "rule": "SUP-003"
+  },
+  "section": "IMPL §3.2.3",
+  "note": "The excerpt holds 'only', but not with the statement's neighbouring words ('added only for')."
+}

@@ -1,0 +1,20 @@
+{
+  "finding": {
+    "statement": "The header says to add a host only when a workflow step needs it.",
+    "mode": "descriptive",
+    "evidence": [
+      {
+        "path": ".github/egress-firewall.yaml",
+        "basis": "code_observation",
+        "excerpt": "# Add a host only when a workflow step needs it, name it in full."
+      }
+    ]
+  },
+  "expect": {
+    "outcome": "accepted",
+    "rule": null
+  },
+  "section": "IMPL §3.2.3",
+  "nearMissOf": "SUP-003",
+  "note": "'host only when' occurs in the cited excerpt, so 'only' is quoted from the evidence."
+}

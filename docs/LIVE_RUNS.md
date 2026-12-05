@@ -252,3 +252,16 @@ Validator changes only, each measured by replaying the three runs above (`pnpm l
 ### Changes
 
 One change at a time, each in its own commit with its own validator version, and with its replay report over all three runs.
+
+#### Change 1 · `SUP-003` compounds, periods and quoted phrases (`validate/0.25.0`)
+
+IMPL §3.2.3 (v0.84). A quantifier no longer counts when it is inside a hyphenated compound, when it is *every* followed by a number and a unit of time, or when it is quoted from a cited excerpt together with its neighbouring words.
+
+Replay of calls 1–5 of the three runs: `SUP-003` rejections went from 5 to 2, and `REV-001` from 1 to 0. Nothing else changed. Newly accepted items, to check by hand:
+
+- **claude-code-action, call 2, `f2`:** "The header of `.github/egress-firewall.yaml` says to add a host only when a workflow step needs it, to name it in full with no `*`, and to say what uses it. The file sets `mode: enforce`." It cites `E-2` lines 1–4 ("Add a host only when a workflow step needs it, name it in full (no '*'), and say what uses it.") and `E-2` line 4 ("mode: enforce").
+- **claude-code-action, call 2, `revisions/2`:** "The header of .github/egress-firewall.yaml was read." This replaces `F-34` with `f2`, and it was rejected only because `f2` was.
+- **kutt, call 1, `f11`:** "Cron jobs in `server/cron.js` (deleting expired links every 30_000 ms) are loaded when `NODE_APP_INSTANCE` is 0, to avoid running them in each cluster instance." It cites `T5-003` lines 20–25 ("if (env.NODE_APP_INSTANCE === 0) {") and `T5-017` lines 4–7 ("query.link.batchRemove(…)"). It wasn't sent to call 2, and replay doesn't simulate that.
+- **ofetch, call 1, `f5`:** "`tsconfig.json` enables `strict`, `verbatimModuleSyntax` and `isolatedDeclarations`; the cited source files use `import type` for type-only imports and annotate exported functions and constants with explicit types." It cites `T3-004` lines 10–15, `T5-002` lines 13–15, `T5-007` line 13 and `T5-005` lines 11–19. It wasn't sent to call 2.
+
+Still rejected, outside this change: ofetch `f1` ("publishes only `dist`") and `f6` ("type-checks only `src` and `test`"). In both, *only* is a free word, and the config excerpt it restates (`"files"` and `"include"`) states the restriction. They count against target 2.

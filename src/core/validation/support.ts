@@ -125,6 +125,107 @@ const USE_INSTEAD = new RegExp(
   "iu",
 );
 
+/** A hyphen joining a quantifier into a compound, as in "ESM-only" (SUP-003). */
+const HYPHEN = /^[-\u2010]$/u;
+/** Units of time after "every <number>", which make it a period (SUP-003). */
+export const PERIOD_UNITS = [
+  "ms",
+  "milliseconds",
+  "millisecond",
+  "s",
+  "sec",
+  "seconds",
+  "second",
+  "min",
+  "minutes",
+  "minute",
+  "h",
+  "hr",
+  "hours",
+  "hour",
+  "days",
+  "day",
+  "weeks",
+  "week",
+  "months",
+  "month",
+  "years",
+  "year",
+] as const;
+const PERIOD = new RegExp(
+  `^\\s+\\p{Nd}+(?:[_,.]\\p{Nd}+)*\\s*(?:${PERIOD_UNITS.join("|")})(?!${WORD})`,
+  "iu",
+);
+const WORD_RUN = /[\p{L}\p{N}_]+/gu;
+const SEPARATOR = "[^\\p{L}\\p{N}_]+";
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** Stands in `masked` for a removed inline-code or path-like token, which ends a phrase. */
+const REMOVED = "\u0000";
+
+/**
+ * Whether the quantifier at `start`–`end` of `text` is quoted from a cited excerpt (SUP-003): the
+ * quantifier with the word before and the word after it, or with two words on its one side when
+ * the other has none, occurs in an excerpt in that order. A removed token ends a side, so its
+ * neighbours are the statement's own words. With fewer than two neighbours it isn't quoted.
+ */
+function quotedFromExcerpt(
+  text: string,
+  start: number,
+  end: number,
+  excerpts: readonly string[],
+): boolean {
+  const left = text.slice(0, start);
+  const right = text.slice(end);
+  const beforeWords = [...left.slice(left.lastIndexOf(REMOVED) + 1).matchAll(WORD_RUN)].map(
+    (m) => m[0],
+  );
+  const cut = right.indexOf(REMOVED);
+  const afterWords = [...(cut < 0 ? right : right.slice(0, cut)).matchAll(WORD_RUN)].map(
+    (m) => m[0],
+  );
+  const quantifier = text.slice(start, end);
+  let words: string[];
+  if (beforeWords.length > 0 && afterWords.length > 0)
+    words = [beforeWords.at(-1) ?? "", quantifier, afterWords[0] ?? ""];
+  else if (beforeWords.length >= 2) words = [...beforeWords.slice(-2), quantifier];
+  else if (afterWords.length >= 2) words = [quantifier, ...afterWords.slice(0, 2)];
+  else return false;
+  const parts = words.map(escapeRegExp);
+  const phrase = new RegExp(`(?<!${WORD})${parts.join(SEPARATOR)}(?!${WORD})`, "iu");
+  return excerpts.some((excerpt) => phrase.test(excerpt));
+}
+
+const WORD_CHAR = new RegExp(`^${WORD}$`, "u");
+
+/** Whether `text[hyphen]` is a hyphen with a word character at `text[far]`: a compound. */
+function joined(text: string, hyphen: number, far: number): boolean {
+  return HYPHEN.test(text[hyphen] ?? "") && WORD_CHAR.test(text[far] ?? "");
+}
+
+/**
+ * The first universal quantifier in `text` that is a claim (SUP-003, §3.2.3), checking each
+ * occurrence: one in a hyphenated compound, "every" as a period, or one quoted with its
+ * neighbours from a cited excerpt doesn't count.
+ */
+function universalClaim(text: string, excerpts: readonly string[]): string | undefined {
+  for (const word of UNIVERSAL_WORDS) {
+    const pattern = new RegExp(`(?<!${WORD})${word}(?!${WORD})`, "giu");
+    for (const match of text.matchAll(pattern)) {
+      const start = match.index;
+      const end = start + match[0].length;
+      if (joined(text, start - 1, start - 2) || joined(text, end, end + 1)) continue;
+      if (word === "every" && PERIOD.test(text.slice(end))) continue;
+      if (quotedFromExcerpt(text, start, end, excerpts)) continue;
+      return word;
+    }
+  }
+  return undefined;
+}
+
 function wordPattern(word: string): RegExp {
   const source = word
     .split(" ")
@@ -168,25 +269,34 @@ interface Tokens {
   readonly paths: readonly string[];
   /** The statement without its inline code and path-like tokens, which SUP-001 checks. */
   readonly rest: string;
+  /** As `rest`, with each removed token marked by `REMOVED` (SUP-003's phrases). */
+  readonly masked: string;
 }
 
 function tokenize(statement: string): Tokens {
   const code = [...statement.matchAll(INLINE_CODE)].map((match) => match[1] ?? "");
   const paths: string[] = [];
   const rest: string[] = [];
-  for (const token of statement.replace(INLINE_CODE, " ").split(/\s+/)) {
-    const bare = barePathToken(token);
-    if (bare !== undefined) paths.push(bare);
-    else rest.push(token);
+  const masked: string[] = [];
+  for (const token of statement.replace(INLINE_CODE, ` ${REMOVED} `).split(/\s+/)) {
+    const bare = token === REMOVED ? undefined : barePathToken(token);
+    if (bare !== undefined) {
+      paths.push(bare);
+      masked.push(REMOVED);
+    } else if (token === REMOVED) masked.push(REMOVED);
+    else {
+      rest.push(token);
+      masked.push(token);
+    }
   }
-  return { code, paths, rest: rest.join(" ") };
+  return { code, paths, rest: rest.join(" "), masked: masked.join(" ") };
 }
 
 export function checkSupport(finding: SupportedFinding, context: SupportContext): SupportResult {
   const evidence = finding.evidence;
   if (evidence === undefined) throw new Error("support checks run after citations");
   const excerpts = evidence.map((e) => e.excerpt);
-  const { code, paths, rest } = tokenize(finding.statement);
+  const { code, paths, rest, masked } = tokenize(finding.statement);
 
   // SUP-001: every inline-code and path-like token is in a cited excerpt or is a listed path.
   const anchored = (token: string): boolean =>
@@ -209,10 +319,11 @@ export function checkSupport(finding: SupportedFinding, context: SupportContext)
     if (containsWord(rest, word)) return failure("SUP-002", `counted quantity "${word}"`);
 
   // SUP-003: samples support "some", not "all".
-  if (finding.mode === "descriptive" && evidence.every((e) => e.basis === "code_observation"))
-    for (const word of UNIVERSAL_WORDS)
-      if (containsWord(rest, word))
-        return failure("SUP-003", `universal quantifier "${word}" from code observations only`);
+  if (finding.mode === "descriptive" && evidence.every((e) => e.basis === "code_observation")) {
+    const word = universalClaim(masked, excerpts);
+    if (word !== undefined)
+      return failure("SUP-003", `universal quantifier "${word}" from code observations only`);
+  }
 
   // SUP-004: a prescriptive finding needs a documented or configured directive.
   if (
