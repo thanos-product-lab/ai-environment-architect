@@ -236,3 +236,19 @@ Other:
 
 - **Cost.** Analyse (131k input tokens) and expansion (141k) were $1.36 of the $1.73 priced. The case for caching is strongest here. Caching is a setting whose effect only a live run shows. Estimates ran about 1.6 times the actual cost.
 - **Console spend.** The Console showed 1.82 USD, 0.09 above the priced $1.7295. Its per-day view shows that this includes the kutt regenerate re-run's 0.07, so this run's spend is recorded as 1.75.
+
+## Calibration round 1 · validator only
+
+Validator changes only, each measured by replaying the three runs above (`pnpm live-replay`, IMPL §3.8.1). No prompt or schema changes. The targets were fixed before anything was measured.
+
+### Targets
+
+1. **`SUP-001` rejects under 10% of the items proposed in calls 1–2 across the three runs.** That means at most 12 of 124. It is now 36 of 124, about 29%: ofetch 10 of 37, kutt 14 of 42, claude-code-action 12 of 45.
+2. **No `SUP-003` or `SUP-004` false positives remain in the fixtures.** Every current rejection by either rule looks false:
+   - `SUP-003`: ofetch `f1` ("ESM-only", "publishes only `dist`"), `f5` ("type-only") and `f6` ("type-checks only `src` and `test`"); kutt `f11` ("every 30_000 ms"); claude-code-action expansion `f2` ("only" inside its quote).
+   - `SUP-004`: kutt `f13` ("use `npm` to install them"); claude-code-action `f3` ("Keep such commands self-contained").
+3. **No item that was correctly rejected becomes accepted.** Every item a change newly accepts is listed with its statement and cited lines, and is checked by hand before the next change.
+
+### Changes
+
+One change at a time, each in its own commit with its own validator version, and with its replay report over all three runs.
