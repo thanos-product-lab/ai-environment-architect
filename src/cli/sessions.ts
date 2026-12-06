@@ -17,7 +17,7 @@ import { recoverInterruptedApply } from "../core/session/apply.js";
 import { recoverInterruptedWork } from "../core/session/calls.js";
 import { SessionLog } from "../core/session/log.js";
 import type { SessionFile, SessionRecord } from "../core/session/records.js";
-import { lastActivity, latestState } from "../core/session/stages.js";
+import { lastActivity, latestState, type Stage } from "../core/session/stages.js";
 import { HeldSession, openSession } from "../core/session/store.js";
 import type { CliDeps } from "./deps.js";
 import { refused, stopped, usageError } from "./exit.js";
@@ -29,6 +29,19 @@ import type { Prompter } from "./prompt.js";
 // recovery. Every command that changes a session goes through `openForChange`.
 
 export const CLI = "aea";
+
+export const STEP_NUMBER: Readonly<Record<Stage, number>> = {
+  inspect: 1,
+  clarify: 2,
+  recommend: 3,
+  review: 4,
+  apply: 5,
+  complete: 5,
+};
+
+/** The line every screen starts with (IMPL §2.1): stage, position and session. */
+export const header = (stage: Stage, sessionId: string) =>
+  `${stage.toUpperCase()} · step ${STEP_NUMBER[stage]} of 5 · session ${sessionId}`;
 
 export interface Storage {
   readonly path: string;

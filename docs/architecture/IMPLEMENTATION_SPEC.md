@@ -2,8 +2,12 @@
 
 **AI Environment Architect · AI Product Studio**  
 **Date:** 6 December 2026  
-**Version:** 0.99  
+**Version:** 0.100  
 **Status:** Proposed specification. Sections 1–4 are proposed.
+
+### Changes from v0.99
+
+- **M7 slice 3, answer, by the developer's direction.** On a terminal, the questions are asked in ranked order, each followed by its scope, narrowed or kept, and its exceptions. Nothing is saved until a summary of the decisions, which can change any answer or discard them all; the decisions, and the prompts' effort intervals, are then saved in one change (§2.6). Skipping records nothing: the question stays open, and `recommend` records every question still open as skipped before call 4, as the live-run tooling did; an answers file's `null` answer does the same (§2.2, §2.6). The session moves to `recommend` after `answer` saves, also with questions left open, and `answer` can still answer them before `recommend`. `answer --correct <question>` makes a correction on a terminal, or the file's `correction` does. A file-driven `answer` records one `file_input` interval (§2.13). The effort intervals of a terminal `answer` are written with the decisions, not as each prompt is shown, so an `answer` that is killed before its summary saves no interval; this departs from §4.6's "written when the prompt is shown". The findings overview (§2.5) is built without the Commands, Structure and Conventions groups, which no record carries (§2.15). Questions keep their ranked order by their first revisions, since an `answered` revision is appended after the others. Each decision's `decidedAt` is when its exceptions were entered, not when the summary saved it. `q` at the scope or exceptions prompt drops that question's answer and goes to the summary. The position within a step ("Question 1 of 2", "Summary, before anything is saved", "What the analysis found:") goes on the line under the header, which a session ID of full length would push past 80 columns. An answers file's exceptions must each be at least one character; the live-run format allowed an empty string, which no recorded file uses.
 
 ### Changes from v0.98
 
@@ -1327,7 +1331,7 @@ The command is `aea`, the `bin` of the package `ai-environment-architect`. Promp
 |---|---|
 | `aea start <repo> [--model <id>] [--effort <level>] [--max-cost-usd <n>]` | Start a session for the repository at `repo`: start checks, data notice, snapshot and the "What we read" summary (§2.3, §2.4). Nothing is sent |
 | `aea status` | Show stage, status, the next command, unresolved items, cost and effort so far. Takes no lock and writes nothing |
-| `aea answer [--answers <file>] [--template]` | Answer the questions, or change an answer (§2.6) |
+| `aea answer [--answers <file>] [--template] [--correct <question>]` | Answer the questions, or change an answer (§2.6) |
 | `aea recommend` | Run the `recommend` call, or a regeneration that is due (§2.7) |
 | `aea review [--selections <file>] [--template]` | Write the review document, take decisions on the recommendations, and propose the file (§2.7, §2.8) |
 | `aea apply --approve <hash>` | Approve and write the proposed file with that exact content hash (§2.9) |
@@ -1351,7 +1355,7 @@ The command is `aea`, the `bin` of the package `ai-environment-architect`. Promp
 | 0 | The step finished. What it recorded is saved |
 | 1 | The step started and stopped: a model call failed, every item failed validation, the budget was reached, freshness blocked the write, apply refused an unsafe destination or an interrupted attempt (DM §11.2), the lock was taken over while the command waited (§2.11), the destination rule (§1.5) or a file changing during capture stopped `start`, a save failed or the session failed its load checks. Everything recorded before the stop is saved, and the message says what the developer can do (§2.12) |
 | 2 | Usage or input: an unknown command or option, a missing argument, an answers or selections file that can't be read or doesn't pass its checks (decisions that exclude each other or can't be combined included), or an interactive step with neither a file nor a TTY. Nothing is recorded, except what the lock and recovery write (§2.11) |
-| 3 | Refused before the step began: no session found, the session is locked, the stage doesn't allow the command, the data notice isn't confirmed, the storage directory is inside the repository, the hash isn't the proposed file's, or nothing is due. Nothing is recorded, except what the lock and recovery write (§2.11) |
+| 3 | Refused before the step began: no session found, the session is locked, the stage doesn't allow the command, the data notice isn't confirmed, the storage directory is inside the repository, the hash isn't the proposed file's, or nothing is due. Nothing is recorded, except what the lock and recovery write (§2.11). One exception: `answer` exits 3 when the developer discards at its summary, or quits when asked which answer to change, and then saves the effort intervals of the prompts already shown, and nothing else (§2.6) |
 
 A command ended by `SIGINT` or `SIGTERM` removes its lock and raises the signal again, so the shell sees the signal (§4.7). `inspect` keeps its own use of 1 and 2 (§2.4).
 
@@ -1362,8 +1366,8 @@ A command ended by `SIGINT` or `SIGTERM` removes its lock and raises the signal 
 | `start <repo>` | `repo` is a directory; the API key variable is set; the data notice is confirmed for this root, on a terminal or earlier (§2.3) | The session header, a `session_state` (`inspect`, `awaiting_user`), the first `generation_config` and the `snapshot` (`appendSnapshot`); `notices.json` when the notice is confirmed. When the destination rule or a changing file stops it, no session is created | 0, 1, 2, 3 (no key, notice not confirmed, storage inside the repository) |
 | `status` | A session | None | 0, 1 (load failure), 3 (no session) |
 | analysis (`continue` at `inspect`) | Stage `inspect`; no file in the snapshot changed since `start` | A `session_state` (`inspect`, `running`); the known-fact findings and the context's deterministic gaps (`recordContextFacts`), once per snapshot; calls 1–3 and their records (§1.2): findings, conflicts, the expansion round, questions, unreached questions; a `session_state` to `clarify`, or to `recommend` when no question is open; after a stop, a `session_state` back to `inspect`, `awaiting_user` | 0, 1, 3 |
-| `answer` | Stage `clarify`, or after call 4 as above. Answering an open question needs stage `clarify`; a correction needs an answered question and no regeneration due (§2.7) | Per answer: the `decision` and the question's `answered` revision (`answerQuestion`); per skip, the `skipped` revision (`skipQuestion`); per correction, the superseding decision (`correctDecision`); effort intervals at each prompt; a `session_state` to `recommend` when no question is left open, or after a correction that makes a regeneration due | 0, 1, 2, 3 |
-| `recommend` | Stage `recommend` with no open question, or after call 4 as above | A `session_state` (`recommend`, `running`); call 4 or 5 and their records: recommendation revisions, `held_back`, `no_change_reason`, invalidations; a `session_state` to `review`, also when nothing was due | 0, 1, 3 (stage) |
+| `answer` | An open question, at stage `clarify`, or `recommend` before call 4 has completed; or, for a correction, an answered question, no regeneration due (§2.7) and no outcome (§2.6) | In one change, after the summary or the file's checks: per answer, the `decision` and the question's `answered` revision (`answerQuestion`); per correction, the superseding decision (`correctDecision`); the effort intervals of the prompts, or one `file_input` interval; a `session_state` to `recommend` (`ready`). A skip records nothing. Discarding at the summary saves only the effort intervals | 0, 1 (as for every command: a failed save, a lost lock, a failed load check), 2 (a file that fails its checks; no file and no TTY), 3 (stage, nothing to answer, a correction already due, discarded) |
+| `recommend` | Stage `recommend`, or after call 4 as above | Before call 4, the `skipped` revision of every question still open (`skipQuestion`); a `session_state` (`recommend`, `running`); call 4 or 5 and their records: recommendation revisions, `held_back`, `no_change_reason`, invalidations; a `session_state` to `review`, also when nothing was due | 0, 1, 3 (stage) |
 | `review` | Stage `review`, or after call 4 as above | `selection`s; an `artifact_revision` when at least one is accepted; a `session_state` to `apply`, or, with none accepted, the outcome `no_change` with stage `complete` and status `completed` (§2.10); effort intervals at each prompt. The review document (§2.8), outside the records | 0, 1, 2 (a file's decisions exclude each other or can't be combined), 3 (stale recommendations, a clash left by a refresh or hand edit, no recommendations to decide) |
 | `apply --approve <hash>` | Stage `apply`; an active artifact revision whose `proposedHash` is `<hash>`; freshness not blocked, and a warning only on a terminal | A `review` `approved` with `contentHash` `<hash>`, unless a usable approval with that hash exists; `apply_attempt` revisions; after a `succeeded` attempt, the outcome `applied` with stage `complete` and status `completed` | 0, 1 (blocked, unsafe destination, interrupted attempt, or the write failed), 3 (wrong hash, warning without a TTY) |
 | `delete <session-id>` | The session directory exists; confirmed on a terminal, `[y/N]`, defaulting to no | None: the whole directory is removed, even for a session that fails the load checks | 0, 1 (the lock was taken over at the prompt; nothing is removed), 3 (not confirmed, no TTY, locked) |
@@ -1442,7 +1446,9 @@ To see every file and the reason for each: aea inspect <repo> --list
 A grouped overview, printed at the end of analysis and at the start of `answer` on a terminal:
 
 ```text
-INSPECT · findings
+INSPECT · step 1 of 5 · session ses_01J…
+
+What the analysis found:
 
 Commands  (found in manifests, not run)
   ● pnpm test         package.json:12
@@ -1471,43 +1477,56 @@ Gaps  (2)
 
 ### 2.6 Clarify
 
-`answer` takes the answers on a terminal, or from an answers file.
+`answer` takes the answers on a terminal, or from an answers file. It is allowed at stage `clarify`, and at stage `recommend` before call 4 has completed, while a question is open; and, for a correction (below), at any stage from `clarify` on while the session has no outcome.
 
-**On a terminal.** Questions are asked one at a time, up to the question budget:
+**On a terminal.** The open questions are asked one at a time, in the order call 3 ranked them (the order recorded):
 
 ```text
-CLARIFY · step 2 of 5 · question 1 of 4 · session ses_01J…
+CLARIFY · step 2 of 5 · session ses_01J…
+Question 1 of 2
 
 How should new frontend code make API requests?
 
 Why we're asking: your existing CLAUDE.md, your architecture doc and
-the code disagree (see conflict above).
+the code disagree.
+Applies to: the whole repository
 
   1  Always use the generated client in packages/api-client
-  2  Use the generated client, with exceptions (you'll describe them)
-  3  Direct fetch is fine
-  4  Something else (type your answer)
+  2  Direct fetch is fine
 
-  [1-4] Answer   [s] Skip   [q] Save and quit
+Type a number, or your own answer.
+  [s] Skip   [q] Save and quit
+>
 ```
 
-- Options are suggestions. Choosing one, or typing an answer, leads to a **confirmation** of the decision as it will be recorded:
+- Options are suggestions. A number takes that option's words as the decision; any other text of more than one character is the developer's own answer.
+- Then the scope, defaulting to the question's: `Applies to: the whole repository. Press Enter to keep it, or type the paths it applies to, separated by commas:`. Each path is relative to the root, with no `..`, and inside the question's scope: equal to or under one of its paths, when it has paths. A path outside it is refused and the prompt asked again.
+- Then the exceptions: `Exceptions, one per line (an empty line ends them):`.
+- **Skip** (`s`) records nothing: the question stays open, and `recommend` records every question still open as skipped before call 4 (DM §8.1), as the live-run tooling did. The output says so: "Recommendations that depend on this will be held back."
+- **Save and quit** (`q`) at any prompt goes to the summary with the decisions taken so far; the questions not reached stay open.
+- **The summary** comes before anything is saved. It lists each question with its decision, scope and exceptions, or "Skipped":
 
 ```text
-Record this decision?
+CLARIFY · step 2 of 5 · session ses_01J…
+Summary, before anything is saved
 
-  "New frontend code uses the generated client in packages/api-client,
-   except for streaming requests."
-  Applies to: the whole repository
+  1  How should new frontend code make API requests?
+     "Always use the generated client in packages/api-client"
+     Applies to: the whole repository
+     Except: streaming requests
+  2  Do the tests also run in CI?
+     Skipped: recommendations that depend on it will be held back.
 
-  [y] Record   [t] Type it differently   [p] Change scope   [b] Back
+  [y] Save   [1-2] Change an answer   [x] Discard
+>
 ```
 
-- **Skip** leaves the question unresolved. The output says so: "Recommendations that depend on this will be held back."
-- Each answer is recorded and saved before the next question is shown.
+  `y` (or `q`) records every decision through `answerQuestion` and saves them in one change, with the prompts' effort intervals (§2.13), then moves the session to stage `recommend`, also when questions are left open: `answer` can be run again to answer them before `recommend`. A number asks that question again, then shows the summary again. `x` records no decision, saves only the effort intervals, and exits with 3. An empty line asks again.
 - With no open question, `answer` on a terminal lists the answered questions and asks which answer to change, by number; the new answer is a correction (below).
 
-**From a file.** `answer --answers <file>` reads the answers format, which was the live-run format and is now public. `answer --template` prints a file with every open question and an empty answer, and records nothing.
+**Corrections.** `answer --correct <question>` changes an earlier answer: `<question>` is the question's ID, or its number in the order the questions were asked. On a terminal it shows the question and the current decision, then asks as above, with the current decision's scope as the default, and shows a one-entry summary before saving. From a file, the correction is the file's `correction` (below). The question must have a current decision. A correction is recorded through `correctDecision`, as a superseding decision, and moves the session to stage `recommend` (`ready`) unless it is there already. Once call 4 has completed, `recommend` runs the regeneration it makes due (§2.7, §3.3.6); `status` names `aea recommend` as the next command. While a correction is due, another is refused (exit 3).
+
+**From a file.** `answer --answers <file>` reads the answers format, which was the live-run format and is now public. `answer --template` prints a file with every open question and an empty answer, takes no lock and records nothing.
 
 ```json
 {
@@ -1526,12 +1545,14 @@ Record this decision?
 ```
 
 - `sessionId` is the session ID; another one is refused. The loader also accepts `runId`, the live-run format's name, as an old alias, so recorded `answers.json` files still load; a file with both is refused. `prompt`, `reason` and `options` are copies for the reader, and aren't read.
-- A question still open is answered with `answer` (through `answerQuestion`) or, when `answer` is `null`, skipped (through `skipQuestion`). Every open question must be listed: a missing one is refused, so a file never leaves a question open by accident.
+- A question still open is answered with `answer` (through `answerQuestion`). An answer left `null` records nothing: the question stays open, and `recommend` records it as skipped, as Skip does on a terminal. Every open question must be listed, so a file never leaves a question out by accident.
 - An entry for a question that is no longer open is not applied, and the output lists it as already recorded. An earlier answer is changed only through `correction`.
-- `correction`, when set, is a new answer to a question answered before this command ran, recorded through `correctDecision`. It returns the session to stage `recommend`, so that `recommend` runs the regeneration it triggers (§3.3.6).
-- The whole file is checked first: its shape (strict, as for model output), the session, every question ID, every open question listed, and the correction's question answered. Any failure exits with 2 and records nothing, naming the entry and the reason. Then each answer is recorded and saved in turn, as on a terminal.
+- `correction`, when set, is `{ "questionId": …, "statement": …, "scope": …, "exceptions": [] }`: a new answer to a question answered before this command ran, recorded as on a terminal.
+- The whole file is checked before anything is written: its shape (strict, as for model output), the session, every question ID known and listed once, every open question listed, each scope inside its question's scope, and the correction's question answered and no correction already due. Any failure exits with 2, records nothing, and names every problem, each with its entry. Then the answers and the correction are recorded in one change, with one effort interval whose `leftAt` is unknown with the reason `file_input` (§2.13), and the session moves to stage `recommend` as on a terminal.
 
-When no question is open any more, the remaining questions beyond the budget are already `unreached` (§3.3.4), and `answer` appends a `session_state` to stage `recommend`. Before it, a summary lists recorded decisions and skipped questions.
+**Without a terminal and without `--answers`,** `answer` exits with 2: "`answer` needs a terminal, or the answers in a file: `aea answer --answers <file>`. `aea answer --template` prints one to fill in."
+
+The questions beyond the budget are already `unreached` (§3.3.4).
 
 ### 2.7 Recommendations
 
@@ -1790,6 +1811,7 @@ Every prompt that waits for the developer records an effort interval ([`DOMAIN_M
 - **Not in v0.1.0** (MILESTONES, "Deferred past v0.1.0"): editing a recommendation's wording (the developer rejects it instead); correcting the effort total by hand; `purge-inputs` (deleting the session removes retained exchanges too).
 - **Also left out of v0.1.0, accepted by the developer** (MILESTONES, "Deferred past v0.1.0"): marking a finding as wrong (`w`, a `developer_correction` decision, §4.5), and taking it back (`unmarkFinding`); adding paths or exclusions before analysis (`a`, `x`); refreshing a session's analysis after the repository changed (core has no refresh step; a blocked apply means a new session); resuming an analysis that stopped after call 1 completed and before call 3 was sent (§2.4); setting the question budget or the expansion limits at `start`; raising the budget or the output limit, or skipping a stage, in a session that stopped, which leaves such a session unable to go on (§4.6); changing any context setting of §1.14, `includeIgnored` included; listing sessions (`sessions`); the `cancelled` outcome, which no command produces (§4.12).
 - **Call 2 whose every result fails validation** (open, accepted by the developer for v0.1.0): analysis goes on to call 3 with call 1's results, as when call 2 doesn't fit, with no fresh retry. Core can't rebuild call 2's request on a later run (the round is recorded, the request isn't rebuilt), and no rebuild is planned for v0.1.0.
+- **The findings overview's groups** (open): v0.1.0 prints three groups, Findings, Conflicts and Gaps. Each finding carries its basis in words, or "found by code" for a known fact, and its number of sources. The Commands, Structure and Conventions groups of §2.5 need a category that no finding record carries; adding one is a schema change, left for after v0.1.0 unless the developer asks for it.
 - Seeing a finding's evidence while answering questions: `e` is gone from §2.6, and the review document is first written by `review`.
 - Diff rendering in narrow terminals: the diff is in the review document, not on the terminal.
 
@@ -3054,7 +3076,7 @@ type ModelCallEnded = Omit<ModelCallStarted, "revision" | "state"> & {
 - **Cost is always an estimate.** The API reports a call's usage, but no cost per request, so a known cost is computed: the four usage counts priced from the versioned table `src/adapters/claude/prices.ts`. Its basis is `estimated`, and the call records the table's `version` and the `date` its prices were checked. It is priced by the returned model, which is the one billed; when that differs from the requested model, both are on the record. A model missing from the table, an unknown returned model or any unknown usage count gives an unknown cost with a reason, never zero, and the budget counts the call's `estimatedCost` instead. The reasons are `no_price:<model>` (the model isn't in the table), `returned_model_unknown` and `usage_unknown:<counts>`, naming the unknown counts in the order input, output, cacheRead, cacheWrite. When several apply, unknown usage is given first, then the returned model, then the price: a send with no response has `usage_unknown:input,output,cacheRead,cacheWrite`. A call is priced from the table its `started` revision records, and code refuses any other. The table's cache-write price is that of the default 5-minute cache lifetime, so requests set no cache breakpoint or lifetime of their own. The table is pinned to its version by a test, as schemas are (§3.7): changing it, the date included, needs a new version.
 - `costBasis: "unknown"` in DM §13.1 is `cost.state: "unknown"` here.
 
-**Effort intervals.** An `open` revision is written when a prompt that waits for the developer is shown, and a `closed` revision with `leftAt` when it is answered (§2.13). A step driven by a file appends both revisions in one `HeldSession.change`, so they are saved together or not at all, the `closed` one with `leftAt` unknown, reason `file_input`; a crash can't leave it to be closed as interrupted. The two reasons are `interrupted` and `file_input`. Load accepts any non-empty reason, as before, so every saved session still loads; any reason other than `file_input` is read as `interrupted`. An interval still `open` when its session is resumed was interrupted: the process holding the lock closes it with `leftAt` unknown, reason `interrupted`. Read-only commands treat it as they treat calls (above).
+**Effort intervals.** An `open` revision is written when a prompt that waits for the developer is shown, and a `closed` revision with `leftAt` when it is answered (§2.13). `answer` on a terminal is the exception: it saves nothing before its summary, so it appends both revisions of each of its prompts, with the times measured, in the change that saves the decisions, or alone when the developer discards them (§2.6). A step driven by a file appends both revisions in one `HeldSession.change`, so they are saved together or not at all, the `closed` one with `leftAt` unknown, reason `file_input`; a crash can't leave it to be closed as interrupted. The two reasons are `interrupted` and `file_input`. Load accepts any non-empty reason, as before, so every saved session still loads; any reason other than `file_input` is read as `interrupted`. An interval still `open` when its session is resumed was interrupted: the process holding the lock closes it with `leftAt` unknown, reason `interrupted`. Read-only commands treat it as they treat calls (above).
 
 **Active effort** is the sum of the closed intervals. When any interval has the reason `file_input`, it is `{ "state": "unknown", "reason": "file_input", "knownPartsSum": …, "fileInputIntervals": n, "interruptedIntervals": n, "inProgressIntervals": n }`: time spent outside the tool was not measured, and is never counted as zero. Otherwise, when any interval was interrupted, it is reported as `{ "state": "lower_bound", "value": …, "interruptedIntervals": n, "inProgressIntervals": 0 }`. A read-only command that finds an interval open in a session a live process holds reports it in progress: the effort is a lower bound with `inProgressIntervals` counting them, because more is being spent. This is the one exception to the rule for totals (§4.10): effort the developer certainly spent is a real lower bound, not an unknown. An `effort_correction` holds the developer's corrected total and reason; the export reports both values (§2.13).
 

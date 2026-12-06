@@ -45,19 +45,21 @@ import {
   latestState,
   moveTo,
   nextStep,
-  type Stage,
   type Step,
 } from "../core/session/stages.js";
 import { HeldSession, SaveRefused } from "../core/session/store.js";
 import { captureSnapshot, DEFAULT_SNAPSHOT_SETTINGS } from "../core/snapshot/snapshot.js";
+import { answer } from "./answer.js";
 import type { CliDeps } from "./deps.js";
 import { CliStop, EXIT, refused, stopped, usageError } from "./exit.js";
+import { findingsOverview } from "./findings.js";
 import { cannotSend, gitLine, render, summary } from "./inspect.js";
 import { Prompter } from "./prompt.js";
 import {
   CLI,
   directoryAt,
   findSession,
+  header,
   type Opened,
   openForChange,
   openStorageFor,
@@ -89,27 +91,20 @@ export const START_DEFAULTS = {
 
 const EFFORTS: readonly Effort[] = ["low", "medium", "high", "xhigh", "max"];
 
-export const COMMANDS = ["start", "status", "continue", "delete"] as const;
+export const COMMANDS = ["start", "status", "continue", "answer", "delete"] as const;
 
 export const SESSION_USAGE = `  aea start <repo> [--model <id>] [--effort <level>] [--max-cost-usd <n>]
       Start a session for the repository: the data notice, then what will be
       sent. Nothing is sent until \`aea continue\`.
   aea status [--session <id>] [--json]
       Show the session's stage, the next command, cost and effort.
-  aea continue [--session <id>]
-      Run the session's next step.
+  aea continue [--session <id>] [--answers <file>]
+      Run the session's next step, with that step's options.
+  aea answer [--session <id>] [--answers <file> | --template | --correct <question>]
+      Answer the questions on a terminal, or from a file; or change an answer.
   aea delete <session-id>
       Delete a session and everything kept with it, after confirmation.
 `;
-
-const STEP_NUMBER: Readonly<Record<Stage, number>> = {
-  inspect: 1,
-  clarify: 2,
-  recommend: 3,
-  review: 4,
-  apply: 5,
-  complete: 5,
-};
 
 /** Runs one session command. Usage errors, refusals and stops are messages, never throws. */
 export async function runCommand(args: readonly string[], deps: CliDeps): Promise<number> {
@@ -126,6 +121,8 @@ export async function runCommand(args: readonly string[], deps: CliDeps): Promis
         return await continueSession(rest, deps, prompter);
       case "delete":
         return await deleteSession(rest, deps, prompter);
+      case "answer":
+        return await answer(rest, deps, prompter);
       default:
         throw usageError(`Unknown command: ${command ?? "(none)"}.`);
     }
@@ -199,9 +196,6 @@ function apiKey(deps: CliDeps): string {
     );
   return key;
 }
-
-const header = (stage: Stage, sessionId: string) =>
-  `${stage.toUpperCase()} · step ${STEP_NUMBER[stage]} of 5 · session ${sessionId}`;
 
 // --- start ------------------------------------------------------------------------------------
 
@@ -443,8 +437,11 @@ async function status(args: readonly string[], deps: CliDeps) {
   const effortLine =
     effort.state === "known"
       ? `${minutes(effort.value)} waiting for you`
-      : `at least ${minutes(effort.value)}: ${effort.interruptedIntervals} interrupted, ` +
-        `${effort.inProgressIntervals} in progress`;
+      : effort.state === "unknown"
+        ? `unknown: steps came from files, which aren't timed (${minutes(effort.knownPartsSum)} ` +
+          "measured)"
+        : `at least ${minutes(effort.value)}: ${effort.interruptedIntervals} interrupted, ` +
+          `${effort.inProgressIntervals} in progress`;
   const lines = [
     `STATUS · ${header(state.stage, sessionId)}`,
     "",
@@ -471,10 +468,18 @@ async function status(args: readonly string[], deps: CliDeps) {
 // --- continue ---------------------------------------------------------------------------------
 
 async function continueSession(args: readonly string[], deps: CliDeps, prompter: Prompter) {
-  const { values, positionals } = parsed(args, { session: { type: "string" } });
+  const { values, positionals } = parsed(args, {
+    session: { type: "string" },
+    answers: { type: "string" },
+  });
   if (positionals.length > 0) throw usageError("`continue` takes no arguments.");
   const storage = openStorageFor(deps);
   const sessionId = await findSession(storage, deps, values.session);
+  // The step's own command takes the step's options (IMPL §2.2).
+  if (nextStep((await readSession(storage, sessionId)).records) === "answer")
+    return answer(args, deps, prompter);
+  if (values.answers !== undefined)
+    throw usageError("--answers is for the answer step; this session's next step is another.");
   const opened = await openForChange(storage, sessionId, deps, prompter);
   try {
     const step = nextStep(opened.session.records);
@@ -644,12 +649,12 @@ async function analysis(opened: Opened, deps: CliDeps): Promise<number> {
   );
   if (open.length > 0) await session.change((log) => moveTo(log, "clarify", "awaiting_user"));
   else await session.change((log) => moveTo(log, "recommend", "ready"));
-  const state = currentState(session.records);
   deps.io.out(
     render([
       "",
-      `Analysis finished: ${state.findings.size} findings, ${state.conflicts.size} conflicts, ` +
-        `${open.length} question${open.length === 1 ? "" : "s"} for you.`,
+      ...findingsOverview(session.records),
+      "",
+      `Analysis finished, with ${open.length} question${open.length === 1 ? "" : "s"} for you.`,
       "",
       `Next: ${open.length > 0 ? `${CLI} answer` : `${CLI} recommend`}`,
     ]),

@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import type { ExitSignals, StorageOptions } from "../../src/adapters/storage/node-storage.js";
+import { runCommand } from "../../src/cli/commands.js";
 import type { CliDeps } from "../../src/cli/deps.js";
 import type { IdSource } from "../../src/core/ports.js";
 import type { ModelRequest } from "../../src/core/request.js";
@@ -55,6 +56,11 @@ export interface CliHarness {
   type(line: string): void;
   /** Resolves once standard output contains `text`. */
   shown(text: string): Promise<void>;
+  /**
+   * Resolves once `text` appears after where the last `waitFor` found its text, so a prompt that
+   * repeats is waited for each time.
+   */
+  waitFor(text: string): Promise<void>;
   /** The same harness with other options: a second process on the same storage. */
   with(options: CliHarnessOptions): CliHarness;
   cleanup(): void;
@@ -81,6 +87,7 @@ function build(
   clock: ReturnType<typeof tickingClock>,
 ): CliHarness {
   let out = "";
+  let cursor = 0;
   let err = "";
   const input = new PassThrough();
   const { deps: run, sent } = scriptedRunDeps(
@@ -133,6 +140,13 @@ function build(
         await new Promise((resolve) => setTimeout(resolve, 2));
       if (!out.includes(text)) throw new Error(`never shown: ${text}\n---\n${out}`);
     },
+    async waitFor(text) {
+      for (let i = 0; i < 500 && out.indexOf(text, cursor) < 0; i++)
+        await new Promise((resolve) => setTimeout(resolve, 2));
+      const at = out.indexOf(text, cursor);
+      if (at < 0) throw new Error(`never shown: ${text}\n---\n${out.slice(cursor)}`);
+      cursor = at + text.length;
+    },
     with: (more) => build(repo, storage, { ...options, ...more }, ids, clock),
     cleanup() {
       rmSync(repo, { recursive: true, force: true });
@@ -141,3 +155,28 @@ function build(
   };
   return harness;
 }
+
+/** A harness with a session started and its data notice confirmed, then without a terminal. */
+export async function started(options: CliHarnessOptions = {}): Promise<CliHarness> {
+  const h = cliHarness({ tty: true, ...options });
+  const run = runCommand(["start", h.repo], h.deps);
+  await h.shown("Continue? [y/N]");
+  h.type("y");
+  if ((await run) !== 0) throw new Error(`start failed: ${h.err()}`);
+  return h.with({ tty: false, ...options });
+}
+
+/** Call 3's recorded response with a second question, limited to `src`. */
+export const TWO_QUESTIONS = JSON.stringify({
+  questions: [
+    ...JSON.parse(recorded("generate_questions")).questions,
+    {
+      key: "q2",
+      prompt: "Which test runner should new tests use?",
+      reason: "The manifest names vitest, but nothing says it is required.",
+      resolves: ["F-2"],
+      scope: { kind: "paths", paths: ["src"] },
+      options: [{ label: "vitest" }, { label: "Any runner" }],
+    },
+  ],
+});

@@ -237,6 +237,12 @@ describe("continue at inspect: analysis (IMPL §2.4)", () => {
       status: "awaiting_user",
     });
     expect(h.out()).toContain("Next: aea answer");
+    expect(h.out()).toContain("Findings  (");
+    expect(h.out()).toContain("● The rules ask for the tests to run before pushing.");
+    expect(h.out()).toContain("(existing guidance · 1");
+    expect(h.out()).toContain("● `CLAUDE.md` is existing agent configuration. (found by code)");
+    expect(h.out()).toContain("Conflicts  (0)\n  none");
+    expect(h.out()).toContain("Gaps  (0)\n  none");
   });
 
   it("sends nothing when a file changed since start, and exits 3", async () => {
@@ -437,11 +443,18 @@ describe("continue at later stages (IMPL §2.2)", () => {
     expect(h.err()).toContain("is finished (outcome no_change)");
   });
 
-  it("names the next command and exits 3 at a step this build doesn't have yet", async () => {
+  it("at clarify runs answer: without a terminal or a file, that is exit 2", async () => {
     const h = await confirmed({ script: CALLS_1_TO_3 });
     await runCommand(["continue"], h.deps);
+    expect(await runCommand(["continue"], h.deps)).toBe(2);
+    expect(h.err()).toContain("`answer` needs a terminal, or the answers in a file");
+  });
+
+  it("names the next command and exits 3 at a step this build doesn't have yet", async () => {
+    const h = await confirmed();
+    await edit(h, (log) => moveTo(log, "review", "ready"));
     expect(await runCommand(["continue"], h.deps)).toBe(3);
-    expect(h.err()).toContain("aea answer");
+    expect(h.err()).toContain("aea review");
   });
 });
 
