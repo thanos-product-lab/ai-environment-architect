@@ -2,8 +2,12 @@
 
 **AI Environment Architect · AI Product Studio**  
 **Date:** 6 December 2026  
-**Version:** 0.98  
+**Version:** 0.99  
 **Status:** Proposed specification. Sections 1–4 are proposed.
+
+### Changes from v0.98
+
+- **M7 slice 2, the skeleton.** `start` records the session header, its state, the first `generation_config` and the snapshot only; analysis records the known facts and deterministic gaps before call 1, once per snapshot, so a retry doesn't record them twice (§2.2). `start` takes `--model`, `--effort` and `--max-cost-usd`, with their defaults, and reads the key from `ANTHROPIC_API_KEY`. The repository root is shown before the data notice, and the git state and model after it, since reading git state is reading the repository (§2.3). Analysis that stops goes back to `inspect`, `awaiting_user`; it resumes from call 1 while no call 1 has completed, at call 3 once one was sent, and not in between (§2.4, §2.15). `delete` exits with 1 when the lock is taken over at its prompt (§2.2). After the slice's review: the fresh retry of §2.12 is built for calls 1 and 3: a call whose every result failed validation stops analysis with exit 1, and `continue` sends the identical request once more (`analysisResume`, core's `freshRetryOf` run option); the token-fit gap, like the context's gaps, is recorded once per snapshot. A stop's message says what running `continue` again will do, by the resume rule. A stop that running again can't clear asks for a new session instead: the budget (naming the calls not run), and a request that doesn't fit the input limit. A truncated response says that running again sends the same request with the same limit. A fresh retry that doesn't complete has used the step's one fresh retry. After each call, the number of items validation left out is shown (§2.12). The expansion round is shown as counts of requests accepted and rejected. Until slices 3–5, `continue` at `clarify`, `recommend` or `review` names the next command and exits with 3.
 
 ### Changes from v0.97
 
@@ -1321,7 +1325,7 @@ The command is `aea`, the `bin` of the package `ai-environment-architect`. Promp
 
 | Command | Purpose |
 |---|---|
-| `aea start <repo>` | Start a session for the repository at `repo`: start checks, data notice, snapshot and the "What we read" summary (§2.3, §2.4). Nothing is sent |
+| `aea start <repo> [--model <id>] [--effort <level>] [--max-cost-usd <n>]` | Start a session for the repository at `repo`: start checks, data notice, snapshot and the "What we read" summary (§2.3, §2.4). Nothing is sent |
 | `aea status` | Show stage, status, the next command, unresolved items, cost and effort so far. Takes no lock and writes nothing |
 | `aea answer [--answers <file>] [--template]` | Answer the questions, or change an answer (§2.6) |
 | `aea recommend` | Run the `recommend` call, or a regeneration that is due (§2.7) |
@@ -1355,24 +1359,22 @@ A command ended by `SIGINT` or `SIGTERM` removes its lock and raises the signal 
 
 | Command | Preconditions | Records it writes | Exits |
 |---|---|---|---|
-| `start <repo>` | `repo` is a directory; the API key variable is set; the data notice is confirmed for this root, on a terminal or earlier (§2.3) | The session header, a `session_state` (`inspect`, `awaiting_user`), the first `generation_config`, and what `recordInspection` writes: the `snapshot`, the known-fact findings and the context's deterministic gaps; `notices.json` when the notice is confirmed. When the destination rule or a changing file stops it, no session is created | 0, 1, 2, 3 (no key, notice not confirmed, storage inside the repository) |
+| `start <repo>` | `repo` is a directory; the API key variable is set; the data notice is confirmed for this root, on a terminal or earlier (§2.3) | The session header, a `session_state` (`inspect`, `awaiting_user`), the first `generation_config` and the `snapshot` (`appendSnapshot`); `notices.json` when the notice is confirmed. When the destination rule or a changing file stops it, no session is created | 0, 1, 2, 3 (no key, notice not confirmed, storage inside the repository) |
 | `status` | A session | None | 0, 1 (load failure), 3 (no session) |
-| analysis (`continue` at `inspect`) | Stage `inspect`; no file in the snapshot changed since `start` | A `session_state` (`inspect`, `running`); calls 1–3 and their records (§1.2): findings, conflicts, the expansion round, questions, unreached questions; a `session_state` to `clarify`, or to `recommend` when no question is open | 0, 1, 3 |
+| analysis (`continue` at `inspect`) | Stage `inspect`; no file in the snapshot changed since `start` | A `session_state` (`inspect`, `running`); the known-fact findings and the context's deterministic gaps (`recordContextFacts`), once per snapshot; calls 1–3 and their records (§1.2): findings, conflicts, the expansion round, questions, unreached questions; a `session_state` to `clarify`, or to `recommend` when no question is open; after a stop, a `session_state` back to `inspect`, `awaiting_user` | 0, 1, 3 |
 | `answer` | Stage `clarify`, or after call 4 as above. Answering an open question needs stage `clarify`; a correction needs an answered question and no regeneration due (§2.7) | Per answer: the `decision` and the question's `answered` revision (`answerQuestion`); per skip, the `skipped` revision (`skipQuestion`); per correction, the superseding decision (`correctDecision`); effort intervals at each prompt; a `session_state` to `recommend` when no question is left open, or after a correction that makes a regeneration due | 0, 1, 2, 3 |
 | `recommend` | Stage `recommend` with no open question, or after call 4 as above | A `session_state` (`recommend`, `running`); call 4 or 5 and their records: recommendation revisions, `held_back`, `no_change_reason`, invalidations; a `session_state` to `review`, also when nothing was due | 0, 1, 3 (stage) |
 | `review` | Stage `review`, or after call 4 as above | `selection`s; an `artifact_revision` when at least one is accepted; a `session_state` to `apply`, or, with none accepted, the outcome `no_change` with stage `complete` and status `completed` (§2.10); effort intervals at each prompt. The review document (§2.8), outside the records | 0, 1, 2 (a file's decisions exclude each other or can't be combined), 3 (stale recommendations, a clash left by a refresh or hand edit, no recommendations to decide) |
 | `apply --approve <hash>` | Stage `apply`; an active artifact revision whose `proposedHash` is `<hash>`; freshness not blocked, and a warning only on a terminal | A `review` `approved` with `contentHash` `<hash>`, unless a usable approval with that hash exists; `apply_attempt` revisions; after a `succeeded` attempt, the outcome `applied` with stage `complete` and status `completed` | 0, 1 (blocked, unsafe destination, interrupted attempt, or the write failed), 3 (wrong hash, warning without a TTY) |
-| `delete <session-id>` | The session directory exists; confirmed on a terminal, `[y/N]`, defaulting to no | None: the whole directory is removed, even for a session that fails the load checks | 0, 3 (not confirmed, no TTY, locked) |
+| `delete <session-id>` | The session directory exists; confirmed on a terminal, `[y/N]`, defaulting to no | None: the whole directory is removed, even for a session that fails the load checks | 0, 1 (the lock was taken over at the prompt; nothing is removed), 3 (not confirmed, no TTY, locked) |
 
 ### 2.3 Start
 
 `start <repo>` performs checks before anything is read or sent:
 
-1. Resolve the repository root (Git root if present, otherwise the given path). Show it.
-2. Report Git state: commit and whether the working tree has uncommitted changes. Uncommitted changes are allowed and will be included; the output says so.
-3. Check the API key environment variable. If it is missing, explain how to set it and exit with 3.
-4. Show the model, the generation budget and the question budget.
-5. **First run for this repository:** show the data notice and require explicit confirmation:
+1. Resolve the repository root (the nearest directory with `.git`, otherwise the given path). Show it.
+2. Check the API key variable, `ANTHROPIC_API_KEY`. If it is missing, explain how to set it and exit with 3. The adapter is given the key explicitly.
+3. **First run for this repository:** show the data notice and require explicit confirmation:
 
 ```text
 Before we start
@@ -1390,6 +1392,8 @@ for analysis. You'll see exactly which files before anything is sent.
 
 Continue? [y/N]
 ```
+
+Then, with the summary, it reports the Git state (commit and whether the working tree has uncommitted changes, which are allowed and included), and the model, effort, generation budget and question budget. Git state comes after the notice because reading it reads the repository. The options set the first `generation_config`: `--model` (default `claude-opus-5-5`), `--effort` (`low`, `medium`, `high`, `xhigh` or `max`; default `medium`) and `--max-cost-usd` (a positive number; default 5). The question budget (5) and the expansion limits (5 requests, 60,000 bytes, 8,000 bytes an entry) take their defaults; changing them is not in v0.1.0 (§2.15).
 
 Without a TTY, a notice not yet confirmed for this root and version refuses the command (exit 3): "The data notice hasn't been confirmed for this repository. Run `aea start <repo>` in a terminal once to read and confirm it." Confirmation is recorded in `notices.json` (§4.9).
 
@@ -1424,7 +1428,7 @@ To see every file and the reason for each: aea inspect <repo> --list
 - Each row's notes count what was excerpted, sent as an outline alone (§1.6), and not read because the budget ran out (`N not read (budget)`). The agent configuration row names the destination with its block count, or says `no CLAUDE.md yet`.
 - If the destination rule (§1.5) stops the session, the output explains why and what to do, and nothing is sent.
 
-**Analysis.** `continue` at stage `inspect` is the developer's acceptance of the summary: it runs calls 1–3 (§1.2). It first reads the repository again and compares every file with the snapshot's hashes; if one changed, it sends nothing, says which, and exits with 3 (start a new session; refresh within a session is not in v0.1.0, §2.15). Progress shows the current call, elapsed time and cost so far. If the model requests expansion, the output shows what was requested and what was accepted or rejected, then continues: expansion has already been validated against scope, exclusions and budget. It ends with the findings overview (§2.5) and the next command.
+**Analysis.** `continue` at stage `inspect` is the developer's acceptance of the summary: it runs calls 1–3 (§1.2). It first reads the repository again and compares every file with the snapshot's hashes; if one changed, it sends nothing, says so, and exits with 3 (start a new session; refresh within a session is not in v0.1.0, §2.15). If a call stops, the session goes back to `inspect`, `awaiting_user`, and running `continue` again resumes: from call 1 while no call 1 has completed, reusing the known facts already recorded for the snapshot; with the one fresh retry when the last call 1 or call 3 completed with every result rejected (§2.12), and not at all once that retry was sent and rejected everything or didn't complete; at call 3 once a call 3 was sent, with call 1's context rebuilt as recorded; and not at all after call 1 completed but before call 3 was sent, which exits with 1 and asks for a new session (§2.15). Progress shows the current call, elapsed time and cost so far. If the model requests expansion, the output shows what was requested and what was accepted or rejected, then continues: expansion has already been validated against scope, exclusions and budget. It ends with the findings overview (§2.5) and the next command.
 
 **Preview without a session.** `aea inspect [path]` runs the same capture and selection and prints the same summary, then exits. It starts no session, so it differs from the output above in three places: the header reads `INSPECT · preview · no session · nothing is sent`, followed by the repository path and the git state (the commit and whether there are uncommitted changes, or why git wasn't used); the heading reads "What would be sent for analysis"; and the closing lines are replaced by `Run with --list to see every file and the reason for each.` and these options:
 
@@ -1784,7 +1788,8 @@ Every prompt that waits for the developer records an effort interval ([`DOMAIN_M
 ### 2.15 Open points for this section
 
 - **Not in v0.1.0** (MILESTONES, "Deferred past v0.1.0"): editing a recommendation's wording (the developer rejects it instead); correcting the effort total by hand; `purge-inputs` (deleting the session removes retained exchanges too).
-- **Also left out of v0.1.0, accepted by the developer** (MILESTONES, "Deferred past v0.1.0"): marking a finding as wrong (`w`, a `developer_correction` decision, §4.5), and taking it back (`unmarkFinding`); adding paths or exclusions before analysis (`a`, `x`); refreshing a session's analysis after the repository changed (core has no refresh step; a blocked apply means a new session); raising the budget or the output limit, or skipping a stage, in a session that stopped, which leaves such a session unable to go on (§4.6); changing any context setting of §1.14, `includeIgnored` included; listing sessions (`sessions`); the `cancelled` outcome, which no command produces (§4.12).
+- **Also left out of v0.1.0, accepted by the developer** (MILESTONES, "Deferred past v0.1.0"): marking a finding as wrong (`w`, a `developer_correction` decision, §4.5), and taking it back (`unmarkFinding`); adding paths or exclusions before analysis (`a`, `x`); refreshing a session's analysis after the repository changed (core has no refresh step; a blocked apply means a new session); resuming an analysis that stopped after call 1 completed and before call 3 was sent (§2.4); setting the question budget or the expansion limits at `start`; raising the budget or the output limit, or skipping a stage, in a session that stopped, which leaves such a session unable to go on (§4.6); changing any context setting of §1.14, `includeIgnored` included; listing sessions (`sessions`); the `cancelled` outcome, which no command produces (§4.12).
+- **Needs the developer's decision:** call 2 whose every result fails validation. §2.12 asks for exit 1 and the fresh retry, but core can't rebuild call 2's request on a later run (the round is recorded, the request isn't rebuilt), so the skeleton continues to call 3 with call 1's results, as when call 2 doesn't fit. Either accept that and change §2.12, or build a call 2 rebuild.
 - Seeing a finding's evidence while answering questions: `e` is gone from §2.6, and the review document is first written by `review`.
 - Diff rendering in narrow terminals: the diff is in the review document, not on the terminal.
 

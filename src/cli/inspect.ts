@@ -55,12 +55,16 @@ export async function inspect(
   if (result.state !== "ready") {
     return { code: 1, output: render([...header(root, snapshot), ...cannotSend(result)]) };
   }
-  const body = options.list ? fileList(snapshot, result) : summary(snapshot, result, settings);
+  const body = options.list
+    ? fileList(snapshot, result)
+    : summary(snapshot, result, settings, "What would be sent for analysis", [
+        "  Run with --list to see every file and the reason for each.",
+      ]);
   return { code: 0, output: render([...header(root, snapshot), ...body]) };
 }
 
-type Ready = Extract<ContextResult, { state: "ready" }>;
-type NotReady = Exclude<ContextResult, { state: "ready" }>;
+export type Ready = Extract<ContextResult, { state: "ready" }>;
+export type NotReady = Exclude<ContextResult, { state: "ready" }>;
 
 /** The stop or instability as recorded data: a path that matches the secret scan is a hash. */
 function recorded(result: NotReady) {
@@ -77,7 +81,7 @@ function shown(path: string, withHash = true): string {
   return withHash ? `<withheld> ${pathHash(path).slice(0, "sha256:".length + 12)}…` : "<withheld>";
 }
 
-function render(lines: readonly string[]): string {
+export function render(lines: readonly string[]): string {
   return `${lines.join("\n")}\n`;
 }
 
@@ -100,7 +104,7 @@ function header(root: string, snapshot: Snapshot): string[] {
   return lines;
 }
 
-function gitLine(snapshot: Snapshot): string {
+export function gitLine(snapshot: Snapshot): string {
   const git = snapshot.git;
   if (git.state === "unknown") {
     return git.reason === "not_inspected" ? "not used" : `not used: ${gitReason(git.reason)}`;
@@ -140,10 +144,17 @@ const COUNT_WIDTH = 10;
 const SIZE_WIDTH = 6;
 const NOTES_COLUMN = 2 + LABEL_WIDTH + COUNT_WIDTH + SIZE_WIDTH + 3;
 
-function summary(snapshot: Snapshot, result: Ready, settings: ContextSelectionSettings): string[] {
+/** The "What we read" summary (IMPL §2.4), with its heading and closing lines. */
+export function summary(
+  snapshot: Snapshot,
+  result: Ready,
+  settings: ContextSelectionSettings,
+  heading: string,
+  closing: readonly string[],
+): string[] {
   const m = result.manifest;
   const lines = [
-    `What would be sent for analysis  (${kb(m.budget.usedBytes)} of ${kb(settings.context.initialContextBytes)})`,
+    `${heading}  (${kb(m.budget.usedBytes)} of ${kb(settings.context.initialContextBytes)})`,
     "",
   ];
   const tierOf = (tier: number) => m.tiers.find((t) => t.tier === tier);
@@ -179,7 +190,7 @@ function summary(snapshot: Snapshot, result: Ready, settings: ContextSelectionSe
   lines.push(...wrap(`Not sent: ${notSent(snapshot, m)}`, 2, 4));
   lines.push(...ignoredLine(snapshot, m));
   lines.push("");
-  lines.push("  Run with --list to see every file and the reason for each.");
+  lines.push(...closing);
   return lines;
 }
 
@@ -409,7 +420,7 @@ function recordedShown(entry: { readonly path: string } | { readonly pathHash: s
 // ---------------------------------------------------------------------------------------------
 // When nothing can be sent
 
-function cannotSend(result: NotReady): string[] {
+export function cannotSend(result: NotReady): string[] {
   const lines =
     result.state === "unstable"
       ? [

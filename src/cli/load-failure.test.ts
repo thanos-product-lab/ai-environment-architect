@@ -17,7 +17,7 @@ describe("load failure messages (IMPL §2.12, §4.9)", () => {
     expect(message).toBe(
       "This session was saved in session format 1 by version 0.0.3. This version reads only " +
         "format 2, and doesn't convert older sessions before v0.1.0. Start a new session with " +
-        "`aea init`.",
+        "`aea start`.",
     );
   });
 

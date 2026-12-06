@@ -10,7 +10,7 @@ export function describeLoadFailure(failure: LoadFailure, cli: string): string {
     return (
       `This session was saved in session format ${v.sessionFormat} by ${savedBy(v.writtenBy)}. ` +
       `This version reads only format ${v.readerFormat}, and doesn't convert older sessions ` +
-      `before v0.1.0. Start a new session with \`${cli} init\`.`
+      `before v0.1.0. Start a new session with \`${cli} start\`.`
     );
   if (v?.direction === "newer")
     return (

@@ -1,12 +1,17 @@
 #!/usr/bin/env node
-// The command line. Until M7 it has `--version` and the "What we read" preview, `inspect`.
+// The command line (IMPL §2.2): `--version`, the preview `inspect`, and the session commands,
+// which `commands.ts` runs with the real terminal, clock, storage and Claude adapter.
 import { randomUUID } from "node:crypto";
 import { readFileSync, realpathSync } from "node:fs";
 import { stat } from "node:fs/promises";
+import { homedir } from "node:os";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createClaudeClient } from "../adapters/claude/client.js";
 import { openRepositoryFs } from "../adapters/fs/node-repository-fs.js";
 import { openGitReader } from "../adapters/git/git-reader.js";
+import { COMMANDS, runCommand, SESSION_USAGE } from "./commands.js";
+import type { CliDeps } from "./deps.js";
 import { inspect } from "./inspect.js";
 
 export interface RunResult {
@@ -17,7 +22,7 @@ export interface RunResult {
 }
 
 const USAGE = `Usage:
-  aea inspect [path] [--list | --json] [--debug]
+${SESSION_USAGE}  aea inspect [path] [--list | --json] [--debug]
       Show what would be sent for analysis for the repository at path
       (default: the current directory). Nothing is sent or written.
       --list   every file, with the reason it was or wasn't sent
@@ -104,10 +109,39 @@ function failure(message: string, error: unknown, debug: boolean): string {
   return `${message}\n\n${detail}\n`;
 }
 
+/** The session commands' dependencies: this process, its terminal, the clock and the adapter. */
+export function processDeps(): CliDeps {
+  return {
+    cwd: process.cwd(),
+    env: process.env,
+    home: homedir(),
+    io: {
+      out: (text) => process.stdout.write(text),
+      err: (text) => process.stderr.write(text),
+      input: process.stdin,
+      isTTY: process.stdin.isTTY === true,
+    },
+    clock: { now: () => new Date() },
+    ids: { next: (prefix) => `${prefix}_${randomUUID()}` },
+    model: (apiKey) => {
+      const client = createClaudeClient({ apiKey });
+      return { sender: client, counter: client, models: client };
+    },
+    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    productVersion: version(),
+    signals: process,
+  };
+}
+
 // import.meta.main needs Node 24.2, but engines allows any 24.
 const entry = process.argv[1];
 if (entry !== undefined && realpathSync(entry) === fileURLToPath(import.meta.url)) {
-  const result = await run(process.argv.slice(2));
-  (result.stream === "stdout" ? process.stdout : process.stderr).write(result.output);
-  process.exitCode = result.code;
+  const args = process.argv.slice(2);
+  if ((COMMANDS as readonly string[]).includes(args[0] ?? "")) {
+    process.exitCode = await runCommand(args, processDeps());
+  } else {
+    const result = await run(args);
+    (result.stream === "stdout" ? process.stdout : process.stderr).write(result.output);
+    process.exitCode = result.code;
+  }
 }
