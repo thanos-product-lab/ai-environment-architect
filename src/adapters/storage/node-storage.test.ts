@@ -25,6 +25,7 @@ import { contentRefOf, openSession, saveSession } from "../../core/session/store
 import {
   type FaultPoint,
   type LockedSession,
+  LockLostError,
   LockUnsupportedError,
   openStorage,
   releaseOnExit,
@@ -325,13 +326,25 @@ describe("fault injection at each point of a save (IMPL §4.7, §4.11)", () => {
 });
 
 describe("the lock (IMPL §4.7)", () => {
-  it("records the process ID, host, start time and product version", async () => {
+  it("records the process ID, host, start time, product version and owner token", async () => {
     const dir = scratch();
-    await acquire(dir, { pid: 4242, hostname: "devbox" });
+    await acquire(dir, { pid: 4242, hostname: "devbox", token: () => "tok1" });
     const lock = JSON.parse(
       readFileSync(join(dir, "sessions", "ses_0001", "session.lock"), "utf8"),
     );
-    expect(lock).toEqual({ pid: 4242, hostname: "devbox", ...LOCK });
+    expect(lock).toEqual({ pid: 4242, hostname: "devbox", ...LOCK, token: "tok1" });
+  });
+
+  it("draws a different random token for each lock", async () => {
+    const dir = scratch();
+    const lockPath = join(dir, "sessions", "ses_0001", "session.lock");
+    const first = await acquire(dir);
+    const one = JSON.parse(readFileSync(lockPath, "utf8")).token;
+    await first.release();
+    await acquire(dir);
+    const two = JSON.parse(readFileSync(lockPath, "utf8")).token;
+    expect(one).toMatch(/^[0-9a-f]{32}$/);
+    expect(two).not.toBe(one);
   });
 
   it("a second process can't take a held lock, and is told who holds it", async () => {
@@ -346,6 +359,7 @@ describe("the lock (IMPL §4.7)", () => {
       state: "held",
       owner: { pid: 4242, hostname: "devbox", ...LOCK },
       stale: false,
+      staleBecause: undefined,
     });
   });
 
@@ -356,17 +370,46 @@ describe("the lock (IMPL §4.7)", () => {
       "ses_0001",
       LOCK,
     );
-    expect(second).toMatchObject({ state: "held", stale: true });
+    expect(second).toMatchObject({ state: "held", stale: true, staleBecause: "process" });
   });
 
-  it("a lock from another host is never stale", async () => {
+  // IMPL §2.11: another host can't be asked, so its lock is stale only by age.
+  const at = (iso: string) => () => new Date(iso);
+
+  it("a lock from another host isn't stale until it is more than 24 hours old", async () => {
     const dir = scratch();
     await acquire(dir, { pid: 4242, hostname: "otherbox" });
-    const second = await openStorage(dir, { hostname: "devbox", isRunning: () => false }).lock(
-      "ses_0001",
-      LOCK,
-    );
-    expect(second).toMatchObject({ state: "held", stale: false });
+    const lockAt = (now: string) =>
+      openStorage(dir, { hostname: "devbox", isRunning: () => false, now: at(now) }).lock(
+        "ses_0001",
+        LOCK,
+      );
+    // LOCK.startedAt is 2026-11-01T10:15:00.000Z.
+    expect(await lockAt("2026-11-02T10:15:00.000Z")).toMatchObject({ stale: false });
+    expect(await lockAt("2026-11-02T10:15:00.001Z")).toMatchObject({
+      stale: true,
+      staleBecause: "age",
+    });
+  });
+
+  it("on this host only the process decides: an old lock of a running process isn't stale", async () => {
+    const dir = scratch();
+    await acquire(dir, { pid: 4242, hostname: "devbox" });
+    const held = await openStorage(dir, {
+      hostname: "devbox",
+      isRunning: () => true,
+      now: at("2026-12-01T00:00:00.000Z"),
+    }).lock("ses_0001", LOCK);
+    expect(held).toMatchObject({ stale: false });
+  });
+
+  it("removes another host's lock once it is stale by age", async () => {
+    const dir = scratch();
+    await acquire(dir, { pid: 4242, hostname: "otherbox" });
+    const storage = openStorage(dir, { hostname: "devbox", now: at("2026-11-03T00:00:00.000Z") });
+    const held = await storage.lock("ses_0001", LOCK);
+    if (held.state !== "held" || held.owner === undefined) throw new Error("expected held");
+    expect(await storage.removeStaleLock("ses_0001", held.owner)).toBe(true);
   });
 
   it("an unreadable lock is held by an unknown owner and isn't stale", async () => {
@@ -408,8 +451,9 @@ describe("the lock (IMPL §4.7)", () => {
     const dir = scratch();
     await acquire(dir, { pid: 4242, hostname: "devbox" });
     const storage = openStorage(dir, { hostname: "devbox", isRunning: () => true });
-    const owner = { pid: 4242, hostname: "devbox", ...LOCK };
-    expect(await storage.removeStaleLock("ses_0001", owner)).toBe(false);
+    const held = await storage.lock("ses_0001", LOCK);
+    if (held.state !== "held" || held.owner === undefined) throw new Error("expected held");
+    expect(await storage.removeStaleLock("ses_0001", held.owner)).toBe(false);
   });
 
   it("release removes the lock, and leaves a lock that is no longer this process's", async () => {
@@ -468,8 +512,9 @@ describe("the lock (IMPL §4.7)", () => {
     const dir = scratch();
     await acquire(dir, { pid: 4242, hostname: "devbox" });
     const storage = openStorage(dir, { hostname: "devbox", isRunning: () => true });
-    await storage.lock("ses_0001", LOCK);
-    await storage.removeStaleLock("ses_0001", { pid: 4242, hostname: "devbox", ...LOCK });
+    const held = await storage.lock("ses_0001", LOCK);
+    if (held.state !== "held" || held.owner === undefined) throw new Error("expected held");
+    await storage.removeStaleLock("ses_0001", held.owner);
     expect(readdirSync(join(dir, "sessions", "ses_0001"))).toEqual(["session.lock"]);
   });
 
@@ -480,9 +525,116 @@ describe("the lock (IMPL §4.7)", () => {
     const before = readFileSync(lockPath, "utf8");
     const storage = openStorage(dir, { hostname: "devbox", isRunning: () => false });
     expect(
-      await storage.removeStaleLock("ses_0001", { pid: 4242, hostname: "devbox", ...LOCK }),
+      await storage.removeStaleLock("ses_0001", {
+        pid: 4242,
+        hostname: "devbox",
+        ...LOCK,
+        token: "other",
+      }),
     ).toBe(false);
     expect(readFileSync(lockPath, "utf8")).toBe(before);
+  });
+});
+
+describe("the owner token (IMPL §2.11, §4.7)", () => {
+  /** A second process on this host that finds the first one dead and takes the lock over. */
+  async function takeOver(dir: string): Promise<LockedSession> {
+    const storage = openStorage(dir, { pid: 5151, hostname: "devbox", isRunning: () => false });
+    const held = await storage.lock("ses_0001", LOCK);
+    if (held.state !== "held" || held.owner === undefined) throw new Error("expected held");
+    if (!(await storage.removeStaleLock("ses_0001", held.owner))) throw new Error("not removed");
+    const taken = await storage.lock("ses_0001", LOCK);
+    if (taken.state !== "acquired") throw new Error("expected the lock");
+    return taken.session;
+  }
+
+  it("a process whose lock was taken over writes nothing: no session file, no content", async () => {
+    const dir = scratch();
+    const first = await acquire(dir, { pid: 4242, hostname: "devbox" });
+    await saveSession(first, sessionFile(1), []);
+    const path = join(dir, "sessions", "ses_0001", "session.json");
+    const saved = readFileSync(path);
+    await takeOver(dir);
+
+    await expect(saveSession(first, sessionFile(2), [encode("new")])).rejects.toBeInstanceOf(
+      LockLostError,
+    );
+    expect(readFileSync(path)).toEqual(saved);
+    expect(existsSync(join(dir, "sessions", "ses_0001", "content"))).toBe(false);
+  });
+
+  it("the new owner's saves go on, and the first process's release leaves its lock", async () => {
+    const dir = scratch();
+    const first = await acquire(dir, { pid: 4242, hostname: "devbox" });
+    const second = await takeOver(dir);
+    await saveSession(second, sessionFile(2), []);
+    await first.release();
+    expect(existsSync(join(dir, "sessions", "ses_0001", "session.lock"))).toBe(true);
+    await saveSession(second, sessionFile(3), []);
+  });
+
+  it("a lock removed by hand stops the holder too", async () => {
+    const dir = scratch();
+    const first = await acquire(dir);
+    rmSync(join(dir, "sessions", "ses_0001", "session.lock"));
+    await expect(first.removeExchanges()).rejects.toBeInstanceOf(LockLostError);
+  });
+
+  it("says what happened, for the CLI's message", () => {
+    expect(new LockLostError("ses_0001").message).toBe(
+      "Another process took over this session while this one was waiting. " +
+        "Nothing more was saved; the last saved state is kept.",
+    );
+  });
+});
+
+describe("peeking at the lock, for status (IMPL §2.11)", () => {
+  it("reads the owner and whether it is stale, and takes nothing", async () => {
+    const dir = scratch();
+    const storage = openStorage(dir, { hostname: "devbox", isRunning: () => false });
+    expect(await storage.peekLock("ses_0001")).toEqual({ state: "free" });
+    await acquire(dir, { pid: 4242, hostname: "devbox" });
+    const lockPath = join(dir, "sessions", "ses_0001", "session.lock");
+    const before = readFileSync(lockPath, "utf8");
+    expect(await storage.peekLock("ses_0001")).toMatchObject({
+      state: "held",
+      owner: { pid: 4242 },
+      stale: true,
+    });
+    expect(readFileSync(lockPath, "utf8")).toBe(before);
+  });
+});
+
+describe("removing and listing sessions (IMPL §2.2)", () => {
+  it("removeSession deletes the whole directory, lock included", async () => {
+    const dir = scratch();
+    const session = await acquire(dir);
+    await saveSession(session, sessionFile(1), [encode("x")]);
+    await session.removeSession();
+    expect(existsSync(join(dir, "sessions", "ses_0001"))).toBe(false);
+    await session.release();
+  });
+
+  it("removeSession refuses once the lock was taken over, and removes nothing", async () => {
+    const dir = scratch();
+    const first = await acquire(dir, { pid: 4242, hostname: "devbox" });
+    const storage = openStorage(dir, { pid: 5151, hostname: "devbox", isRunning: () => false });
+    const held = await storage.lock("ses_0001", LOCK);
+    if (held.state !== "held" || held.owner === undefined) throw new Error("expected held");
+    await storage.removeStaleLock("ses_0001", held.owner);
+    await storage.lock("ses_0001", LOCK);
+    await expect(first.removeSession()).rejects.toBeInstanceOf(LockLostError);
+    expect(existsSync(join(dir, "sessions", "ses_0001", "session.lock"))).toBe(true);
+  });
+
+  it("lists the session directories, sorted bytewise, and nothing else", async () => {
+    const dir = scratch();
+    expect(await openStorage(dir).listSessions()).toEqual([]);
+    for (const id of ["ses_b", "ses_Z", "ses_a"])
+      mkdirSync(join(dir, "sessions", id), { recursive: true });
+    mkdirSync(join(dir, "sessions", "not-a-session"));
+    writeFileSync(join(dir, "sessions", "ses_file"), "");
+    expect(await openStorage(dir).listSessions()).toEqual(["ses_Z", "ses_a", "ses_b"]);
   });
 });
 
