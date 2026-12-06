@@ -19,7 +19,8 @@ const answer = z.strictObject({
 export type AnswerFields = z.infer<typeof answer>;
 
 const answersFile = z.strictObject({
-  runId: z.string(),
+  /** The session these answers are for (IMPL §2.6). */
+  sessionId: z.string(),
   /** Leave `answer` null to skip a question: it is recorded as `skipped`. */
   questions: z.array(
     z.strictObject({
@@ -36,8 +37,19 @@ const answersFile = z.strictObject({
 
 export type AnswersFile = z.infer<typeof answersFile>;
 
+/**
+ * `runId` is the old name for `sessionId`, from the live-run format (IMPL §2.6). It is read as
+ * `sessionId`, so the recorded files still load; a file with both is refused, never guessed.
+ */
+function withSessionId(value: unknown): unknown {
+  if (typeof value !== "object" || value === null || !("runId" in value)) return value;
+  if ("sessionId" in value) throw new Error("answers.json: has both sessionId and runId");
+  const { runId, ...rest } = value;
+  return { sessionId: runId, ...rest };
+}
+
 /** The current open questions, in the order recorded, each with an empty answer. */
-export function answersTemplate(runId: string, records: readonly SessionRecord[]): AnswersFile {
+export function answersTemplate(sessionId: string, records: readonly SessionRecord[]): AnswersFile {
   const questions = [...currentState(records).questions.values()]
     .filter((q) => q.status === "open")
     .map((q) => ({
@@ -47,11 +59,11 @@ export function answersTemplate(runId: string, records: readonly SessionRecord[]
       options: q.options.map((o) => o.label),
       answer: null,
     }));
-  return { runId, questions, correction: null };
+  return { sessionId, questions, correction: null };
 }
 
 export function parseAnswers(text: string): AnswersFile {
-  const parsed = answersFile.safeParse(JSON.parse(text));
+  const parsed = answersFile.safeParse(withSessionId(JSON.parse(text)));
   if (!parsed.success)
     throw new Error(
       `answers.json: ${parsed.error.issues.map((i) => `${i.path.join(".")} ${i.message}`).join("; ")}`,

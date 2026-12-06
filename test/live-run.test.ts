@@ -184,7 +184,7 @@ describe("analyse (M6 live-run protocol)", () => {
       ],
     });
     if (!result.ok || result.answers === undefined) throw new Error("no answers");
-    expect(result.answers.runId).toBe("ses_live");
+    expect(result.answers.sessionId).toBe("ses_live");
     expect(result.answers.questions.length).toBeGreaterThan(0);
     for (const q of result.answers.questions) expect(q.answer).toBeNull();
     expect(result.answers.correction).toBeNull();
@@ -751,7 +751,7 @@ describe("the answers file", () => {
 
   it("refuses an answer without a statement", () => {
     const text = JSON.stringify({
-      runId: "ses_live",
+      sessionId: "ses_live",
       questions: [
         {
           questionId: "q_1",
@@ -764,5 +764,35 @@ describe("the answers file", () => {
       correction: null,
     });
     expect(() => parseAnswers(text)).toThrow(/statement/);
+  });
+
+  // IMPL §2.6: the session is `sessionId`; `runId`, the live-run name, is an old alias.
+  const body = { questions: [], correction: null };
+
+  it("reads the session from sessionId", () => {
+    expect(parseAnswers(JSON.stringify({ sessionId: "ses_a", ...body })).sessionId).toBe("ses_a");
+  });
+
+  it("reads the session from runId, the old alias", () => {
+    const parsed = parseAnswers(JSON.stringify({ runId: "ses_a", ...body }));
+    expect(parsed).toEqual({ sessionId: "ses_a", ...body });
+  });
+
+  it("refuses a file with both names, or with neither", () => {
+    expect(() =>
+      parseAnswers(JSON.stringify({ sessionId: "ses_a", runId: "ses_a", ...body })),
+    ).toThrow(/both/);
+    expect(() => parseAnswers(JSON.stringify(body))).toThrow(/sessionId/);
+  });
+
+  it("reads every recorded live-run answers file", () => {
+    for (const repo of ["ofetch", "kutt", "claude-code-action"]) {
+      const root = fileURLToPath(new URL(`fixtures/live/${repo}/`, import.meta.url));
+      for (const run of readdirSync(root, { withFileTypes: true })) {
+        if (!run.isDirectory() || !run.name.startsWith("ses_")) continue;
+        const text = readFileSync(join(root, run.name, "answers.json"), "utf8");
+        expect(parseAnswers(text).sessionId).toBe(run.name);
+      }
+    }
   });
 });

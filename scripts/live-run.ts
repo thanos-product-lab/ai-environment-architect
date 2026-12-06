@@ -171,7 +171,7 @@ export async function main(argv: readonly string[], env: NodeJS.ProcessEnv): Pro
   } else if (phase !== "export") {
     if (!existsSync(answersPath)) return fail(`${answersPath} doesn't exist`);
     answers = parseAnswers(await readFile(answersPath, "utf8"));
-    if (answers.runId !== sessionId) return fail(`${answersPath} is for ${answers.runId}`);
+    if (answers.sessionId !== sessionId) return fail(`${answersPath} is for ${answers.sessionId}`);
   }
 
   // 3. The session, under its lock.
