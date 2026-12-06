@@ -202,6 +202,8 @@ Every run that calls the real API follows these steps.
 - [ ] **Slice 4: recommend and review.** `recommend`, with call 4, regenerations that are due, and the `emptied` message (IMPL §2.7). `review` on a terminal and from a selections file, with `--template`, the set checks and the stale message. The review document goes to the session directory (IMPL §2.8). Add jsdiff 9.0.0 (ADR 0002), outside the sandbox.
 - [ ] **Slice 5: apply.** `apply --approve <hash>`: the hash check, the approving review, freshness with the blocked and warning tiers, the `applied` state after a `succeeded` attempt from apply or recovery, and the interrupted-apply messages (IMPL §2.9, §2.11; DM §11). Measure whole-file write performance here (IMPL §4.12).
 - [ ] **Slice 6: end-to-end test and review.** The M7 acceptance test (IMPL §2.14), the rest of the IMPL §2.14 list, and a spec review of the whole CLI.
+  - Every screen's header first: the data notice and the resume messages print after the stage, position and session line, and `delete`'s header gives its position (IMPL §2.1).
+  - Tests through the CLI for the truncation, refusal and failed-save messages (IMPL §2.12), and for `delete` registering and removing its exit and signal handlers (IMPL §2.2).
 
 **Done when:** IMPL §2.14 passes, including the acceptance test on kutt's snapshot.
 
