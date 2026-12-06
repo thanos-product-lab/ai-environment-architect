@@ -29,6 +29,8 @@ Versions were checked on 8 October 2026 against the npm registry and the Node.js
 | Property tests | fast-check 4.10.2 | Hand-written generators |
 | Lint and format | Biome 2.5.15 | ESLint 10 + typescript-eslint 8 + Prettier 3 |
 | Schemas and JSON Schema | Zod 4.6.5 with `z.toJSONSchema()` | Zod 3 + `zod-to-json-schema` |
+| Terminal prompts | `node:readline/promises`, no library | A prompt library or a terminal UI framework |
+| Unified diff | jsdiff (`diff`) 9.0.0 | A hand-written line diff |
 
 ### Supported platforms: Linux and macOS
 
@@ -147,9 +149,24 @@ CI checks the build too: it builds `dist/` and runs the built CLI with `--versio
 
 **Why.** One library defines each schema once, and from it we get the TypeScript type, the runtime validator and the JSON Schema sent to the API. Zod 4 generates JSON Schema itself, so there is no second package to keep in step. The generated schemas still have to be checked against the subset of JSON Schema that Claude structured outputs accept. That happens in M6, when the adapter is built.
 
+### Terminal prompts: `node:readline/promises`
+
+**Recommended.** Node's own `readline/promises` for every prompt (IMPL §2.1), with no library.
+
+**Alternative.** A prompt library or a full terminal UI framework.
+
+**Why.** The CLI asks few kinds of question: a number, `y/N`, a line of text, numbers separated by spaces (IMPL §2.6, §2.7). Each command runs one step and exits, so there is no screen to redraw. Readline covers that with no dependency. It also takes injected streams, so tests can drive a prompt without a terminal.
+
+### Unified diff: jsdiff 9.0.0
+
+**Recommended.** The `diff` package (jsdiff), version 9.0.0, published 13 April 2026, for the unified diff in the review document (IMPL §2.8). It is BSD-3-Clause, has no dependencies, ships its own type declarations and has an ESM entry point. It runs only in `src/cli`; core stays free of it.
+
+**Alternative.** A hand-written line diff.
+
+**Why.** A correct unified diff, with hunks, context lines and the "no newline at end of file" marker, is a known algorithm with known edge cases. A small, dependency-free library that has been maintained for years is less risk than our own version. It is added with `corepack pnpm add diff@9.0.0`, outside the sandbox (`CLAUDE.md`, Commands), in M7's recommend-and-review slice.
+
 ## Not decided here
 
-- **Terminal prompt library:** M7, with the CLI screens.
 - **Claude API SDK and its HTTP agent (`undici`):** decided in [ADR 0003](0003-claude-api-sdk.md).
 - **Vite:** Vitest needs it as a peer dependency. pnpm installs it automatically, and the lockfile pins the version (8.3.2 at the scaffold). It isn't listed in `package.json` because nothing imports it directly.
 - **Coverage tool:** add when a coverage target is set.
@@ -193,3 +210,4 @@ Checked on 8 October 2026:
 - **9 November 2026:** the Claude API SDK is decided in ADR 0003.
 - **10 November 2026:** `undici` is added as the SDK's HTTP agent, decided in ADR 0003.
 - **11 November 2026:** inside the macOS sandbox, pnpm fails to take its store lock, so `install`, `add` and `remove` run outside it, approved one at a time; `add` and `remove` only for a package and version recorded in an ADR, `install` only with `--frozen-lockfile`. Seen on 10 and 11 November: a frozen offline install, and an `add` with a fresh store in the sandbox's own temp folder, both failed before doing anything, and allowing pnpm's store, cache and state folders didn't help. macOS's per-user temp folder, which the sandbox blocks, is the likely cause but isn't confirmed. The rule is in `CLAUDE.md`, Commands.
+- **6 December 2026:** M7's terminal prompts use `node:readline/promises`, with no library. jsdiff (`diff`) 9.0.0 is added for the review document's unified diff (IMPL §2.8).

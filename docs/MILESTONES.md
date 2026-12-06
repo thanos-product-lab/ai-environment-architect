@@ -1,7 +1,7 @@
 # Milestones
 
 **AI Environment Architect · First slice**  
-**Last updated:** 27 November 2026
+**Last updated:** 6 December 2026
 
 This is the build order for the first slice: inspect → clarify → recommend → review → apply, for one repository and its root `CLAUDE.md`. It says *what to build when*. *How it behaves* is in the specs. Each step points to a spec section rather than repeating it.
 
@@ -25,8 +25,8 @@ The order is set by dependencies. Deterministic parts come first and are tested 
 | M3 | Validation core | No (recorded responses) | Done |
 | M4 | Sessions and persistence | No | Done |
 | M5 | Recommendations, assembly, review and apply | No (recorded responses) | Done |
-| M6 | Claude adapter and model calls | Yes | In progress |
-| M7 | Interactive CLI | Yes | Not started |
+| M6 | Claude adapter and model calls | Yes | Done |
+| M7 | Interactive CLI | Yes | In progress |
 | M8 | Export and first-slice release | Yes | Not started |
 
 ---
@@ -181,47 +181,65 @@ Every run that calls the real API follows these steps.
 
 ## M7 · Interactive CLI
 
-**Goal:** the experience in IMPL §2, on top of the working core.
+**Goal:** the CLI of IMPL §2, one command per step, on top of the working core. Scope is kept tight to reach v0.1.0 soon: what is left out is under "Deferred past v0.1.0".
 
-- [ ] Commands, start checks and the first-run data notice (IMPL §2.2–§2.3).
-- [ ] Inspect, findings and clarify screens (IMPL §2.4–§2.6), including "seen in N cited files" for each finding (IMPL §3.2.3). An answer is recorded only through `answerQuestion`, inside one `HeldSession.change`: it appends the decision before the question's `answered` revision, which regeneration's held-back unblocking relies on (IMPL §3.3.6). A skip is recorded only through `skipQuestion`, built for the live-run script (DM §8.1). A changed answer, or a correction the developer asks for after a withheld decision (IMPL §2.12), is recorded only through `correctDecision`, which refuses a decision already superseded; the regeneration it triggers names the new decision. Taking back a finding marked wrong (IMPL §2.5 `w`, §4.5) goes through `unmarkFinding`.
-- [ ] Recommendation, final review and apply screens (IMPL §2.7–§2.10). When a regeneration part returns `emptied`, because the complete-request scan invalidated every recommendation it would have sent (IMPL §1.7), say that those recommendations were removed because they matched the secret scan, name the rule but never the matched text, and that no call was needed for them. Apply records only apply attempts: the CLI appends the `session_state` with outcome `applied`, stage `complete` and status `completed` after a `succeeded` attempt, from apply or from recovery, and names any temporary file apply couldn't remove (DM §11.2).
-- [ ] An explicit "regenerate recommendations" action on the recommendations screen, which runs `regenerate_recommendations` on demand (IMPL §3.3.6). Specify it in IMPL §2.7 first.
-- [ ] Resume, errors and effort measurement (IMPL §2.11–§2.13). When `proposeArtifact` returns `stale`, because a regeneration failed or hasn't run, say so and name each stale recommendation, for example: "These accepted recommendations rely on findings or decisions that have changed, and couldn't be regenerated: <list>. Reject them, or try regenerating again, then continue." Specify the wording in IMPL §2.12 first.
-- [ ] Released prompts in the CLI: every command that runs model calls passes `loadReleasedPrompts()` (`src/adapters/prompts/released.ts`) as the session's prompt set, never the test placeholders, with a test that the built CLI's calls record each call's released `promptVersion` and `promptHash` (IMPL §3.7).
-- [ ] Opening a session under the lock: the storage directory resolved once at start and refused inside the repository before anything is read (IMPL §4.2); `init` and `resume` take the lock, release it on exit, `SIGINT` and `SIGTERM` with `releaseOnExit`, and change records only through `HeldSession` (IMPL §4.7); a load failure is shown with its check and record, and an older or newer format with its message (IMPL §2.12, §4.9).
-- [ ] `resume` runs recovery after the load checks, in order: apply recovery (DM §11.2, from M5), then `recoverInterruptedWork` for interrupted calls, effort intervals and the `interrupted` state (IMPL §4.6, §4.9).
-- [ ] Interruption only by the lock holder: `status` and `sessions` take no lock and write nothing, and show a `started` call or an `open` interval as in progress while a live process holds the session, and as interrupted otherwise (`unfinishedWork`, IMPL §4.6); `sessions` lists a session that fails the load checks as unreadable, with the check (IMPL §4.2).
-- [ ] The stale-lock prompt: a held lock names its process ID and host; a stale one on this host is offered for removal, defaulting to no, and removed only through `removeStaleLock`; an unreadable lock names its path for removal by hand (IMPL §4.7, §2.12).
-- [ ] `purge-inputs <session-id>`: takes the lock and calls `purgeInputs` (IMPL §4.8); the retention policy is shown at first run and in `status` (IMPL §1.12).
-- [ ] `delete <session-id>`: after a confirmation that defaults to no, takes the lock and removes the whole session directory, retained exchanges included, even for a session that fails the load checks; the exit handler then finds no lock to remove. The storage adapter has no session removal yet; add it here (IMPL §2.2, §4.8).
-- [ ] Finding the session: `resume` without an ID picks the most recent session whose root matches, loading each with the load checks and skipping unreadable ones (IMPL §4.2, §4.3); a session ID with no directory is reported and nothing is created, since only `init` creates one (IMPL §4.7).
-- [ ] Storage and lock refusals: a relative `$AI_ENVIRONMENT_ARCHITECT_HOME` is refused with a message (IMPL §4.2); a file system without hard links stops with `LockUnsupportedError`'s message naming the storage directory (IMPL §4.7).
-- [ ] A change that can't be saved: the message of IMPL §2.12, and the step can be repeated (IMPL §4.7).
-- [ ] Settle the `cancelled` outcome with the commands, probably a `cancel` command (IMPL §4.12).
-- [ ] Decide the command name and replace `<cli>` in the spec.
+- [x] **Slice 1: spec.** IMPL §2 rewritten with the commands, their preconditions, records and exit codes, the answers and selections files, approval by exact hash, the review document, resume and the lock, and the acceptance test (IMPL v0.97). jsdiff and `node:readline/promises` recorded in ADR 0002. After review (IMPL v0.98): the command `aea`, and the answers file's `sessionId`, with `runId` read as an old alias and a test of each.
+- [ ] **Slice 2: skeleton.** `start`, `status`, `continue` and `delete`, the lock, the exit codes and the data notice (IMPL §2.2–§2.4, §2.11, §2.12).
+  - The storage directory is resolved once and refused inside the repository before anything is read. A relative `$AI_ENVIRONMENT_ARCHITECT_HOME` is refused (IMPL §4.2).
+  - Every command that changes a session takes the lock, releases it on exit, `SIGINT` and `SIGTERM` with `releaseOnExit`, and changes records only through `HeldSession` (IMPL §4.7).
+  - Each such command runs the load checks, then apply recovery and `recoverInterruptedWork` (IMPL §2.11, §4.9). A load failure is shown with its check and record, and an older or newer format with its message.
+  - The stale-lock rule gains its 24-hour age for other hosts, and takeover goes through `removeStaleLock` (IMPL §2.11, §4.7).
+  - Each lock records an owner token, checked before every write. Test: a takeover during a waiting prompt makes the first process stop without writing.
+  - Finding the session without `--session` skips unreadable sessions (IMPL §2.2, §4.3).
+  - `delete` adds session removal to the storage adapter. It works even for a session that fails the load checks.
+  - `status` shows unfinished work from `unfinishedWork`, and the retention policy (IMPL §1.12).
+  - `continue` at `inspect` runs calls 1–3 with `loadReleasedPrompts()`, with the test that the built CLI records the released prompt versions and hashes (IMPL §3.7).
+  - A change that can't be saved, and a file system without hard links, give their messages (IMPL §2.12).
+- [ ] **Slice 3: answer.** The findings overview and `answer` on a terminal and from an answers file, with `--template` (IMPL §2.5, §2.6). The answers format moves from `scripts/live/` into `src/`, and the live-run script imports it from there.
+  - An answer is recorded only through `answerQuestion`, inside one `HeldSession.change`: it appends the decision before the question's `answered` revision, which regeneration's held-back unblocking relies on (IMPL §3.3.6).
+  - A skip goes through `skipQuestion`, and a correction through `correctDecision`, which refuses a decision already superseded.
+  - Effort intervals are recorded at each prompt, and a file-driven step records one unknown with the reason `file_input`, which makes active effort unknown (IMPL §2.13, §4.6).
+- [ ] **Slice 4: recommend and review.** `recommend`, with call 4, regenerations that are due, and the `emptied` message (IMPL §2.7). `review` on a terminal and from a selections file, with `--template`, the set checks and the stale message. The review document goes to the session directory (IMPL §2.8). Add jsdiff 9.0.0 (ADR 0002), outside the sandbox.
+- [ ] **Slice 5: apply.** `apply --approve <hash>`: the hash check, the approving review, freshness with the blocked and warning tiers, the `applied` state after a `succeeded` attempt from apply or recovery, and the interrupted-apply messages (IMPL §2.9, §2.11; DM §11). Measure whole-file write performance here (IMPL §4.12).
+- [ ] **Slice 6: end-to-end test and review.** The M7 acceptance test (IMPL §2.14), the rest of the IMPL §2.14 list, and a spec review of the whole CLI.
 
-**Done when:** IMPL §2.14 passes, and a full session on each development repository is completed through the CLI alone.
+**Done when:** IMPL §2.14 passes, including the acceptance test on kutt's snapshot.
 
 ## M8 · Export and first-slice release
 
 **Goal:** a complete, honest first slice that the evaluation pilot can use.
 
-- [ ] Calibration round 2 (prompts, caching, one live re-run of all three repositories). It comes first, before dogfooding and the hand-off, because the prompts must be final before the evaluation is frozen, and M7 doesn't depend on them. The items are in `docs/LIVE_RUNS.md`, "Round 2": the prompt items (`SUP-001` tokens beyond the cited lines, `replace` rather than `withdraw`, preferring `revise` when guidance elaborates or corrects an existing block, citing the script fact for a command), and prompt caching. Target 1 carries over: `SUP-001` rejects at most 10% of proposed items. The re-runs also cover M6's deferred calibrations (`effort`, `reservedOutputTokens`, the default caps, `REF-003` and tier 2 rates), and the open points of calibration round 1:
+- [ ] Calibration round 2 (prompts, caching, one live re-run of all three repositories). The re-runs go through the real CLI (`aea`), not the live-run script. It comes first, before dogfooding and the hand-off, because the prompts must be final before the evaluation is frozen, and M7 doesn't depend on them. The items are in `docs/LIVE_RUNS.md`, "Round 2": the prompt items (`SUP-001` tokens beyond the cited lines, `replace` rather than `withdraw`, preferring `revise` when guidance elaborates or corrects an existing block, citing the script fact for a command), and prompt caching. Target 1 carries over: `SUP-001` rejects at most 10% of proposed items. The re-runs also cover M6's deferred calibrations (`effort`, `reservedOutputTokens`, the default caps, `REF-003` and tier 2 rates), and the open points of calibration round 1:
   - a `run: |` block scalar opened above the cited lines, which `SUP-003` can't see (IMPL §3.9);
   - an absence within one file, which has no form that passes and needs a new kind of evidence (ofetch's `ufo`, kutt's `f20`);
   - claims spread across several citations, which support doesn't check file by file (ofetch `f5`, claude-code-action `f4`);
   - a prose clause no cited line supports, which support doesn't check (claude-code-action `f20`);
   - partial duplication of an existing block, which no rule compares (claude-code-action `r5`).
+- [ ] CLI sessions export what `pnpm live-rates` and `pnpm live-replay` read: the retained requests and responses, the manifest, `session.json` with its root replaced and `content/`, in the live-run layout (M6 protocol, step 5). Round 2's re-runs need it. The live-run's `setup.json` and `answers.json` have no CLI equivalent: the setup each call records, and the answers file when one was used, are added if the protocol still needs them.
 - [ ] Session export, mapped to the Evaluation Requirements (DM §14, IMPL §4), with text withheld for a secret match given as hashes, including the value a `REF-001` or `REF-003` detail names (IMPL §4.10), with each rationale's record references shown as labels (IMPL §3.2.6), with retained exchanges only under `--include-inputs`, and saying when they were purged (IMPL §4.8).
 - [ ] Check every item of ADR 0001's definition of done.
 - [ ] Dogfood: run the tool on this repository and compare its proposal with the hand-written setup. Write up the comparison.
+- [ ] README: limitations. List everything under "Deferred past v0.1.0", and that sessions meant to measure effort must be run interactively (IMPL §2.13).
 - [ ] Update the README status, and tag `v0.1.0`.
 - [ ] Hand the release to the evaluation maintainer for the pilot.
 
-**Done when:** all of the above, with no open serious defects.
+**Done when:** all of the above, including a live CLI session on each development repository, with no open serious defects.
 
 ---
+
+## Deferred past v0.1.0
+
+Decided on 6 December 2026, to keep M7 small (IMPL §2.15). The README's limitations section (M8) lists them:
+
+- Editing a recommendation's wording. The developer rejects it instead.
+- Correcting the effort total by hand.
+- `purge-inputs`. Deleting a session removes its retained exchanges too. Core and the storage adapter already have it (M4).
+- Marking a finding as wrong, and taking the mark back. Core has both (M4).
+- Adding paths or exclusions before analysis, or changing any other context setting (IMPL §1.14).
+- Refreshing a session's analysis after the repository changed. A blocked apply means starting a new session.
+- Raising the budget or the output limit, or skipping a stage, in a session that stopped. Such a session can't go on.
+- Listing sessions (`sessions`).
+- The `cancelled` outcome and a `cancel` command. `delete` removes a session instead.
 
 ## Later (not scheduled)
 
@@ -232,7 +250,7 @@ Maintenance checks for stale paths and commands; scoped rule files; a local web 
 - **8 October 2026:** first version.
 - **11 October 2026:** M2 reordered: excerpting first, then tiers, the secret scan, and the pipeline with the tree and manifest. Selection needs the excerpt function, and the tree is rendered after selection.
 - **14 October 2026:** M2 calibration ran before the "What we read" command existed, through a scratch script that calls the same capture and selection pipeline and sends nothing. It led to the selection changes in IMPL v0.12 and v0.13 and the new default caps. The command step stays open.
-- **20 October 2026:** the command is `<cli> inspect [path]` (IMPL §2.2), a preview of the screen `init` will show.
+- **20 October 2026:** the command is `aea inspect [path]` (IMPL §2.2), a preview of the screen `init` will show.
 - **21 October 2026:** M3 reordered: the pipeline and schemas come first, so each rule is built on parsed output, and evidence basis and known facts are one step. Before it started, IMPL §3 and §1.11 were reconciled with M1 and M2 (IMPL v0.14, DM v0.9).
 - **24 October 2026:** schemas moved to `src/schemas/` (IMPL v0.16). M6 notes that the adapter sends the generated schema unchanged, and that the package ships `prompts/` and loads it relative to its install location.
 - **1 November 2026:** M3's fixture step covers the rules of the first three calls only. Fixtures for the `recommend` and regeneration rules and the reference detector move to M5, where those rules are built. M3 is done: every rule of the first three calls has a rejecting fixture and an accepted near miss, and the IMPL §3.8 property tests pass, with a whole-call determinism property added.
@@ -255,3 +273,5 @@ Maintenance checks for stale paths and commands; scoped rule files; a local web 
 - **22 November 2026:** the live-run tooling is built. The replay contract test becomes its own step, because replaying call 1 needs the repository's contents, which CI doesn't have, and how to rebuild a validation context without them isn't specified yet. Rebuilding call 1's context between phases stays live-run tooling; M7's resume specifies its own.
 - **27 November 2026:** the first live run (ofetch, `ses_dd088742`) led to the reference detector `references/1.3.0` and `REF-003`'s decision route (IMPL v0.70, DM v0.35). Its other observations wait in `docs/LIVE_RUNS.md` as calibration candidates until all three repositories have run.
 - **1 December 2026:** `skipQuestion` is added to core: the live-run script records a `null` answer as a skip, since the CLI never sends call 4 an open question. M7's clarify step uses it too.
+- **6 December 2026:** M7 is cut to six slices: spec, skeleton, answer, recommend and review, apply, and the end-to-end test (IMPL v0.97). Each command runs one step. Every interactive step also takes a file. Approval is `apply --approve` with the exact hash. Editing wording, effort correction and `purge-inputs` are deferred past v0.1.0. The command name is `aea`, the package `ai-environment-architect`.
+- **6 December 2026:** slice 1 approved with changes (IMPL v0.98): the command is `aea`, locks carry an owner token, file-driven steps record effort as unknown (`file_input`), and the answers file names `sessionId`. The six further deferrals are accepted and listed above. M8's round 2 re-runs go through the CLI, which exports what the live-run tools read, and M8 is done only after a live CLI session on each development repository.

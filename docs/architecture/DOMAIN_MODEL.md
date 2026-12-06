@@ -1,8 +1,8 @@
 # Domain Model
 
 **AI Environment Architect · AI Product Studio**  
-**Date:** 5 December 2026  
-**Version:** 0.39 — consolidated specification  
+**Date:** 6 December 2026  
+**Version:** 0.40 — consolidated specification  
 **Status:** Proposed specification for the first implementation slice. Not implemented code.
 
 **Supersedes:** the earlier Data Model and Review Decisions v0.1 and Domain Model v0.2 design drafts, which are not kept in this repository. This is the single authoritative domain model.
@@ -10,6 +10,10 @@
 **Authorities:** [Product Thesis](../product/PRODUCT_THESIS.md) v0.1, [Product Evaluation Requirements](../product/EVALUATION_REQUIREMENTS.md) (5 October 2026), [ADR 0001: Standalone TypeScript CLI](../decisions/0001-standalone-typescript-cli.md) (5 October 2026). The evaluation requirements are a product-facing document outside the frozen evaluation materials; their export requirements are adopted directly in §14.
 
 **Companion:** [Implementation Specification](IMPLEMENTATION_SPEC.md).
+
+### Changes from v0.39
+
+- **M7's CLI (IMPL v0.97).** §10: the review shows the proposed file as a full unified diff in the review document, with each change's recommendation, rationale and support. A separate full-file view is gone. §11.1, §12: refresh within a session isn't offered by v0.1.0's CLI; after a blocked apply the developer starts a new session (IMPL §2.15). §13.2: the manual effort correction is deferred past v0.1.0. A step taken from a file records an interval with an unknown end, which makes active effort unknown; sessions meant to measure effort must be run interactively (IMPL v0.98).
 
 ### Changes from v0.38
 
@@ -605,7 +609,7 @@ If assembly fails, no artifact revision is created. When every accepted revision
 | `outcome` | `approved`, `rejected` |
 | `actor`, `reviewedAt`, `comment?` | |
 
-The review screen shows the full proposed file, the diff from the original, and, for each change, its recommendation, rationale and support. It also lists unresolved gaps, conflicts, and skipped and unreached questions, derived from the session's records, whether or not a held-back entry names them ([`IMPLEMENTATION_SPEC.md`](IMPLEMENTATION_SPEC.md) §4.4.2, "Unresolved items").
+The review document shows the full unified diff from the original to the proposed file, and, for each change, its recommendation, rationale and support. It also lists unresolved gaps, conflicts, and skipped and unreached questions, derived from the session's records, whether or not a held-back entry names them ([`IMPLEMENTATION_SPEC.md`](IMPLEMENTATION_SPEC.md) §4.4.2, "Unresolved items").
 
 An approval is usable only while all of these hold:
 
@@ -622,7 +626,7 @@ Old reviews remain as history and never transfer to a new revision, even if the 
 
 Before any write, rescan the file list and hashes under the snapshot's scope. Compare the result with the snapshot.
 
-**Block** (refresh and re-review required) if any of the following holds:
+**Block** (refresh and re-review required; in v0.1.0's CLI, a new session, IMPL §2.15) if any of the following holds:
 
 - the destination changed, including absent → present or present → absent;
 - a file cited by evidence supporting any selected revision, or its findings, changed or was removed;
@@ -722,7 +726,9 @@ Active developer effort is recorded separately from elapsed generation time.
 
 An interval is recorded as open when the prompt is shown and closed when it is answered. One still open when its session is resumed was interrupted: its end is unknown, and active effort is then reported as a lower bound with the number of interrupted intervals. One still open while another live process holds the session is in progress, and also makes the effort a lower bound, counted separately ([`IMPLEMENTATION_SPEC.md`](IMPLEMENTATION_SPEC.md) §4.6).
 
-Active effort is the sum of these intervals. This is an approximation: a developer may step away while the tool is waiting. The CLI allows a manual correction, recorded with a reason. The export states which method produced the number.
+A step whose input came from a file, not a prompt, records an interval whose end is unknown, with that reason; active effort is then unknown, never zero (IMPL §2.13, §4.6). Sessions meant to measure effort, the evaluation's among them, must be run interactively.
+
+Active effort is the sum of these intervals. This is an approximation: a developer may step away while the tool is waiting. A manual correction, recorded with a reason, is in the model; the CLI offers it after v0.1.0 (IMPL §2.15). The export states which method produced the number.
 
 ## 14. Export
 

@@ -2,8 +2,26 @@
 
 **AI Environment Architect · AI Product Studio**  
 **Date:** 6 December 2026  
-**Version:** 0.96  
+**Version:** 0.98  
 **Status:** Proposed specification. Sections 1–4 are proposed.
+
+### Changes from v0.97
+
+- **Slice 1 review by the developer.** The command is `aea`, the package `ai-environment-architect` (§2.1). Each lock records an owner token, checked before every write, so a process whose lock was taken over while it waited writes nothing (§2.11, §4.7). A file-driven step records an effort interval unknown with the reason `file_input`, saved with its `open` revision in one change, which makes active effort unknown, never zero; sessions meant to measure effort must be run interactively (§2.13, §4.6). `<cli>` was replaced everywhere, in the historical change entries too. The answers file names the session `sessionId`, with `runId` accepted as an old alias (§2.6). The extra deferrals of §2.15 are accepted.
+
+### Changes from v0.96
+
+- **M7's CLI (§2), decided with the developer.** One command per step on a session: `start`, `status`, `answer`, `recommend`, `review`, `apply`, `continue` and `delete`, each with its preconditions, records and exit codes (§2.2). Every interactive step also accepts a file: the answers format, until now the live-run's, made public, and a selections file. Without a file and without a TTY a step exits with 2. `review` writes a review document to the session directory and prints the proposed file's hash; `apply --approve <hash>` records the approval and writes. Prompts use `node:readline/promises`, and the diff uses jsdiff (ADR 0002). The stale-lock rule gains an age (§2.11, §4.7). The M7 acceptance test runs the whole CLI on kutt's snapshot (§2.14).
+- **What this replaces in the earlier text:**
+  - `init` and `resume` become `start` and `continue`. Every command that changes a session now resumes it (§2.11). `sessions` and `purge-inputs` are gone from v0.1.0.
+  - Interactive steps no longer require a TTY: until now `init` and `resume` exited without one.
+  - Approval moves out of final review. There was a `[y/N]` confirmation and "no non-interactive approval path". It is now `apply --approve` with the exact hash. That proves the approval names the content `review` proposed, not that a person typed it. There is still no `--yes`.
+  - The one-at-a-time recommendation screen goes, with its keys, editing and "accept remaining". The review document and decisions by number replace it.
+  - The diff no longer marks lines with `[R2]`. Each recommendation's own content is in the document instead.
+  - A lock from another host could never be removed. It can now be taken over once it is 24 hours old, after the prompt.
+  - These all go: the "What we read" keys `v`, `a` and `x`; marking a finding wrong (`w`); refresh after a blocked apply; the `[r] Retry` prompts, now running the command again; raising the budget or output limit, and skipping a stage, from the CLI; and correcting the effort total. §2.15 lists what is deferred.
+  - The interrupted-apply retry is `apply --approve`, not a `[y/N]`. The prompt-library open point is closed.
+- **Settled in the spec review.** After call 4, `answer`, `recommend` and `review` work at any stage before an outcome, so no session is left without a command that moves it on. A correction is "due" for regeneration by `seq` order alone, with no new field. `review` keeps its selections and proposal in one change, discarded when a check fails. `apply` checks freshness before it records the approval. The 24-hour age applies only to locks from other hosts. The acceptance test maps the recorded answers onto the new session's IDs and fakes the token count and model limit. How effort is reported for steps taken from files is left open (§2.15).
 
 ### Changes from v0.95
 
@@ -490,7 +508,7 @@ Section 3 and §1.11 reconciled with M1 and M2 before M3. No existing rule ID ch
 
 `algorithmVersion` is `context-select/1.3.0`, because ignored directories change capture and the tree.
 
-- **Inspect preview (§2.2, §2.4).** `<cli> inspect [path] [--list | --json] [--debug]` prints the "What we read" summary without a session and sends nothing. The summary's rows note files not read for budget, and the mock-up's destination note is `CLAUDE.md (41 blocks)`. Exclusion rules record their group, so the "Not sent" line can count excluded files by kind.
+- **Inspect preview (§2.2, §2.4).** `aea inspect [path] [--list | --json] [--debug]` prints the "What we read" summary without a session and sends nothing. The summary's rows note files not read for budget, and the mock-up's destination note is `CLAUDE.md (41 blocks)`. Exclusion rules record their group, so the "Not sent" line can count excluded files by kind.
 - **Default caps (§1.5, §1.14), calibrated on the development repositories (M2).** `initialContextBytes` 240,000 → 300,000; tier 2 cap 60,000 → 70,000; tier 5 cap 80,000 → 130,000; tier 5 per-file cap 6,000 → 12,000; `maxSourceFiles` 24 → 32. Tiers 1, 3 and 4 are unchanged. The evidence:
   - The two smaller repositories used 48 KB and 88 KB of 240 KB. Only the per-file cap and the file limit bound them: a library's core file sent only its imports and one small declaration, and a web app stopped at 24 files with 136 KB of budget left.
   - The third repository filled tiers 1, 2, 3 and 5, skipping its main usage document and 100 source files.
@@ -575,7 +593,7 @@ Calibration on the development repositories (M2) changed the selection algorithm
 
 **Builds on:** [Domain Model](DOMAIN_MODEL.md) v0.6, [ADR 0001: Standalone TypeScript CLI](../decisions/0001-standalone-typescript-cli.md), [Product Evaluation Requirements](../product/EVALUATION_REQUIREMENTS.md).
 
-**Command name:** `<cli>` is a placeholder until the command name is chosen.
+**Command name:** `aea`, the `bin` of the package `ai-environment-architect`.
 
 ### Changes from v0.1
 
@@ -1106,7 +1124,7 @@ Hashes identify content but cannot recreate it. To make a session replayable, th
 
 - **`retainModelInputs`** (default `true`): the exact rendered request body of every model call is stored in the session directory as a content-addressed file, referenced from the model-call record. This content has already been sent to the provider; retaining it locally adds no new exposure beyond local storage. The exact response body is retained the same way, under the same setting, for replay only (§4.8).
 - Retained inputs and responses are **never included in exports by default**. Including them is an explicit export option.
-- Retained inputs and responses are deleted when the session is deleted, and can be purged separately while keeping the rest of the session. The CLI shows the policy at first run and in session status.
+- Retained inputs and responses are deleted when the session is deleted, and can be purged separately while keeping the rest of the session (in core; the `purge-inputs` command is deferred past v0.1.0, §2.15). The CLI shows the policy in the data notice and in `status`.
 - With retention on, a session is **replayable**: every request can be re-sent exactly, even if repository files have since changed.
 - With retention off, replay requires the original files at the recorded hashes. Any mismatch is reported, and replay stops.
 
@@ -1289,39 +1307,71 @@ All defaults are starting points. They are calibrated on the product-development
 
 ### 2.1 Principles
 
-- **One decision at a time.** Each screen asks for one kind of input. Information that supports a decision is one keystroke away, not printed by default.
-- **Always oriented.** Every screen starts with the stage, its position in the workflow, and the session ID.
-- **Nothing is written without final approval.** Accepting recommendations never writes. The only write is the apply step after explicit, exact approval, and the default answer is no.
-- **No automatic approval.** There is no `--yes` flag or non-interactive approval path in the first slice. Approval must be a person.
-- **Save and quit anywhere.** Every prompt accepts `q`. Progress up to the last completed action is kept, and `resume` returns to the same point.
+- **One step per command.** Each command runs one step of the workflow on one session, saves it and exits. `continue` runs whichever step the session's stage needs next. There is no long-running interactive program, so quitting between steps never loses anything.
+- **Every interactive step also accepts a file.** A step that asks the developer something (answering questions, deciding on recommendations) asks on a terminal, or reads the same input from a file (§2.6, §2.7). Without a file and without a TTY, the command fails with a clear message and never guesses an answer.
+- **Always oriented.** Every command's output starts with the stage, its position in the workflow, and the session ID.
+- **Nothing is written to the repository without approval of the exact content.** Deciding on recommendations never writes. The only write is `apply`, given the exact content hash that `review` printed (§2.8). There is no `--yes` flag.
+- **Save and quit anywhere.** Every prompt accepts `q`. Progress up to the last completed action is kept, and the next command continues from that point.
 - **Readable without colour.** Status is always shown with a text label or symbol as well as colour. `NO_COLOR` and non-TTY output are respected.
 - **Plain language.** Basis labels, statuses and errors use the words in this section. Internal record names appear only in IDs.
 
-The command name is a placeholder: `<cli>`.
+The command is `aea`, the `bin` of the package `ai-environment-architect`. Prompts use `node:readline/promises`, with no prompt library (ADR 0002). Input and output streams and the TTY test are injected, so tests drive both the terminal and the file paths.
 
 ### 2.2 Commands
 
 | Command | Purpose |
 |---|---|
-| `<cli> init [path]` | Start a session for the repository at `path` (default: current directory) |
-| `<cli> resume [session-id]` | Continue a session (default: most recent for this repository) |
-| `<cli> status [session-id]` | Show stage, status, unresolved items, cost and effort so far |
-| `<cli> sessions` | List sessions, with repository, stage, outcome and last update |
-| `<cli> export <session-id> [--include-excerpts] [--include-inputs] [--out <dir>]` | Write the session export (§4.10, [`DOMAIN_MODEL.md`](DOMAIN_MODEL.md) §14) |
-| `<cli> delete <session-id>` | Delete a session and its retained inputs and responses, after confirmation |
-| `<cli> purge-inputs <session-id>` | Delete retained model inputs and responses only (§4.8) |
-| `<cli> inspect [path] [--list \| --json] [--debug]` | Show the "What we read" summary (§2.4) for the repository at `path` without starting a session. Nothing is sent or written |
+| `aea start <repo>` | Start a session for the repository at `repo`: start checks, data notice, snapshot and the "What we read" summary (§2.3, §2.4). Nothing is sent |
+| `aea status` | Show stage, status, the next command, unresolved items, cost and effort so far. Takes no lock and writes nothing |
+| `aea answer [--answers <file>] [--template]` | Answer the questions, or change an answer (§2.6) |
+| `aea recommend` | Run the `recommend` call, or a regeneration that is due (§2.7) |
+| `aea review [--selections <file>] [--template]` | Write the review document, take decisions on the recommendations, and propose the file (§2.7, §2.8) |
+| `aea apply --approve <hash>` | Approve and write the proposed file with that exact content hash (§2.9) |
+| `aea continue [options]` | Run the next step for the session's stage, with that step's options (below) |
+| `aea delete <session-id>` | Delete a session and its retained inputs and responses, after confirmation |
+| `aea inspect [path] [--list \| --json] [--debug]` | Show the "What we read" summary (§2.4) for the repository at `path` without starting a session. Nothing is sent or written |
+| `aea export <session-id> [--include-excerpts] [--include-inputs] [--out <dir>]` | Write the session export (§4.10, [`DOMAIN_MODEL.md`](DOMAIN_MODEL.md) §14). Built in M8 |
 
-`status`, `sessions`, `export` and `inspect` support `--json`. Interactive steps require a TTY; run in a non-TTY environment, `init` and `resume` print an explanation and exit without changing anything.
+**Which session.** `status`, `answer`, `recommend`, `review`, `apply` and `continue` take `--session <id>`. Without it they use the most recent session whose root is the repository containing the current directory (§4.3), loading each candidate with the load checks and skipping unreadable ones. Every command prints the session ID it used. `delete` always needs the ID. An ID with no session directory is reported, and nothing is created: only `start` creates a session (§4.7).
+
+**Common to every command that changes a session.** It resolves the storage directory and refuses one inside the repository before anything is read (§4.2), takes the lock (§2.11, §4.7), runs the load checks, then recovery (§2.11), and only then its own step. It releases the lock on exit, including on `SIGINT` and `SIGTERM`. `status`, `inspect` and `export` take no lock and write nothing. `--debug` adds stack traces to errors, and `--json` is accepted by `status`, `inspect` and `export`.
+
+**Stages after call 4.** Once call 4 has completed, `answer` (to correct), `recommend` and `review` are allowed at stages `recommend`, `review` and `apply`, while the session has no outcome; each appends the stage it leaves the session at. So the developer can go back to the decisions after a file was proposed, or reject a recommendation a failing regeneration left stale.
+
+**`continue`** runs, by the latest stage (§4.4.2): `inspect` → analysis (§2.4); `clarify` → `answer`; `recommend` → `recommend`; `review` → `review`. It passes on the options that step takes (`continue --answers <file>`). In stage `apply` it refuses, because it never approves, and prints the `apply --approve <hash>` line. For a session with an outcome it prints the status and refuses.
+
+**Exit codes.** Every command uses the same four:
+
+| Code | Meaning |
+|---|---|
+| 0 | The step finished. What it recorded is saved |
+| 1 | The step started and stopped: a model call failed, every item failed validation, the budget was reached, freshness blocked the write, apply refused an unsafe destination or an interrupted attempt (DM §11.2), the lock was taken over while the command waited (§2.11), the destination rule (§1.5) or a file changing during capture stopped `start`, a save failed or the session failed its load checks. Everything recorded before the stop is saved, and the message says what the developer can do (§2.12) |
+| 2 | Usage or input: an unknown command or option, a missing argument, an answers or selections file that can't be read or doesn't pass its checks (decisions that exclude each other or can't be combined included), or an interactive step with neither a file nor a TTY. Nothing is recorded, except what the lock and recovery write (§2.11) |
+| 3 | Refused before the step began: no session found, the session is locked, the stage doesn't allow the command, the data notice isn't confirmed, the storage directory is inside the repository, the hash isn't the proposed file's, or nothing is due. Nothing is recorded, except what the lock and recovery write (§2.11) |
+
+A command ended by `SIGINT` or `SIGTERM` removes its lock and raises the signal again, so the shell sees the signal (§4.7). `inspect` keeps its own use of 1 and 2 (§2.4).
+
+**Each command: preconditions, records and exit codes.** Every command that changes a session can also write what recovery writes (§2.11), and every model call's records (§4.6).
+
+| Command | Preconditions | Records it writes | Exits |
+|---|---|---|---|
+| `start <repo>` | `repo` is a directory; the API key variable is set; the data notice is confirmed for this root, on a terminal or earlier (§2.3) | The session header, a `session_state` (`inspect`, `awaiting_user`), the first `generation_config`, and what `recordInspection` writes: the `snapshot`, the known-fact findings and the context's deterministic gaps; `notices.json` when the notice is confirmed. When the destination rule or a changing file stops it, no session is created | 0, 1, 2, 3 (no key, notice not confirmed, storage inside the repository) |
+| `status` | A session | None | 0, 1 (load failure), 3 (no session) |
+| analysis (`continue` at `inspect`) | Stage `inspect`; no file in the snapshot changed since `start` | A `session_state` (`inspect`, `running`); calls 1–3 and their records (§1.2): findings, conflicts, the expansion round, questions, unreached questions; a `session_state` to `clarify`, or to `recommend` when no question is open | 0, 1, 3 |
+| `answer` | Stage `clarify`, or after call 4 as above. Answering an open question needs stage `clarify`; a correction needs an answered question and no regeneration due (§2.7) | Per answer: the `decision` and the question's `answered` revision (`answerQuestion`); per skip, the `skipped` revision (`skipQuestion`); per correction, the superseding decision (`correctDecision`); effort intervals at each prompt; a `session_state` to `recommend` when no question is left open, or after a correction that makes a regeneration due | 0, 1, 2, 3 |
+| `recommend` | Stage `recommend` with no open question, or after call 4 as above | A `session_state` (`recommend`, `running`); call 4 or 5 and their records: recommendation revisions, `held_back`, `no_change_reason`, invalidations; a `session_state` to `review`, also when nothing was due | 0, 1, 3 (stage) |
+| `review` | Stage `review`, or after call 4 as above | `selection`s; an `artifact_revision` when at least one is accepted; a `session_state` to `apply`, or, with none accepted, the outcome `no_change` with stage `complete` and status `completed` (§2.10); effort intervals at each prompt. The review document (§2.8), outside the records | 0, 1, 2 (a file's decisions exclude each other or can't be combined), 3 (stale recommendations, a clash left by a refresh or hand edit, no recommendations to decide) |
+| `apply --approve <hash>` | Stage `apply`; an active artifact revision whose `proposedHash` is `<hash>`; freshness not blocked, and a warning only on a terminal | A `review` `approved` with `contentHash` `<hash>`, unless a usable approval with that hash exists; `apply_attempt` revisions; after a `succeeded` attempt, the outcome `applied` with stage `complete` and status `completed` | 0, 1 (blocked, unsafe destination, interrupted attempt, or the write failed), 3 (wrong hash, warning without a TTY) |
+| `delete <session-id>` | The session directory exists; confirmed on a terminal, `[y/N]`, defaulting to no | None: the whole directory is removed, even for a session that fails the load checks | 0, 3 (not confirmed, no TTY, locked) |
 
 ### 2.3 Start
 
-`init` performs checks before anything is read or sent:
+`start <repo>` performs checks before anything is read or sent:
 
 1. Resolve the repository root (Git root if present, otherwise the given path). Show it.
-2. Report Git state: commit and whether the working tree has uncommitted changes. Uncommitted changes are allowed and will be included; the screen says so.
-3. Check the API key environment variable. If it is missing, explain how to set it and exit.
-4. Show the model, the generation budget and the question budget, with how to change them.
+2. Report Git state: commit and whether the working tree has uncommitted changes. Uncommitted changes are allowed and will be included; the output says so.
+3. Check the API key environment variable. If it is missing, explain how to set it and exit with 3.
+4. Show the model, the generation budget and the question budget.
 5. **First run for this repository:** show the data notice and require explicit confirmation:
 
 ```text
@@ -1336,16 +1386,18 @@ for analysis. You'll see exactly which files before anything is sent.
 • Files matching known secret patterns are blocked. Pattern matching
   can't detect every kind of credential.
 • What's sent is kept locally with the session so it can be replayed.
-  You can delete it at any time.
+  You can delete it with the session at any time.
 
 Continue? [y/N]
 ```
 
-If a session is already in progress for this repository, `init` offers to resume it or start a new one.
+Without a TTY, a notice not yet confirmed for this root and version refuses the command (exit 3): "The data notice hasn't been confirmed for this repository. Run `aea start <repo>` in a terminal once to read and confirm it." Confirmation is recorded in `notices.json` (§4.9).
+
+Then `start` takes the snapshot, selects the context and prints the "What we read" summary (§2.4). It sends nothing. If another session for this root has no outcome, `start` names it (`aea continue --session <id>` resumes it) and starts the new one anyway; the new one is then the most recent.
 
 ### 2.4 Inspect
 
-Deterministic steps print short progress lines: listing files, hashing, parsing the existing `CLAUDE.md`, selecting context. Then the **"What we read"** summary (§1.13) is shown before anything is sent:
+Deterministic steps print short progress lines: listing files, hashing, parsing the existing `CLAUDE.md`, selecting context. Then the **"What we read"** summary (§1.13):
 
 ```text
 INSPECT · step 1 of 5 · session ses_01J…
@@ -1360,32 +1412,30 @@ What will be sent for analysis  (231 KB of 310 KB)
   Source samples                21 files    79 KB   4 test examples, 9 excerpted
 
   Not sent: node_modules (not entered), 3 lockfiles, 1 file blocked (secret pattern)
-  Ignored by .gitignore: 6 entries   logs/ (not entered), server/config.js, … ([v] lists all)
+  Ignored by .gitignore: 6 entries   logs/ (not entered), server/config.js, …
 
-  [Enter] Send for analysis   [v] View file list   [a] Add paths
-  [x] Add exclusions   [q] Save and quit
+Nothing has been sent. To send it for analysis: aea continue
+To see every file and the reason for each: aea inspect <repo> --list
 ```
 
-- `v` lists each item with its reason and excerpt range, and every skipped or blocked path with its reason.
-- `a` and `x` change the settings, recompute the selection, and show the summary again with the new size. Adding an `ignored` path with `a` adds it to `includeIgnored` (§1.4, §1.14), so a new snapshot keeps that file as a candidate; it then belongs to a tier as usual.
 - The "Not sent" line names each excluded directory followed by `(not entered)`, because capture never enters it and has no count of its contents (§1.4). Excluded files are counted by kind, and secret-blocked files are counted.
 - The ignored line lists `ignored` entries (§1.4), first in path order, with the count; an ignored directory is shown as `logs/ (not entered)`. When ignore rules were not applied, it reads instead `Ignored files couldn't be identified (<reason>): only the default exclusions were used.`
 - The known facts row counts the facts sent (§3.2.5), with `N not sent (budget)` when the section's cap left some out.
 - Each row's notes count what was excerpted, sent as an outline alone (§1.6), and not read because the budget ran out (`N not read (budget)`). The agent configuration row names the destination with its block count, or says `no CLAUDE.md yet`.
-- If the destination rule (§1.5) stops the session, this screen explains why and what to do, and nothing is sent.
+- If the destination rule (§1.5) stops the session, the output explains why and what to do, and nothing is sent.
 
-After **Enter**, analysis runs. Progress shows the current call, elapsed time and cost so far. If the model requests expansion, the CLI shows what was requested and what was accepted or rejected, then continues automatically: expansion has already been validated against scope, exclusions and budget.
+**Analysis.** `continue` at stage `inspect` is the developer's acceptance of the summary: it runs calls 1–3 (§1.2). It first reads the repository again and compares every file with the snapshot's hashes; if one changed, it sends nothing, says which, and exits with 3 (start a new session; refresh within a session is not in v0.1.0, §2.15). Progress shows the current call, elapsed time and cost so far. If the model requests expansion, the output shows what was requested and what was accepted or rejected, then continues: expansion has already been validated against scope, exclusions and budget. It ends with the findings overview (§2.5) and the next command.
 
-**Preview without a session.** `<cli> inspect [path]` runs the same capture and selection and prints the same summary, then exits. It is not interactive and starts no session, so it differs from the screen above in three places: the header reads `INSPECT · preview · no session · nothing is sent`, followed by the repository path and the git state (the commit and whether there are uncommitted changes, or why git wasn't used); the heading reads "What would be sent for analysis"; and the key prompts are replaced by `Run with --list to see every file and the reason for each.` and these options:
+**Preview without a session.** `aea inspect [path]` runs the same capture and selection and prints the same summary, then exits. It starts no session, so it differs from the output above in three places: the header reads `INSPECT · preview · no session · nothing is sent`, followed by the repository path and the git state (the commit and whether there are uncommitted changes, or why git wasn't used); the heading reads "What would be sent for analysis"; and the closing lines are replaced by `Run with --list to see every file and the reason for each.` and these options:
 
-- `--list` prints what `v` shows: every item with its ID, path, reason, lines sent and bytes; the tree's size; every path not read for budget; and every path not sent, with the rule, the secret rule, `listed only`, `unreadable`, symbolic link or `ignored`. Any path or link target that matches the secret scan is shown as `<withheld>` with the start of its hash; the summary shows `<withheld>` alone.
+- `--list` prints every item with its ID, path, reason, lines sent and bytes; the tree's size; every path not read for budget; and every path not sent, with the rule, the secret rule, `listed only`, `unreadable`, symbolic link or `ignored`. Any path or link target that matches the secret scan is shown as `<withheld>` with the start of its hash; the summary shows `<withheld>` alone.
 - `--json` prints the input manifest (§1.13), or the stop or instability as JSON, with changed paths recorded like manifest paths (`pathHash` when they match the secret scan). It goes to standard output even when the command exits with 1.
 - When the destination rule stops the session, or a file changes after capture, it prints the explanation and `Nothing was sent.`, and exits with 1. Usage errors exit with 2. Errors are one plain sentence; `--debug` adds the stack trace.
 - Lines stay within 80 columns, except where a single path is longer than the line.
 
 ### 2.5 Findings
 
-A grouped overview, shown once, before questions:
+A grouped overview, printed at the end of analysis and at the start of `answer` on a terminal:
 
 ```text
 INSPECT · findings
@@ -1409,22 +1459,20 @@ Conflicts  (1)
 Gaps  (2)
   ○ No lint command found for services/api
   ○ Not inspected: services/worker (listed, not read)
-
-  [Enter] Continue to questions   [e] Show evidence for an item
-  [w] Mark a finding as wrong   [q] Save and quit
 ```
 
 - Basis labels are always words: **documented**, **observed**, **existing guidance**, **your decision**.
 - Symbols: `●` finding, `▲` conflict, `○` gap or not inspected. Each is paired with its group name, so colour and symbol are never the only signal.
-- `e` shows the cited excerpts with paths and line numbers. An excerpt whose Evidence records `added` is labelled "added by code", with the rule; one whose range was corrected shows the original and corrected lines.
-- `w` records a **correction**: the developer says what is wrong in a short note. It becomes a `developer_correction` decision. The finding is kept, marked "corrected by you", and is not used to support recommendations.
+- The cited excerpts of each finding that supports a recommendation are in the review document (§2.8), where an excerpt whose Evidence records `added` is labelled "added by code", with the rule, and one whose range was corrected shows the original and corrected lines.
 
 ### 2.6 Clarify
 
-Questions are asked one at a time, up to the question budget:
+`answer` takes the answers on a terminal, or from an answers file.
+
+**On a terminal.** Questions are asked one at a time, up to the question budget:
 
 ```text
-CLARIFY · step 2 of 5 · question 1 of 4
+CLARIFY · step 2 of 5 · question 1 of 4 · session ses_01J…
 
 How should new frontend code make API requests?
 
@@ -1436,7 +1484,7 @@ the code disagree (see conflict above).
   3  Direct fetch is fine
   4  Something else (type your answer)
 
-  [1-4] Answer   [e] Show evidence   [s] Skip   [q] Save and quit
+  [1-4] Answer   [s] Skip   [q] Save and quit
 ```
 
 - Options are suggestions. Choosing one, or typing an answer, leads to a **confirmation** of the decision as it will be recorded:
@@ -1446,110 +1494,149 @@ Record this decision?
 
   "New frontend code uses the generated client in packages/api-client,
    except for streaming requests."
-  Applies to: apps/web
+  Applies to: the whole repository
 
-  [y] Record   [e] Edit wording   [p] Change scope   [b] Back
+  [y] Record   [t] Type it differently   [p] Change scope   [b] Back
 ```
 
-- **Skip** leaves the question unresolved. The screen says so: "Recommendations that depend on this will be held back."
-- After the last question, or when the budget is reached, a summary lists recorded decisions and skipped questions. Questions not presented are recorded as `unreached`, with reason `budget` if they ranked beyond it (§3.3.4) and `session_ended` otherwise ([`DOMAIN_MODEL.md`](DOMAIN_MODEL.md) §8.1).
+- **Skip** leaves the question unresolved. The output says so: "Recommendations that depend on this will be held back."
+- Each answer is recorded and saved before the next question is shown.
+- With no open question, `answer` on a terminal lists the answered questions and asks which answer to change, by number; the new answer is a correction (below).
+
+**From a file.** `answer --answers <file>` reads the answers format, which was the live-run format and is now public. `answer --template` prints a file with every open question and an empty answer, and records nothing.
+
+```json
+{
+  "sessionId": "ses_01J…",
+  "questions": [
+    {
+      "questionId": "q_…",
+      "prompt": "How should new frontend code make API requests?",
+      "reason": "…",
+      "options": ["Always use the generated client in packages/api-client", "…"],
+      "answer": { "statement": "…", "scope": { "kind": "repository" }, "exceptions": [] }
+    }
+  ],
+  "correction": null
+}
+```
+
+- `sessionId` is the session ID; another one is refused. The loader also accepts `runId`, the live-run format's name, as an old alias, so recorded `answers.json` files still load; a file with both is refused. `prompt`, `reason` and `options` are copies for the reader, and aren't read.
+- A question still open is answered with `answer` (through `answerQuestion`) or, when `answer` is `null`, skipped (through `skipQuestion`). Every open question must be listed: a missing one is refused, so a file never leaves a question open by accident.
+- An entry for a question that is no longer open is not applied, and the output lists it as already recorded. An earlier answer is changed only through `correction`.
+- `correction`, when set, is a new answer to a question answered before this command ran, recorded through `correctDecision`. It returns the session to stage `recommend`, so that `recommend` runs the regeneration it triggers (§3.3.6).
+- The whole file is checked first: its shape (strict, as for model output), the session, every question ID, every open question listed, and the correction's question answered. Any failure exits with 2 and records nothing, naming the entry and the reason. Then each answer is recorded and saved in turn, as on a terminal.
+
+When no question is open any more, the remaining questions beyond the budget are already `unreached` (§3.3.4), and `answer` appends a `session_state` to stage `recommend`. Before it, a summary lists recorded decisions and skipped questions.
 
 ### 2.7 Recommendations
 
-**Overview first:**
+**`recommend`** runs, in this order, whichever is due, and nothing else:
+
+1. Call 4, `recommend`, when no `recommend` call has completed.
+2. Otherwise, the regeneration (call 5, §3.3.6) of a correction that is **due**: the latest correction, when `planRegeneration` gives it at least one call and no `recommend` or `regenerate_recommendations` call completed after it, in `seq` order. A correction made before call 4 is never due, since call 4 saw it. A regeneration that failed leaves its correction due, so running `recommend` again is the explicit "regenerate recommendations" action. `answer` refuses a second correction while one is due, so at most one is due at a time. This is derived from the records, with no new field (§4.4.2).
+
+When a correction needs no call (`planRegeneration` returns none), or nothing is due, `recommend` sends nothing, moves the session to stage `review` and says so. It ends with the overview:
 
 ```text
-RECOMMEND · step 3 of 5
+RECOMMEND · step 3 of 5 · session ses_01J…
 
 7 recommendations for CLAUDE.md
   4 add · 2 revise · 1 remove
   2 held back: they depend on a skipped question or an unresolved conflict
 
-  [Enter] Review one by one   [h] Show held-back items   [q] Save and quit
+Next: aea review
 ```
 
-**Then one recommendation at a time:**
+When a regeneration part returns `emptied`, because the complete-request scan invalidated every recommendation it would have sent (§1.7), the output says that those recommendations were removed because they matched the secret scan, names the rule but never the matched text, and says that no call was needed for them.
+
+**`review`** takes the decisions. It first writes the review document (§2.8) with every current recommendation, numbered from 1 in the order of their current revisions, and no diff yet. It then takes a decision for each, on a terminal or from a selections file.
+
+**On a terminal**, by number:
 
 ```text
-RECOMMEND · 2 of 7 · revise
+REVIEW · step 4 of 5 · session ses_01J…
 
-Section: Conventions › item 3
+7 recommendations. Read them in:
+  ~/.local/share/ai-environment-architect/sessions/ses_01J…/review.md
 
-  Current:   Use fetch for API requests.
-  Proposed:  Use the generated client in packages/api-client for API
-             requests in apps/web. Streaming requests may use fetch.
+Accept which recommendations? Give their numbers (for example 1 3 4),
+or "none". The others are rejected.
+> 1 2 4 6
 
-Why: replaces outdated guidance with your recorded decision.
-
-Based on
-  • your decision (question 1)
-  • documented: docs/architecture.md:42-51
-  • existing guidance being replaced: CLAUDE.md, Conventions item 3
-
-References
-  • packages/api-client      exists
-
-  [a] Accept   [r] Reject   [e] Edit wording   [v] View evidence
-  [n] Next   [p] Previous   [q] Save and quit
+Accept 1, 2, 4, 6 · reject 3, 5, 7?  [y/N]
 ```
 
-- Commands are always labelled **found, not run**.
-- The **Why** line is the recommendation's rationale, with each record it names shown as a label with the record's own text, such as `[decision: "Use the generated client…"]` (§3.2.6), never an ID or an alias.
-- **Edit** opens the wording in `$EDITOR` (or an inline editor if it is unset). On save, the new revision is validated ([`DOMAIN_MODEL.md`](DOMAIN_MODEL.md) §9.1). Failures are shown with the reason, for example "Mentions `src/api.ts`, which doesn't exist in this repository". The developer can edit again or discard the edit.
-- If two `revise` or `remove` recommendations target the same block, accepting one shows: "This replaces the same text as recommendation 5, which can't also be accepted," and leaves recommendation 5 unchanged.
-- A `remove` of a heading is shown as removing its whole section, with the section's first lines and its block count: "Removes the section Testing (6 blocks)." If it and a recommendation that revises or removes a block inside the section are both candidates, accepting one shows: "This changes text inside the section recommendation 5 removes, so they can't both be accepted," and leaves the other unchanged. Additions inside a removed section are not affected: they go where the section was. A `revise` of the section's own heading is shown with this message too; two removals of one section are shown as replacing the same text.
-- If the accepted recommendations pass on their own but can't be combined into one file ([`DOMAIN_MODEL.md`](DOMAIN_MODEL.md) §9.3), the CLI says which, for example: "Recommendations 2 and 4 both add text after Conventions › item 3, and together the second would merge into the first. Reject one of them to continue." It returns to the recommendations, and final review isn't reached until one is rejected.
-- If two accepted recommendations clash, because a refresh re-anchored their targets or the session was edited by hand ([`DOMAIN_MODEL.md`](DOMAIN_MODEL.md) §9.2), the CLI names the pair with the message of their reason above, for example: "Recommendations 2 and 5 are both accepted, but 2 changes text inside the section 5 removes. Reject one of them to continue." Final review isn't reached while a clash exists, and assembly is never run on a clashing set.
-- **Accept remaining:** after at least one item has been reviewed individually, `A` accepts all remaining **add** recommendations, after showing a list of them. Revisions and removals always need individual decisions, because they change existing guidance.
-- When all items have a decision, the CLI moves to final review. If none were accepted, it offers to finish without changes (§2.10).
+**From a file**, `review --selections <file>`. `review --template` prints one with every current recommendation and no choice, and records nothing:
 
-### 2.8 Final review
+```json
+{
+  "sessionId": "ses_01J…",
+  "selections": [
+    { "number": 1, "recommendationId": "rec_…", "revision": 2, "choice": "accept" },
+    { "number": 2, "recommendationId": "rec_…", "revision": 1, "choice": "reject" }
+  ]
+}
+```
+
+- `choice` is `accept` or `reject`. `number` is a copy for the reader, and isn't read.
+- Every current recommendation must be listed with its current revision. A missing one, an unknown ID, or a revision that is no longer current is refused, so a decision is never applied to wording the developer didn't see.
+- The file is checked first, as for answers (§2.6). Any failure exits with 2 and records nothing.
+
+Either way, the decisions are checked as a set before any is kept. The selections and the proposal are made in one `HeldSession.change`, rejections before acceptances, because `select` refuses an acceptance that excludes a selection still accepted; when any check below fails, the change is discarded and nothing is saved:
+
+- If two accepted recommendations exclude each other (DM §9.1), `review` names them, for example: "Recommendations 2 and 5 both change Conventions › item 3, so they can't both be accepted." On a terminal it asks again; from a file it exits with 2. A `remove` of a heading counts as removing its whole section, and a `revise` or `remove` inside it, or a `revise` of its heading, excludes it. Additions inside a removed section are not affected: they go where the section was.
+- If the accepted recommendations can't be combined into one file (DM §9.3), it names them in the same way: "Recommendations 2 and 4 both add text after Conventions › item 3, and together the second would merge into the first."
+- If a refresh or a hand edit left two current accepted selections clashing (DM §9.2), `review` names the pair, and asks for decisions again; assembly is never run on a clashing set.
+- If `proposeArtifact` returns `stale`, because a regeneration failed or hasn't run, `review` says: "These accepted recommendations rely on findings or decisions that have changed, and couldn't be regenerated: <list>. Reject them, or run `aea recommend` to try regenerating again." It exits with 3, keeping nothing.
+
+Then the selections are recorded. With at least one accepted, the file is assembled and the artifact revision recorded; `review` rewrites the review document with the decisions and the diff, and ends:
 
 ```text
-REVIEW · step 4 of 5
+Proposed CLAUDE.md · 4 accepted · 3 rejected · +18 −3 lines
+Content: sha256:9f2c5e…41ab
 
-CLAUDE.md · 5 accepted changes · +18 −3 lines
-
-Still unresolved (not included in this file)
-  ○ No lint command found for services/api
-  ○ Skipped: "Which checks must run before changing migrations?"
-
-  [d] Show diff   [f] Show full file   [Enter] Approve and write
-  [b] Back to recommendations   [q] Save and quit
+The review document now has the full diff. To write this file:
+  aea apply --approve sha256:9f2c5e…41ab
 ```
 
-- **Still unresolved** lists the unresolved items of §4.4.2 (gaps, unresolved conflicts, and skipped, unreached or open questions), derived from the session's records, never from a model's held-back entries. An unreached question says why: `○ Not asked (question budget): "…"` or `○ Not asked (session ended): "…"`. The counts of unresolved items in §2.9 and §2.10 come from the same list.
-- The diff marks each change with its recommendation number, for example `[R2]`, so every changed line can be traced. The full file view shows the complete proposed content.
-- **Approve** shows a final confirmation with the exact target and content:
+The hash is printed in full, here shortened. With none accepted, `review` finishes without changes (§2.10).
 
-```text
-Write CLAUDE.md?
+Commands are always labelled **found, not run**. Recommendation wording can't be edited in v0.1.0: the developer rejects a recommendation instead (§2.15).
 
-  Path:    /Users/thanos/code/acme/CLAUDE.md  (replaces existing file)
-  Size:    3,912 bytes
-  Content: sha256:9f2c…41ab
+### 2.8 The review document
 
-  [y/N]
-```
+`review` writes `review.md` in the session directory (§4.2), never in the repository. It is derived from the records, written whole by atomic rename each time `review` runs, and no record refers to it. It is Markdown, and plain enough to read as text. In order:
 
-The default is **no**. `y` records the review and starts the apply step. `N` returns to the review screen.
+1. **Header:** the session ID, the repository root and commit, and the proposed file's content hash, or "No proposal yet: decide on the recommendations first".
+2. **Each recommendation**, under its number, its operation and its decision, if any (`accepted`, `rejected` or `undecided`), with its ID and revision:
+   - **Operation and target:** `add`, `revise` or `remove`, and for `revise` and `remove` the target block quoted as it is in `CLAUDE.md`, with its section path (`Conventions › item 3`). A `remove` of a heading quotes the section's first lines and gives its block count: "Removes the section Testing (6 blocks)." An `add` names the block it follows.
+   - **Proposed content,** quoted exactly as it would be written.
+   - **Rationale,** with each record it names shown as a label with the record's own text, such as `[decision: "Use the generated client…"]` (§3.2.6), never an ID or an alias.
+   - **Support:** each supporting decision with its statement, and each supporting finding with its statement, its basis label and its cited excerpts, as path and lines followed by the lines. An excerpt whose Evidence records `added` is labelled "added by code (`SUP-R01`)". A corrected range shows the original and corrected lines.
+   - **References,** each with its verification label: a path `exists`; an outside path `outside the repository, not checked`; a command `found, not run`, with the fact or decision it comes from.
+3. **Held back:** the current held-back topics (§4.4.2), each with what blocks it.
+4. **Still unresolved:** the unresolved items (§4.4.2): gaps, unresolved conflicts, and skipped, unreached or open questions, derived from the records, never from a model's held-back entries. An unreached question says why: `Not asked (question budget)` or `Not asked (session ended)`. The counts of unresolved items in §2.9 and §2.10 come from the same list.
+5. **Diff:** the full unified diff from the current `CLAUDE.md` (or an empty file) to the proposed content, with three lines of context, made with jsdiff (ADR 0002). There is none until a file is proposed.
+
+The terminal output says where the document is and asks only for decisions by number (§2.7).
 
 ### 2.9 Apply
 
-The CLI runs the freshness checks ([`DOMAIN_MODEL.md`](DOMAIN_MODEL.md) §11.1) and reports the result.
+`apply --approve <hash>` writes the proposed file. The hash is the full `sha256:<hex>` that `review` printed. Anything other than the active artifact revision's `proposedHash` is refused with exit 3: "This isn't the hash of the proposed file. The proposal is sha256:…; run `aea review` to see it." A hash from an earlier revision is never accepted, because an approval never transfers to a new revision (DM §10).
 
-**Blocked:**
+With the right hash, `apply` first runs the freshness checks ([`DOMAIN_MODEL.md`](DOMAIN_MODEL.md) §11.1) and reports the result. A blocked result, or a warning without a TTY, ends there, with nothing recorded. Otherwise it records the approving review, unless a usable approval with that hash already exists, and writes through `applyArtifact`, which checks freshness again.
+
+**Blocked** (exit 1):
 
 ```text
-Can't write yet: the repository changed in ways that affect this proposal.
+Can't write: the repository changed in ways that affect this proposal.
 
   • CLAUDE.md was edited since inspection
   • packages/api-client/src/index.ts changed (cited as evidence)
 
-  [r] Refresh analysis   [q] Save and quit
+Nothing was written. Start a new session to analyse the current files.
 ```
-
-Refresh takes a new snapshot and re-runs analysis. Existing decisions are carried forward and revalidated against the new snapshot. Decisions that no longer apply are shown for review.
 
 **Warning:**
 
@@ -1559,36 +1646,34 @@ Some files changed since inspection. None of them support this proposal.
   apps/web/src/features/search/SearchBar.tsx
   apps/web/src/features/search/useSearch.ts
 
-Type "acknowledge" to write anyway, or [r] to refresh first.
+Type "acknowledge" to write anyway.
 ```
 
-The acknowledgement and the listed paths are recorded on the apply attempt.
+The acknowledgement and the listed paths are recorded on the apply attempt. Without a TTY a warning refuses the write with exit 3, before the approval is recorded, because only a person can acknowledge it.
 
 **Success:**
 
 ```text
-DONE · step 5 of 5
+DONE · step 5 of 5 · session ses_01J…
 
-Wrote CLAUDE.md (3,912 bytes, sha256:9f2c…41ab)
+Wrote CLAUDE.md (3,912 bytes, sha256:9f2c5e…41ab)
 
-  5 changes applied · 2 recommendations rejected · 2 items unresolved
+  4 changes applied · 3 recommendations rejected · 2 items unresolved
   Model usage: 92,410 input / 11,830 output tokens · cost $0.41 (estimated)
-  Your time: about 14 min answering and reviewing   [c] Correct this
+  Your time: about 14 min answering and reviewing
 
 The file has not been committed. Review it in your editor and
 commit when you're ready.
-
-  [x] Export session   [Enter] Exit
 ```
 
-The tool never commits, stages or pushes.
+After a `succeeded` attempt, from apply or from recovery, the CLI appends the `session_state` with outcome `applied`, stage `complete` and status `completed`, and names any temporary file apply couldn't remove (DM §11.2). The tool never commits, stages or pushes.
 
 ### 2.10 No change
 
-If every recommendation is rejected, or none are justified:
+If every recommendation is rejected, or there are none:
 
 ```text
-DONE · no changes
+DONE · no changes · session ses_01J…
 
 Your existing CLAUDE.md was kept as it is.
 
@@ -1597,67 +1682,111 @@ Your existing CLAUDE.md was kept as it is.
 
 No write occurs, and the session outcome is `no_change`. Findings, decisions and rejected recommendations remain in the session and the export.
 
-### 2.11 Resume
+### 2.11 Resume and the lock
 
-`resume` shows where the session stopped and checks for changes before continuing:
+Every command that changes a session resumes it: it takes the lock, runs the load checks, then recovery, in order: apply recovery (DM §11.2), then `recoverInterruptedWork` for interrupted calls, effort intervals and the `interrupted` state (§4.6, §4.9). When recovery changed something, it says so before the step:
 
 ```text
 Resuming ses_01J… · stage: REVIEW · last active 2 hours ago
 
-Repository check: 3 files changed since inspection, none cited.
+The last run was interrupted during the recommend call. It was recorded
+as interrupted and can be run again.
 ```
 
-- If a blocking change is found, the developer is offered a refresh before continuing.
-- **Interrupted apply:** the destination is checked against the recovery table ([`DOMAIN_MODEL.md`](DOMAIN_MODEL.md) §11.2). The CLI reports one of: "The write had completed. Nothing more to do." / "The write didn't happen. Write it now?", which shows the path, size and content hash as in §2.8, defaults to no (`[y/N]`), and retries under the existing approval after the freshness checks run again / "CLAUDE.md now contains something else. Review it before continuing."
+- **Interrupted apply:** the destination is checked against the recovery table ([`DOMAIN_MODEL.md`](DOMAIN_MODEL.md) §11.2). The CLI reports one of: "The write had completed. Nothing more to do." / "The write didn't happen. To write it now: `aea apply --approve <hash>`", which retries under the existing approval after the freshness checks run again / "CLAUDE.md now contains something else. Review it before continuing."
+- `status` takes no lock and writes nothing. It shows a `started` call or an `open` interval as in progress while a live process holds the session, and as interrupted otherwise (`unfinishedWork`, §4.6).
+
+**The lock.** A command that changes a session creates `session.lock` (§4.7). If the lock exists, the command reads it:
+
+- **Held:** the owner is running, or can't be shown to have stopped. The command names the process ID, the host and when it started, and exits with 3 without changes.
+- **Stale:** on this machine, its process is not running; on another host, which can't be checked, it was taken more than **24 hours** ago. A process that exists but may not be signalled (another user's) counts as running. The age applies only to other hosts because a live process can hold a lock for any length of time while a prompt waits for the developer, and a holder that lost its lock would overwrite the new owner's records at its next save. On this machine the process check is conclusive.
+- **Unreadable:** a lock file that can't be read as a lock, such as one altered by hand, has an unknown owner and isn't stale. The message names its path for removal by hand.
+
+On a terminal, a stale lock is offered for takeover, defaulting to no:
+
+```text
+Session ses_01J… is locked by process 48213 on this machine, which is
+no longer running. The lock was taken 3 hours ago by version 0.1.0.
+
+Take over the session? Work the other process had in progress will be
+recorded as interrupted.  [y/N]
+```
+
+For a lock from another host, the first paragraph reads: "Session ses_01J… is locked by process 48213 on build-7. The lock was taken 2 days ago, and that process may still be running. Take over only if you know it has stopped." Without a TTY a stale lock is reported like a held one, with the lock's path, and the command exits with 3.
+
+**Taking over** removes the stale lock through `removeStaleLock` (moved aside, checked unchanged and still stale, then deleted; a lock another process took meanwhile is put back), and creates this process's lock.
+
+**The owner token.** Each lock records a random token, drawn when it is created. Before every write to the session directory (a content file, `session.json`, the removal of exchanges or of the session), the process checks that `session.lock` still holds its token. If it doesn't, because the lock was taken over while this process waited, for example at a prompt, the process writes nothing, says "Another process took over this session while this one was waiting. Nothing more was saved; the last saved state is kept.", and exits with 1. A save already written stays. The check and the write aren't one atomic step, so a takeover in the instant between them can still lose that one save; the token closes the long window, a process waiting at a prompt. Taking over writes no record itself. The load checks and recovery then run as on any resume, and write the `interrupted` revisions of the calls and intervals the other process left open, and the `interrupted` `session_state` (§4.6, §4.9).
 
 ### 2.12 Errors and limits
 
 | Situation | What the developer sees |
 |---|---|
-| Model call fails (network, rate limit, server error) | Plain explanation, automatic retries (bounded), then `[r] Retry` or `[q] Save and quit`. Progress is kept. |
-| Model output cut off at its output limit | Says the response reached its limit and nothing from it was used, and names `reservedOutputTokens` with its value. Not retried automatically (§3.6): the developer can raise the limit and send the call again (§4.6), or `[q] Save and quit`. `resume` offers the same choice and doesn't send the call again until the limit is raised. |
-| Model declines the request | Says the model declined it, with the category if the API gave one, after the one automatic retry (§3.6). `[r] Retry` or `[q] Save and quit`. |
+| Model call fails (network, rate limit, server error) | Plain explanation, after the automatic retries (bounded, §3.6). Exit 1; running the same command again retries. Progress is kept. |
+| Model output cut off at its output limit | Says the response reached its limit and nothing from it was used, and names `reservedOutputTokens` with its value. Not retried automatically (§3.6). Exit 1. Raising the limit from the CLI is not in v0.1.0 (§2.15). |
+| Model declines the request | Says the model declined it, with the category if the API gave one, after the one automatic retry (§3.6). Exit 1; running the command again retries. |
 | A recommendation matches the secret scan before regeneration | Says the recommendation was removed, and names the secret rule, never the matched text. The session continues (§1.7). |
-| A decision, finding or question matches the secret scan | Says which item was left out, and names the secret rule, never the matched text. For a decision, asks the developer to correct it. The session continues (§1.7). |
+| A decision, finding or question matches the secret scan | Says which item was left out, and names the secret rule, never the matched text. For a decision, asks the developer to correct it with `answer`. The session continues (§1.7). |
 | The expansion round doesn't fit in the model's input limit | Says the extra reading couldn't be analysed, that the session continues with the first analysis, and that it will be marked incomplete (§1.10). |
 | The first analysis doesn't fit, but would without `CLAUDE.md` (`destination_exceeds_input_limit`) | Gives the request's tokens and the model's limit, says `CLAUDE.md` is always sent whole, and offers shortening it or a model with a larger input limit. Nothing was sent (§1.5, §1.10). |
 | The first analysis doesn't fit even without `CLAUDE.md` (`context_exceeds_input_limit`) | Gives the request's tokens and the model's limit, says what is never removed (the known facts, the manifests and `CLAUDE.md`), and offers a model with a larger input limit. Nothing was sent (§1.10). |
-| Model output fails validation | "Some results couldn't be verified against your repository and were left out," with a count and `[v] Details`. Never shown as findings. |
-| All output from a call fails validation | Retry offered once, then the stage can be skipped (no findings or recommendations from it) or the session saved. |
-| Generation budget reached | What was completed is kept; what remains is listed; the developer can raise the budget and continue, or proceed with what exists. |
-| Session locked by another process | Names the process ID, if available, and exits without changes. |
-| A change can't be saved (disk full, or the save's load checks refuse it) | Says the last change wasn't saved and why, without source content; the session stays as last saved, and the developer can repeat the step or quit (§4.7). |
-| Session saved by a newer version | Names the session format, the version that wrote it, and the version to update to (§4.9). |
-| Session saved in an older format | Before v0.1.0, says older sessions aren't converted and tells the developer to start a new one with `init` (§4.9). |
+| Model output fails validation | "Some results couldn't be verified against your repository and were left out," with a count. The details are in the export (§4.10). Never shown as findings. |
+| All output from a call fails validation | Exit 1, offering the one fresh retry (§3.6): running the same command again sends it. If the retry fails too, the stage can't be skipped from the CLI in v0.1.0 (§2.15). |
+| Generation budget reached | What was completed is kept; what remains is listed. Exit 1. Raising the budget from the CLI is not in v0.1.0 (§2.15). |
+| Session locked by another process | Names the process ID, the host and when it started, and exits with 3 without changes (§2.11). |
+| A change can't be saved (disk full, or the save's load checks refuse it) | Says the last change wasn't saved and why, without source content; the session stays as last saved, and the developer can run the step again (§4.7). Exit 1. |
+| The lock was taken over while the command waited | "Another process took over this session while this one was waiting. Nothing more was saved; the last saved state is kept." Exit 1 (§2.11). |
+| The session fails its load checks | Names the check and the record (§4.9). Exit 1. |
+| Session saved by a newer version | Names the session format, the version that wrote it, and the version to update to (§4.9). Exit 1. |
+| Session saved in an older format | Before v0.1.0, says older sessions aren't converted and tells the developer to start a new one with `start` (§4.9). Exit 1. |
+| A relative `$AI_ENVIRONMENT_ARCHITECT_HOME` | Says it must be an absolute path. Exit 3 (§4.2). |
+| The storage directory's file system refuses hard links | `LockUnsupportedError`'s message, naming the storage directory. Exit 1 (§4.7). |
+| An interactive step with no file and no TTY | Names the step and the file option to use, for example: "`answer` needs a terminal, or the answers in a file: `aea answer --answers <file>`. `aea answer --template` prints one to fill in." Exit 2. |
 
 Messages state what happened, what was kept, and what the developer can do. They never print stack traces by default; `--debug` adds them.
 
 ### 2.13 Measuring effort
 
-Every prompt that waits for the developer records an effort interval ([`DOMAIN_MODEL.md`](DOMAIN_MODEL.md) §13.2): entered when the prompt is shown, left when it is answered. Time spent in `$EDITOR` counts as effort.
+Every prompt that waits for the developer records an effort interval ([`DOMAIN_MODEL.md`](DOMAIN_MODEL.md) §13.2): entered when the prompt is shown, left when it is answered. Time spent reading the review document between commands, or writing an answers or selections file, isn't measured. A step driven by a file records an interval whose `leftAt` is unknown with the reason `file_input`, never a zero-length one, so the session's active effort is unknown, with the known part beside it (§4.6). `status` and the success screen give the total with the method, and say when it is unknown because steps came from files.
 
-At completion, the total is shown with the method, and `[c]` lets the developer correct it. A correction is recorded with its reason, and the export reports both values.
+**Sessions meant to measure effort**, the evaluation's among them, must be run interactively, on a terminal, with no answers or selections file. Correcting the total from the CLI is not in v0.1.0 (§2.15).
 
 ### 2.14 Verification
 
-- Nothing is sent before the data notice is confirmed (first run) and the "What we read" summary is accepted.
-- Every screen shows stage, position and session ID; `q` works on every prompt; `resume` returns to the same point.
+- Nothing is sent before the data notice is confirmed (first run) and `continue` is run after the "What we read" summary.
+- Every command's output shows stage, position and session ID; `q` works on every prompt; the next command continues from the last saved action.
 - Status is never conveyed by colour alone; output is readable with `NO_COLOR` and at 80 columns.
-- No path writes the destination without an approval of the exact content hash, and the confirmation defaults to no.
-- Bulk acceptance never includes `revise` or `remove`, and is available only after one individual decision.
-- Edited wording is revalidated, and invalid edits cannot be accepted.
-- Skipped questions hold back dependent recommendations, and the screen says so.
-- Blocked freshness offers refresh only; warnings require the typed acknowledgement.
+- No path writes the destination without `apply --approve` given the exact content hash of the active artifact revision. A hash of an earlier revision, a prefix or a different file is refused.
+- Every interactive step without a file and without a TTY exits with 2 and records nothing. A file that fails its checks records nothing.
+- An answers file must list every open question; a selections file must list every current recommendation at its current revision.
+- Each command's preconditions, records and exit codes are as in §2.2, with a test per row.
+- Stale recommendations and clashing selections stop `review` with the messages of §2.7.
+- Blocked freshness writes nothing; warnings require the typed acknowledgement on a terminal, and without one refuse with nothing recorded, approval included.
+- `continue` refuses at stage `apply` and prints the `apply --approve` line.
+- A correction that needs no call, and a regeneration that keeps failing, both leave a command that moves the session on (§2.7).
+- A takeover while the first process waits at a prompt makes the first process stop at its next write, writing nothing, and leave the new owner's lock in place (§2.11, "The owner token").
+- A file-driven step records exactly one interval, closed with `leftAt` unknown, reason `file_input`, saved in one change; active effort is then `unknown`, never zero and never a lower bound. A session whose intervals are only interrupted still loads and still reports a lower bound.
+- A stale lock, by a dead process on this machine or by age on another host, is taken over only after the prompt, and the takeover then records the other process's work as interrupted; a held or unreadable lock is never removed.
+- The review document is written only to the session directory, and its diff is the change from the current destination to the proposed content.
 - The tool never runs Git commands that change the repository.
 - Interrupted applies show the correct recovery message for each destination state.
-- Interactive commands exit without changes when not attached to a TTY.
+- Every command that runs model calls passes `loadReleasedPrompts()` as the session's prompt set, never the test placeholders, with a test that the built CLI's calls record each call's released `promptVersion` and `promptHash` (§3.7).
+
+**The M7 acceptance test.** The whole CLI, run as `run(args)` with injected streams and no TTY, on kutt's snapshot (`ses_4c7e4dc7`):
+
+1. **The repository.** A temporary copy of the kutt checkout at its pinned commit, with its `.git`, made by the test and removed after it. The test never opens the real checkout for writing, and checks first that the copy's `HEAD` is the pin and its tree clean. The checkout's location comes from an environment variable; without it the test is skipped with that reason, so it runs on the developer's machine, not in CI.
+2. **The model.** The Claude adapter is replaced by a fake with the same interface. Its sender answers each call with the response recorded in `test/fixtures/live/kutt/<run-id>/`, in the order of the calls with that purpose: calls 1–4, then the completed `regenerate_recommendations` (seq 119). Seq 116 is skipped: its response is the API's `invalid_request_error`, from a schema since replaced. Its token count and model input limit return the run's recorded values, so no lookup goes to the network. It fails the test if a call is sent that the run didn't record. Before using any response, the test checks that call 1's `contextHash` equals the recorded one, so a selection change fails here, with that reason, instead of misreading the responses.
+3. **The environment:** a temporary storage directory, with the data notice confirmed for the copy's root through the storage adapter, and a dummy API key, which the fake never sends.
+4. **The answers.** The run's `answers.json` names the live session's IDs. The test maps it onto the new session: `runId` (the old alias) becomes the new session ID, and each question ID becomes that of the new session's question with the same `prompt`; a prompt with no match fails the test. Call 4's request then differs from the recorded one in one place: the run skipped Q-3 after call 4, and the CLI skips it before, so call 4 sees it `[skipped]`, not `[open]`. The recorded response is used as it is; the checks below are on the outcome, not on equality with the run's records.
+5. **The steps:** `start <copy>`; `continue` (calls 1–3); `answer --answers` with the mapped file, its `correction` set to `null`; `recommend` (call 4); `answer --answers` with the mapped file and its correction, which applies only the correction; `recommend` (call 5); `review --selections` with a selections file accepting every current recommendation that doesn't exclude an earlier one; `apply --approve` with the hash `review` printed.
+6. **The checks:** each command's exit code is 0; the session ends with outcome `applied`; the copy's `CLAUDE.md` has the proposed hash; the review document exists in the session directory and nowhere in the copy; the copy's files other than `CLAUDE.md`, and its Git state, are unchanged; and the session passes the load checks.
 
 ### 2.15 Open points for this section
 
-- Prompt library choice (for example a lightweight prompt library versus a full terminal UI framework). The screens above should drive the choice, not the reverse.
-- Diff rendering in narrow terminals.
-- Whether `w` (mark a finding as wrong) should also be offered from the recommendation screen.
-- Product and command name.
+- **Not in v0.1.0** (MILESTONES, "Deferred past v0.1.0"): editing a recommendation's wording (the developer rejects it instead); correcting the effort total by hand; `purge-inputs` (deleting the session removes retained exchanges too).
+- **Also left out of v0.1.0, accepted by the developer** (MILESTONES, "Deferred past v0.1.0"): marking a finding as wrong (`w`, a `developer_correction` decision, §4.5), and taking it back (`unmarkFinding`); adding paths or exclusions before analysis (`a`, `x`); refreshing a session's analysis after the repository changed (core has no refresh step; a blocked apply means a new session); raising the budget or the output limit, or skipping a stage, in a session that stopped, which leaves such a session unable to go on (§4.6); changing any context setting of §1.14, `includeIgnored` included; listing sessions (`sessions`); the `cancelled` outcome, which no command produces (§4.12).
+- Seeing a finding's evidence while answering questions: `e` is gone from §2.6, and the review document is first written by `review`.
+- Diff rendering in narrow terminals: the diff is in the review document, not on the terminal.
 
 ---
 
@@ -1813,7 +1942,7 @@ They apply to each finding's `statement`, using the evidence of its accepted cit
 
 Event details name the rule's list entry, such as `counted quantity "most"`, never text from the statement.
 
-Anything these rules can't check is shown to the developer. Every finding is displayed with its excerpts, labelled **"source checked"**, never "verified". The developer can mark a finding as wrong (§2.5). Evaluation measures support accuracy separately. A model-based support check is a possible later addition, adopted only if evaluation shows it helps.
+Anything these rules can't check is shown to the developer. Every finding is displayed with its excerpts, labelled **"source checked"**, never "verified". The developer can mark a finding as wrong (§4.5; not in v0.1.0's CLI, §2.15). Evaluation measures support accuracy separately. A model-based support check is a possible later addition, adopted only if evaluation shows it helps.
 
 #### 3.2.4 Evidence basis
 
@@ -2635,7 +2764,7 @@ An empty variable counts as unset, as in the XDG specification.
 
 - The CLI resolves it once at start and passes it to core as a path. Core never reads `process.env`. There is no command-line option for it.
 - Sessions and the data-notice state (§4.9) both live there.
-- **Never inside the target repository.** If the storage directory's real path is the repository root or inside it, by any route (the override, `XDG_DATA_HOME`, or a repository at the home directory), `init` and `resume` refuse before anything is read or written, and say which setting to change. There is no exception: nothing is written inside the target repository except by apply (DM §11.2). The snapshot exclusion for session storage (§1.4) stays as a second safeguard; with this refusal it never matches. Real paths come from the native `realpath`, which also gives the file system's letter case, so a differently cased route on a case-insensitive volume is caught. A storage directory that doesn't exist yet is resolved through its deepest existing ancestor; the check creates nothing.
+- **Never inside the target repository.** If the storage directory's real path is the repository root or inside it, by any route (the override, `XDG_DATA_HOME`, or a repository at the home directory), every command that opens a session refuses before anything is read or written, and say which setting to change. There is no exception: nothing is written inside the target repository except by apply (DM §11.2). The snapshot exclusion for session storage (§1.4) stays as a second safeguard; with this refusal it never matches. Real paths come from the native `realpath`, which also gives the file system's letter case, so a differently cased route on a case-insensitive volume is caught. A storage directory that doesn't exist yet is resolved through its deepest existing ancestor; the check creates nothing.
 
 ```text
 <storage directory>/
@@ -2647,12 +2776,13 @@ An empty variable counts as unset, as in the XDG specification.
       content/sha256-<hex>         destination bytes and artifact revision content
       inputs/sha256-<hex>.json     retained request bodies (§4.8)
       responses/sha256-<hex>.json  retained response bodies, for replay (§4.8)
+      review.md                    the review document, derived and rewritten by `review` (§2.8)
       exports/<timestamp>/         exports written by default (§4.10)
 ```
 
 Files under `content/`, `inputs/` and `responses/` are **content-addressed**: the name is the SHA-256 of the file's exact bytes. Identical content is stored once, and load can verify every file against its name.
 
-There is no index of sessions. `sessions`, and `resume` without an ID, load each session in turn, with the load checks (§4.9). A session that fails them is listed as unreadable, with the check that failed. That is fast enough for the first slice and leaves no second file to fall out of step.
+There is no index of sessions. A command without `--session` loads each session in turn (§2.2), with the load checks (§4.9). A session that fails them is skipped. That is fast enough for the first slice and leaves no second file to fall out of step.
 
 ### 4.3 Session file
 
@@ -2683,7 +2813,7 @@ There is no index of sessions. `sessions`, and `resume` without an ID, load each
 The example leaves out most record fields.
 
 - **Header.** The fields of DM §5 that never change. `writtenBy` is the product version that last wrote the file; `session.productVersion` is the version that created it.
-- **`repository.root`** is the real path of the resolved root (§2.3, symbolic links resolved). It is the session's repository identity: `resume` without an ID picks the most recent session whose root matches the current one, compared bytewise. A moved repository needs the session ID.
+- **`repository.root`** is the real path of the resolved root (§2.3, symbolic links resolved). It is the session's repository identity: a command without `--session` picks the most recent session whose root matches the current one, compared bytewise. A moved repository needs the session ID.
 - **Records** share an envelope: `type`, `id`, `seq` and `createdAt`. `seq` starts at 1 and increases by one per record, so the order doesn't depend on the clock. `createdAt` comes from the injected clock, in ISO 8601 UTC with milliseconds.
 - **Bytes** are never inlined. The destination and artifact content are referenced by `contentRef` (`content/sha256-<hex>`).
 
@@ -2732,7 +2862,7 @@ The lineage of `session_state` and `generation_config` is the session itself, so
 | Record (`type`) | Lineage ID (prefix) | Record ID prefix | How it changes | Current status |
 |---|---|---|---|---|
 | `session_state` | the session | `st_` | A revision per change of stage, status or outcome, with `reason` when it isn't a normal step: `interrupted`, `budget_reached` (with the purpose of the call left unsent), `stage_skipped`. `unsentPurpose` is set exactly for `budget_reached`, and for a `stage_skipped` written because call 2 didn't fit (§1.10), where it is `analyse_expansion`. Carries `productVersion` | the latest |
-| `generation_config` | the session | `gc_` | The settings of DM §5 `generationConfig` and §1.14: the context selection settings with their `settingsHash`, `reservedOutputTokens` and `safetyMargin` among them because they change what the token check removes, the expansion settings (§1.8), which `settingsHash` doesn't cover, the requested model and `effort`, also outside `settingsHash`, the generation and question budgets and `retainModelInputs`. Raising a budget or the output limit (§2.12) appends a revision with a reason | the latest |
+| `generation_config` | the session | `gc_` | The settings of DM §5 `generationConfig` and §1.14: the context selection settings with their `settingsHash`, `reservedOutputTokens` and `safetyMargin` among them because they change what the token check removes, the expansion settings (§1.8), which `settingsHash` doesn't cover, the requested model and `effort`, also outside `settingsHash`, the generation and question budgets and `retainModelInputs`. Raising a budget or the output limit (§2.12; not from v0.1.0's CLI) appends a revision with a reason | the latest |
 | `snapshot` | — | `snap_` | Immutable. A refresh appends a new snapshot (DM §6.1). The destination's bytes are in `content/`; its Guidance Blocks are stored | the latest is active |
 | `content_notice` | — | `cn_` | Immutable. One per valid notice (§3.3.2 step 10), with `snapshotId`, `modelCallId`, the `item` alias, the `path`, `fileHash`, `lineStart` and `lineEnd` code resolves it to, and the `description` | those of the active snapshot |
 | `evidence` | — | `ev_` | Immutable. Created for accepted findings only (§4.4.3); `absence_check` evidence for each accepted absence claim (§4.5) | — |
@@ -2751,7 +2881,7 @@ The lineage of `session_state` and `generation_config` is the session itself, so
 | `apply_attempt` | `applyAttemptId` (`apply_`) | `applyr_` | `started` is written, and synced, before the temporary file (DM §11.2 step 4). Each later state is a new revision, recovery included. A blocked freshness check writes one `blocked` revision. `freshness` is `fresh`, `acknowledged` with the paths the developer acknowledged, or `blocked` with the blockers and changed paths of DM §11.1. `endedAt` is known, or unknown with the reason `interrupted` when recovery records it. `error` has a reason: `interrupted_before_write`; `destination_changed`, `result_mismatch` or `destination_conflict`, with what the destination held (a hash, `absent` or `unavailable`); or `write_failed`, with the storage adapter's reason | the latest |
 | `model_call` | `modelCallId` (`call_`) | `callr_` | `started` before the request is sent; then `completed`, `failed` or `interrupted` (§4.6) | the latest |
 | `effort_interval` | `effortIntervalId` (`eff_`) | `effr_` | `open` when a prompt is shown; `closed` when it is answered (§4.6) | the latest |
-| `effort_correction` | — | `effc_` | The developer's corrected total, with a reason (§2.13); a later one supersedes it | not superseded |
+| `effort_correction` | — | `effc_` | The developer's corrected total, with a reason (§2.13; no CLI command writes it in v0.1.0); a later one supersedes it | not superseded |
 | `failed_item` | — | `fail_` | Immutable. An item that failed validation, from a collection with no record type of its own (§4.4.3) | never |
 | `inputs_purged` | — | `pur_` | Immutable, with only the envelope. Written by `purge-inputs` (§4.8) | — |
 
@@ -2774,7 +2904,7 @@ These are pure functions over the records, in `src/core/session/`. DM §5's "act
 - **Stage, status, outcome:** the latest `session_state`. The outcome is `applied`, `no_change`, `failed` or `cancelled`, or unset while the session is in progress (DM §5).
 - **Completeness:** `complete`, or `incomplete` with every reason that holds, in this order:
   - `budget_reached`: the generation budget stopped a call (§3.6, §2.12) and that call is still unsent. It holds when, after the last `session_state` with reason `budget_reached`, no model call with the purpose it names was started. Raising the budget and sending the call clears it;
-  - `stage_skipped`: a `session_state` has the reason `stage_skipped`, written when the developer skips a stage whose output all failed validation (§2.12), or by code when call 2 doesn't fit (§1.10);
+  - `stage_skipped`: a `session_state` has the reason `stage_skipped`, written when the developer skips a stage whose output all failed validation (§2.12; no command does in v0.1.0), or by code when call 2 doesn't fit (§1.10);
   - `questions_unreached`: a current question has status `unreached`, for either reason (DM §8.1). A question about findings that are no longer current, for example after a refresh, doesn't count.
 
   Completeness is separate from the outcome: an `applied` session can be `incomplete`. It is derived, never stored, and can be computed at any point.
@@ -2782,7 +2912,7 @@ These are pure functions over the records, in `src/core/session/`. DM §5's "act
 - **Current findings, conflicts, questions, decisions and recommendations:** the current revisions, as in §4.4.1. Findings and conflicts from an earlier snapshot are not current, so a refresh leaves only the new snapshot's (DM §12). A conflict is current only while all its member findings are, so a conflict with a corrected or earlier-snapshot member is neither aliased nor sent; a question is current only while at least one finding, gap or conflict it resolves is current. These follow from the records, and no record is written for them.
 - **Conflict resolution:** derived, never written. A current conflict is `resolved` while a current decision answers a question whose `resolves` (`conflictIds`) names it, or names the conflict directly in `conflictId`; otherwise it is `unresolved`. Its resolving decision is that decision, the latest in `seq` order when several qualify; current state gives it as the conflict's `resolvingDecisionId`, and no record holds it. So a correction that supersedes the decision keeps the conflict resolved, by the new decision, since a correction answers what the old one answered (DM §8.2); a skipped or unreached question has no decision and leaves it unresolved; and a correction withheld for a secret match isn't current, so it resolves nothing. A stored `resolved` revision, which no step writes any longer, is read like `unresolved`: the derivation alone decides. Everything that asks whether a conflict is unresolved reads this status: `REC-005`, `REC-008`, `HELD-001`, the current held-back entries, the unresolved items, the regeneration that a decision triggers (§3.3.6), and the `C` records of calls 4 and 5 (§3.2.6).
 
-  **Trade-off.** The model chooses a question's `resolves` list (§3.3.4), so answering one question can resolve a conflict the answer doesn't fully settle, and the conflict's members then count as support. Code can't judge whether an answer settles a disagreement; the developer sees the conflict shown as resolved by that decision, and can correct the decision (§2.12), or mark a member finding wrong (§4.5). The alternative, a conflict resolved only by a decision naming it, left every conflict a question covered unresolved however it was answered, as in the kutt run (`ses_4c7e4dc7`), where C-1 stayed `[unresolved]` beside `Q-1 [answered · D-1]` in calls 4 and 5.
+  **Trade-off.** The model chooses a question's `resolves` list (§3.3.4), so answering one question can resolve a conflict the answer doesn't fully settle, and the conflict's members then count as support. Code can't judge whether an answer settles a disagreement; the developer sees the conflict shown as resolved by that decision, and can correct the decision (§2.12), or, after v0.1.0, mark a member finding wrong (§4.5). The alternative, a conflict resolved only by a decision naming it, left every conflict a question covered unresolved however it was answered, as in the kutt run (`ses_4c7e4dc7`), where C-1 stayed `[unresolved]` beside `Q-1 [answered · D-1]` in calls 4 and 5.
 - **Current held-back entries:** those of the latest completed `recommend` call and of every later completed `regenerate_recommendations` call, while at least one of the entry's blockers still blocks: a current question still `skipped` or `unreached`, or a current conflict still `unresolved`. Entries with the same topic and the same `blockedBy` set are kept once, the earliest.
 
   A `regenerate_recommendations` call only adds entries: it is never sent the current ones (§3.2.6), so its `heldBack`, empty or not, says nothing about them, and it removes, replaces or edits none. An entry stops being current only when none of its blockers still blocks, or when a later completed `recommend` call starts a new set. So a topic held back by call 4 stays held back through every regeneration until a blocker is answered or resolved; a regeneration that restates it adds an entry, kept once if its topic and `blockedBy` set match.
@@ -2793,9 +2923,9 @@ These are pure functions over the records, in `src/core/session/`. DM §5's "act
 
   An item is listed whether or not a held-back entry names it: held-back entries are model output, and a skipped question that no topic names, such as the kutt run's Q-3, must still reach the developer. Held-back topics are shown beside the list, never in place of it.- **Current no-change reason:** that of the latest completed `recommend` call, while no recommendation has a current revision.
 - **Current selections:** the latest `selection` per `recommendationId`. A selection, `accepted` or `rejected`, counts only while the revision it names is the current revision of its recommendation. Otherwise the recommendation is pending, without any selection being written for the developer (DM §9.2). A recommendation with no current revision has no current selection and is not shown for selection.
-- **Clashes:** given the bytes of the active snapshot's destination, which must hash to its `hash` (none when it isn't present), every pair of current accepted selections that DM §9.1 makes exclusive, with the reason accepting would give: `same_block`, or `section` with the recommendation that removes the section. Pairs are in the order of the recommendations' current revisions. Final review is blocked while there is one (§2.7). Nothing is written, and a clash is not a load error (§4.9).
+- **Clashes:** given the bytes of the active snapshot's destination, which must hash to its `hash` (none when it isn't present), every pair of current accepted selections that DM §9.1 makes exclusive, with the reason accepting would give: `same_block`, or `section` with the recommendation that removes the section. Pairs are in the order of the recommendations' current revisions. Proposing a file (`review`, §2.7) is blocked while there is one (§2.7). Nothing is written, and a clash is not a load error (§4.9).
 - **Target resolution:** in the active snapshot, a recommendation revision's target resolves to the block with the same ID and hash, otherwise to the only block with that hash. This re-anchoring is derived and never written (DM §12). After a refresh, before anything else uses the recommendations, code appends a `target_changed` invalidation for every current revision whose target resolves to no block, or that no longer passes `REC-002`'s destination rule or `REC-003` alone with its target resolved (§3.3.6).
-- **Active artifact revision:** the latest `artifact_revision`, if its `snapshotId` is the active snapshot, its `selectedRevisionIds` equal the revisions of the current accepted selections, and its `decisionIds` are all current. Otherwise there is none, and the review screen says the proposal is out of date (DM §12).
+- **Active artifact revision:** the latest `artifact_revision`, if its `snapshotId` is the active snapshot, its `selectedRevisionIds` equal the revisions of the current accepted selections, and its `decisionIds` are all current. Otherwise there is none, and `review` and `apply` say the proposal is out of date (DM §12).
 - **Usable approval:** the latest review of the active artifact revision, if it is `approved` and its `contentHash` equals the revision's `proposedHash` (DM §10). A later rejection withdraws an earlier approval. Freshness (DM §11.1) is checked at apply, not here.
 
 Records with status `failed_validation`, and `failed_item` records, are left out of every set above. They are never current, never given an alias, never sent to a later call, never support anything and are never shown as findings (§2.12). The same holds for every revision of an item a `secret_withheld` record names, except that it stays in the developer's own view.
@@ -2827,10 +2957,10 @@ This settles the direction for conflict records that [`DOMAIN_MODEL.md`](DOMAIN_
 
 Findings follow the same pattern. A `withdraw` revision of an `F` target appends the finding's next revision, with status `withdrawn`, the reason `withdrawn_by_model` and `revisedBy`. A `replace` appends the replacement as a new finding lineage that supersedes the target's current revision. The withdrawn and replaced findings stay in the file and the export, with their status (§3.3.3: "kept for history").
 
-**Corrected findings.** A finding the developer marks wrong (§2.5, `w`) is not withdrawn. The correction is a `developer_correction` decision that names the finding in `findingId` ([`DOMAIN_MODEL.md`](DOMAIN_MODEL.md) §8.2). While a current decision names it, the finding is **corrected**:
+**Corrected findings.** A finding the developer marks wrong (not in v0.1.0's CLI, §2.15) is not withdrawn. The correction is a `developer_correction` decision that names the finding in `findingId` ([`DOMAIN_MODEL.md`](DOMAIN_MODEL.md) §8.2). While a current decision names it, the finding is **corrected**:
 
 - it is not current, so it gets no alias, isn't sent to later calls and can't be cited as support (`REC-001`, §3.3.5);
-- the findings view still shows it, marked "corrected by you" (§2.5);
+- the findings overview still shows it, marked "corrected by you" (§2.5);
 - a recommendation whose support includes it is in the regeneration affected set (§3.3.6).
 
 If the correcting decision is superseded by one that no longer names the finding, the finding is current again, and the change propagates as any decision change does (DM §12). A correcting decision that a `secret_withheld` record names (§1.7) still corrects its finding: the decision is left out of later calls, and so is the finding.
@@ -2912,16 +3042,16 @@ type ModelCallEnded = Omit<ModelCallStarted, "revision" | "state"> & {
 ```
 
 - **Interrupted.** A call still `started` when its session is resumed was interrupted. The process that holds the lock (§4.7) appends an `interrupted` revision, with `endedAt`, `durationMs`, `usage`, `cost` and the proposed count unknown for the reason `interrupted`. It may have been billed, so it is never counted as zero. Read-only commands, which take no lock, show such a call as in progress if the session is locked by a live process, and as interrupted otherwise, without writing anything.
-- **Budget with unknown costs.** For the §3.6 check, the spend so far is the sum of known costs plus, for each call whose cost is unknown, its `estimatedCost`. That estimate is used for the budget only, and is never reported as the call's cost. If an estimate is unknown too, the check can't be made, and the next call is not sent until the developer raises or confirms the budget (§2.12).
+- **Budget with unknown costs.** For the §3.6 check, the spend so far is the sum of known costs plus, for each call whose cost is unknown, its `estimatedCost`. That estimate is used for the budget only, and is never reported as the call's cost. If an estimate is unknown too, the check can't be made, and the next call is not sent until the developer raises or confirms the budget (§2.12), which v0.1.0's CLI can't do (§2.15).
 - **Tokens.** The tokens spent so far are the sum of every call's four usage counts. For a call with any usage unknown, such as a send that got no response or was interrupted, its `estimatedTokens` stands in, or its known counts if they are more, for the budget only, never reported as its usage. Only when that estimate is unknown too does the call make the token check impossible, as for cost. The check before sending compares the spend plus the call's own estimate, of cost and of tokens, with each ceiling that is set; an unset ceiling is never checked.
 - **Raising or confirming.** Either appends a `generation_config` revision: raising with the new limits and the reason `budget_raised`, confirming with the same limits and the reason `budget_confirmed`. Apart from `output_limit_raised` (below), these are the only reasons a `generation_config` revision may give, and it changes nothing but the budget (§4.4.1). It settles every unknown before it: the unknown parts of calls started before it count as their known parts only (`knownPartsSum`), and the next call may be sent with an unknown estimate. A call started after it, with unknown parts, makes the check impossible again.
 - **Raising the output limit.** After a truncation (§3.6), the developer may raise `reservedOutputTokens` for one or more calls, never lowering any. That appends a `generation_config` revision with the reason `output_limit_raised`, which changes only that setting and the `settingsHash` that covers it. Before appending anything, code refuses a value that isn't higher than the current one, that is above the model's output maximum (`max_tokens` in the provider's Models API), or that would make the truncated call fail the token check (§1.10). A refused value appends no `output_limit_raised` revision and sends nothing. What the resend's scans withheld before the refusal stands (§1.7), since a secret in a record is a secret whatever happens to the call. It leaves the budget alone and settles no unknown. The resend is a new model call whose `retryOf` names the truncated one, and its token and budget checks use the new limit.
 - **Cost is always an estimate.** The API reports a call's usage, but no cost per request, so a known cost is computed: the four usage counts priced from the versioned table `src/adapters/claude/prices.ts`. Its basis is `estimated`, and the call records the table's `version` and the `date` its prices were checked. It is priced by the returned model, which is the one billed; when that differs from the requested model, both are on the record. A model missing from the table, an unknown returned model or any unknown usage count gives an unknown cost with a reason, never zero, and the budget counts the call's `estimatedCost` instead. The reasons are `no_price:<model>` (the model isn't in the table), `returned_model_unknown` and `usage_unknown:<counts>`, naming the unknown counts in the order input, output, cacheRead, cacheWrite. When several apply, unknown usage is given first, then the returned model, then the price: a send with no response has `usage_unknown:input,output,cacheRead,cacheWrite`. A call is priced from the table its `started` revision records, and code refuses any other. The table's cache-write price is that of the default 5-minute cache lifetime, so requests set no cache breakpoint or lifetime of their own. The table is pinned to its version by a test, as schemas are (§3.7): changing it, the date included, needs a new version.
 - `costBasis: "unknown"` in DM §13.1 is `cost.state: "unknown"` here.
 
-**Effort intervals.** An `open` revision is written when a prompt that waits for the developer is shown, and a `closed` revision with `leftAt` when it is answered (§2.13). An interval still `open` when its session is resumed was interrupted: the process holding the lock closes it with `leftAt` unknown, reason `interrupted`. Read-only commands treat it as they treat calls (above).
+**Effort intervals.** An `open` revision is written when a prompt that waits for the developer is shown, and a `closed` revision with `leftAt` when it is answered (§2.13). A step driven by a file appends both revisions in one `HeldSession.change`, so they are saved together or not at all, the `closed` one with `leftAt` unknown, reason `file_input`; a crash can't leave it to be closed as interrupted. The two reasons are `interrupted` and `file_input`. Load accepts any non-empty reason, as before, so every saved session still loads; any reason other than `file_input` is read as `interrupted`. An interval still `open` when its session is resumed was interrupted: the process holding the lock closes it with `leftAt` unknown, reason `interrupted`. Read-only commands treat it as they treat calls (above).
 
-**Active effort** is the sum of the closed intervals. When any interval was interrupted, it is reported as `{ "state": "lower_bound", "value": …, "interruptedIntervals": n, "inProgressIntervals": 0 }`. A read-only command that finds an interval open in a session a live process holds reports it in progress: the effort is a lower bound with `inProgressIntervals` counting them, because more is being spent. This is the one exception to the rule for totals (§4.10): effort the developer certainly spent is a real lower bound, not an unknown. An `effort_correction` holds the developer's corrected total and reason; the export reports both values (§2.13).
+**Active effort** is the sum of the closed intervals. When any interval has the reason `file_input`, it is `{ "state": "unknown", "reason": "file_input", "knownPartsSum": …, "fileInputIntervals": n, "interruptedIntervals": n, "inProgressIntervals": n }`: time spent outside the tool was not measured, and is never counted as zero. Otherwise, when any interval was interrupted, it is reported as `{ "state": "lower_bound", "value": …, "interruptedIntervals": n, "inProgressIntervals": 0 }`. A read-only command that finds an interval open in a session a live process holds reports it in progress: the effort is a lower bound with `inProgressIntervals` counting them, because more is being spent. This is the one exception to the rule for totals (§4.10): effort the developer certainly spent is a real lower bound, not an unknown. An `effort_correction` holds the developer's corrected total and reason; the export reports both values (§2.13).
 
 ### 4.7 Atomic writes and the lock
 
@@ -2939,13 +3069,13 @@ A crash therefore leaves either the old file or the new one, never a mix. Conten
 
 **When to write.** After every record that matters for recovery: each `session_state`, each `model_call` revision, each `apply_attempt` revision, each developer action (answer, skip, decision, selection, edit, review, acknowledgement) and each effort revision. The developer never loses an answer to a crash.
 
-**Lock.** A process that changes a session (`init`, `resume`, `delete`, `purge-inputs`) first creates `session.lock` exclusively, holding `{ pid, hostname, startedAt, productVersion }`. The owner is written to a synced temporary file first, which a hard link puts in place: the link fails if a lock exists, as `O_CREAT | O_EXCL` would, and the lock never appears without its content. If the storage directory's file system refuses hard links, the process stops with a message naming the storage directory; there is no fallback to another way of locking. Only `init` creates the session directory; a process given a session ID with no directory says so and creates nothing. It removes the lock on exit, including on `SIGINT` and `SIGTERM`.
+**Lock.** A process that changes a session (every command of §2.2 but `status`, `inspect` and `export`) first creates `session.lock` exclusively, holding `{ pid, hostname, startedAt, productVersion, token }`, where `token` is random and checked before every write (§2.11, "The owner token"). The owner is written to a synced temporary file first, which a hard link puts in place: the link fails if a lock exists, as `O_CREAT | O_EXCL` would, and the lock never appears without its content. If the storage directory's file system refuses hard links, the process stops with a message naming the storage directory; there is no fallback to another way of locking. Only `start` creates the session directory; a process given a session ID with no directory says so and creates nothing. It removes the lock on exit, including on `SIGINT` and `SIGTERM`, but only while the lock still holds its token: a process whose lock was taken over leaves the new owner's lock in place.
 
 - If the lock exists, the process exits without changes and names the process ID and host (§2.12).
-- A lock is **stale** when its host is this machine and its process is not running. A process that exists but may not be signalled (another user's) counts as running. The CLI says so and offers to remove it, defaulting to no; it is removed only if it is unchanged since it was reported and still stale. The lock is first moved aside and the moved file checked, so a lock another process took meanwhile is put back, never deleted. A lock from another host is never removed automatically.
+- A lock is **stale** when its host is this machine and its process is not running, or, on another host, when its `startedAt` is more than 24 hours old (§2.11). On this machine the process check alone decides. A process that exists but may not be signalled (another user's) counts as running. The CLI says so and offers to take it over on a terminal, defaulting to no; it is removed only if it is unchanged since it was reported and still stale. The lock is first moved aside and the moved file checked, so a lock another process took meanwhile is put back, never deleted. No lock is ever removed without the developer's answer.
 - A lock file that can't be read as a lock, such as one altered by hand, is held by an unknown owner. It isn't stale, so the developer removes it by hand; the message names its path. A lock that disappears before it can be read was just released, and the process tries again.
 - On `SIGINT` or `SIGTERM` the process removes the lock and raises the signal again, so it still ends the way the signal asks.
-- Read-only commands (`status`, `sessions`, `export`) take no lock. They read `session.json`, which atomic rename keeps whole.
+- Read-only commands (`status`, `inspect`, `export`) take no lock. They read `session.json`, which atomic rename keeps whole.
 
 As DM §11.2 says, the lock can't stop other editors from changing `CLAUDE.md`; apply's hash re-check does that.
 
@@ -2958,14 +3088,14 @@ This implements §1.12, which covers responses as well as requests.
 - Only bodies are retained. Request and response headers, and so the API key and any other credential, are never stored in `inputs/`, in `responses/` or in `session.json`.
 - Retained responses are for replay only. Nothing reads them to build records, the export or the review: items that failed validation have their own records (§4.4.3).
 - Retained exchanges are never in an export unless `--include-inputs` is given.
-- `purge-inputs` appends an `inputs_purged` record and saves it, and only then deletes `inputs/` and `responses/`, so a crash in between leaves a session that loads. Load then allows those references to point at missing files. `delete` removes the whole session directory.
+- `purge-inputs`, not in v0.1.0's CLI (§2.15), appends an `inputs_purged` record and saves it, and only then deletes `inputs/` and `responses/`, so a crash in between leaves a session that loads. Load then allows those references to point at missing files. `delete` removes the whole session directory.
 - With retention off, both references are `null`, and replay needs the original files at their recorded hashes (§1.12). With it on, the request reference is always set; the response reference is `null` when there is no response body, as after a transport failure or an interruption.
 
 ### 4.9 Schema versions and load validation
 
 **Versions.** `schemaVersion` is an integer, 2 since the records of v0.55. Any change to a record type, field or derived rule that an older reader would misread increases it.
 
-- **Until v0.1.0 there are no migrations.** A session saved with an **older** format is refused: "This session was saved in session format 1 by version 0.0.3. This version reads only format 2, and doesn't convert older sessions before v0.1.0. Start a new session with `<cli> init`." Nothing is written, and the old session stays on disk until the developer deletes it. From v0.1.0 on, each format change needs a migration, specified with the change.
+- **Until v0.1.0 there are no migrations.** A session saved with an **older** format is refused: "This session was saved in session format 1 by version 0.0.3. This version reads only format 2, and doesn't convert older sessions before v0.1.0. Start a new session with `aea start`." Nothing is written, and the old session stays on disk until the developer deletes it. From v0.1.0 on, each format change needs a migration, specified with the change.
 - A session saved with a **newer** format is refused too: "This session was saved in session format 3 by version 0.3.0. This CLI reads format 2. Update to 0.3.0 or later." (§2.12). If the file doesn't say which version wrote it, either message names "an unknown version" instead, and the newer-format one ends "Update to the latest version."
 
 **Load checks**, in order. The first failure rejects the session with a message naming the check and the record, and the file is left untouched:
@@ -2980,13 +3110,13 @@ This implements §1.12, which covers responses as well as requests.
 8. State: at most one `session_state` has an outcome, and it is the last one; every `apply_attempt` names an `approved` review of its artifact revision whose `contentHash` equals the revision's `proposedHash`, and its `expectedOriginal` and `intendedHash` are the revision's `original` and `proposedHash`, as its `resultHash` is when set.
 9. Assembly: each artifact revision is assembled again (DM §9.3) from its snapshot's destination bytes and its selected revisions, with targets resolved in that snapshot. Assembly must pass, and the result's content hash and attribution must equal the recorded `proposedHash` and `attribution`.
 
-A session that passes is loaded as a list of typed records. On resume, the process holding the lock then runs the interrupted-work rules, in this order: apply recovery (DM §11.2), interrupted model calls and effort intervals (§4.6), and a `session_state` with the reason `interrupted` and status `ready`, at the same stage, if the last state was `running`.
+A session that passes is loaded as a list of typed records. On resume, which every command that changes a session does (§2.11), the process holding the lock then runs the interrupted-work rules, in this order: apply recovery (DM §11.2), interrupted model calls and effort intervals (§4.6), and a `session_state` with the reason `interrupted` and status `ready`, at the same stage, if the last state was `running`.
 
 **Data notice.** `notices.json`, in the storage directory (§4.2), records each repository root whose data notice (§2.3) was confirmed, with the notice's version and the time. A changed notice text increases its version and is shown again. Two processes writing it at once can lose one confirmation; the cost is that the notice is shown once more. A missing or unreadable `notices.json` reads as no confirmations, at the same cost: the notice is shown again, and the next confirmation replaces the file.
 
 ### 4.10 Export
 
-`<cli> export <session-id> [--include-excerpts] [--include-inputs] [--out <dir>] [--json]` writes a directory. By default it is `sessions/<id>/exports/<timestamp>/`, in the storage directory, which is never inside the repository (§4.2). `--out` refuses any path inside the session's repository root.
+`aea export <session-id> [--include-excerpts] [--include-inputs] [--out <dir>] [--json]` writes a directory. By default it is `sessions/<id>/exports/<timestamp>/`, in the storage directory, which is never inside the repository (§4.2). `--out` refuses any path inside the session's repository root.
 
 ```text
 export.json            the record below
@@ -3012,7 +3142,7 @@ inputs/, responses/    only with --include-inputs
 | `reasoningEvidence` | Reasoning evidence | Findings of every kind and status, failed and corrected ones included, with uncertainty, basis, coverage, `droppedCitations` and `failedCitations`; evidence references (excerpts only if included), each with its `correction` or `added` mark, `absence_check` evidence included; conflicts with every revision; content notices; questions with every revision and status, with `unreachedReason`; decisions including superseded ones and corrections; `failed_item` records; validation events and counts per call |
 | `review` | Review | Every recommendation revision, with its status (`valid`, `failed_validation` with `rejectedBy`, `invalidated` with its reason), developer edits (`producedBy: developer_edit`); held-back entries and no-change reasons; selection history, `rejected` selections included; reviews |
 | `outputs` | Outputs | The final diff, artifact revisions with state, applied file list (the destination path and its hash after apply, or empty), the final configuration hash, and the unresolved gaps, conflicts and questions (open, skipped, unreached) |
-| `measurements` | Measurements | Elapsed time (created to completed, unknown while in progress); generation time, the sum of call durations; active effort with its method (`awaiting_user_intervals`), as a value or a lower bound (§4.6), and the correction; tokens and cost per call and in total, with `costBasis` and the price table's version and date |
+| `measurements` | Measurements | Elapsed time (created to completed, unknown while in progress); generation time, the sum of call durations; active effort with its method (`awaiting_user_intervals`), as a value, a lower bound, or unknown with the reason `file_input` (§4.6), and the correction; tokens and cost per call and in total, with `costBasis` and the price table's version and date |
 | `outcome` | Outcome | `evaluationStatus` (below), the session `outcome` and `completeness` with its reasons and, for a skipped call 2, its `unsentPurpose`, final stage and status, apply attempts with every revision, and failure details from `error` fields |
 
 The alias tables and input manifests are what make a failed item's `proposed` readable: its aliases, such as `F-3` or `T5-007`, resolve through its call's table.
@@ -3029,7 +3159,7 @@ The alias tables and input manifests are what make a failed item's `proposed` re
 
 A `failed` session's failure details come from the `error` fields of its failed model calls and apply attempts, and are written so the developer can act on them (§2.12).
 
-**Totals and unknowns.** A total is known only when every part is known. Otherwise it is unknown, with the reason naming the parts that are unknown, plus the sum of the known parts labelled `knownPartsSum`. Missing values are never zero, in any field. Active effort is the one exception (§4.6).
+**Totals and unknowns.** A total is known only when every part is known. Otherwise it is unknown, with the reason naming the parts that are unknown, plus the sum of the known parts labelled `knownPartsSum`. Missing values are never zero, in any field. Active effort is the one exception, as a lower bound when intervals were interrupted; with a `file_input` interval it follows this rule (§4.6).
 
 ### 4.11 Verification
 
@@ -3043,7 +3173,7 @@ A `failed` session's failure details come from the `error` fields of its failed 
 - Retained requests, retained responses and the session file never contain an authentication header or the API key, checked with a client given a sentinel key, on a successful call and on a failed one.
 - Storage resolution: the override, then an absolute `XDG_DATA_HOME`, a relative one ignored, then the default; a storage directory inside the repository, by each route, is refused before anything is read or written.
 - `notices.json` holds one confirmation per repository root, and a higher notice version shows the notice again.
-- A second process can't open a locked session; a stale lock on this host is reported and removed only after confirmation; the lock is removed on normal exit, `SIGINT` and `SIGTERM`.
+- A second process can't open a locked session; a stale lock, by a dead process on this host or by age (over 24 hours) on another, is reported and removed only after confirmation; each lock records an owner token, and a holder whose token is gone writes nothing and doesn't remove the new owner's lock; the lock is removed on normal exit, `SIGINT` and `SIGTERM`.
 - Current state: a withdrawn, replaced, corrected or earlier-snapshot finding is not current; a resolved conflict is current with status `resolved`; an invalidated recommendation has no current revision, and a failed revision leaves the earlier valid one current.
 - Each `analyse_expansion` outcome creates exactly the records of §4.5, and `kept` creates none. A finding withdrawal and replacement, and a conflict resolution, create theirs.
 - A developer correction removes the finding from aliases, later calls and support, and puts dependent recommendations in the affected set; superseding the correction restores it.
@@ -3073,6 +3203,6 @@ A `failed` session's failure details come from the `error` fields of its failed 
 
 ### 4.12 Open points for this section
 
-- **`cancelled`.** No command produces the outcome `cancelled` yet: "Save and quit" leaves a session in progress, and `delete` removes it. Settle with the commands in M7, probably a `cancel` command.
-- **Performance of whole-file writes.** Every write rewrites `session.json`. Snapshot file lists on the development repositories are under 230 entries, so this is cheap; a large repository may need snapshots in their own content-addressed files. Measure in M6.
+- **`cancelled`.** No command produces the outcome `cancelled`: "Save and quit" leaves a session in progress, and `delete` removes it. v0.1.0 has no `cancel` command (§2.15).
+- **Performance of whole-file writes.** Every write rewrites `session.json`. Snapshot file lists on the development repositories are under 230 entries, so this is cheap; a large repository may need snapshots in their own content-addressed files. Measure in M7, with apply.
 - **Repository identity.** A root path identifies a repository only on one machine, and not after a move. Enough for the first slice.
