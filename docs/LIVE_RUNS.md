@@ -414,6 +414,18 @@ Actual replay: `SUP-001` rejections went from 32 to 29 and `CONF-001` from 2 to 
 
 None of the five was sent to call 2.
 
+#### Change 4b and 3b review
+
+You accepted claude-code-action `f15`, `c2` and recommend `r4`, and kutt `f2`.
+
+You accepted `f4`, which is logged with ofetch `f5` as a claim spread across several citations (IMPL §3.9).
+
+`f20` has an unsupported clause. Its cited lines are these.
+- `base-action/CLAUDE.md` lines 50–52: "Unit tests for configuration logic", "Integration tests for prompt preparation", "Full workflow tests in `.github/workflows/test-base-action.yml`".
+- `.github/workflows/ci-all.yml` lines 22–23: "test-base-action:", "uses: ./.github/workflows/test-base-action.yml".
+
+Neither shows that `test-base-action.yml` runs `./base-action` against the Claude API. That is true of the workflow, but it wasn't cited. `./base-action` passed `SUP-001` as a listed path (the `base-action` directory), and "against the Claude API" is prose, which support doesn't check. `c2` stays accepted: the clause plays no part in its contradiction. Logged as an open point (IMPL §3.9) and in round 2's list.
+
 #### Change 4c · added citations are marked
 
 DM §6.2 (v0.39), IMPL v0.91. An Evidence record that `SUP-R01` created records `added: { rule: "SUP-R01" }`. It is always one line and never has a `correction`. The field is optional, so the session format stays 2, as in v0.70: every saved session still loads, and only a reader older than v0.91 refuses a session holding the field. The review and the export aren't built yet, so showing "added by code" is in the spec (IMPL §2.5 `e`, §4.10) for when they are. The validator is unchanged, so the replay is unchanged.
@@ -446,15 +458,15 @@ Replay of calls 1–5 of the three runs under `validate/0.33.0` and `references/
 |---|---|---|---|
 | 1. `SUP-001` rejects under 10% of the 124 items proposed in calls 1–2 (at most 12) | 36 (29%) | 29 (23%) | No |
 | 2. No `SUP-003` or `SUP-004` false positives | 5 and 2 | 0 and 0 | Yes |
-| 3. No correctly rejected item becomes accepted | — | 17 items now accepted, each listed for a hand check | Met for the 11 checked; 5 from change 4b and 1 from change 3b await the hand check |
+| 3. No correctly rejected item becomes accepted | — | 17 items now accepted, each listed for a hand check | Met: all 17 checked. `f20` has an unsupported clause, logged for round 2 |
 
 The 17 items now accepted:
 - **Change 1:** claude-code-action `f2` and `revisions/2`, kutt `f11`, ofetch `f5`. All checked.
 - **Change 1b:** ofetch `f1` and `f6`. Checked.
 - **Change 2:** claude-code-action `f3`, kutt `f13`. Checked.
 - **Change 4 (`SUP-R01`):** kutt `f3` and `f23`, ofetch `f16`, each with one added citation. Checked.
-- **Change 4b:** claude-code-action `f15` (expected), `f4`, `f20` and `c2`, and kutt `f2`. To check.
-- **Change 3b:** claude-code-action recommend `r4` (expected). To check.
+- **Change 4b:** claude-code-action `f15` (expected), `f4`, `f20` and `c2`, and kutt `f2`. Checked; `f4` is a spread claim and `f20` has an unsupported clause.
+- **Change 3b:** claude-code-action recommend `r4` (expected). Checked.
 
 The 29 `SUP-001` rejections left, by why `SUP-R01` didn't apply (approximate, inline-code tokens only):
 - in 19, a token appears nowhere in the cited items;

@@ -1,9 +1,13 @@
 # Implementation Specification
 
 **AI Environment Architect · AI Product Studio**  
-**Date:** 5 December 2026  
-**Version:** 0.95  
+**Date:** 6 December 2026  
+**Version:** 0.96  
 **Status:** Proposed specification. Sections 1–4 are proposed.
+
+### Changes from v0.95
+
+- **Round 1 hand checks.** §3.9 adds an open point: a prose clause that no cited line supports, from claude-code-action `f20`.
 
 ### Changes from v0.94
 
@@ -2601,6 +2605,7 @@ A summary adds up the events by rule and outcome across all the runs and calls g
 - Whether a model-based support check is worth adding after the first slice. Adopt only if evaluation shows it reduces unsupported findings without excessive false rejections.
 - An absence within one file (§1.11, §3.2.3): a claim that a file lacks something, such as ofetch's `ufo` or kutt's `f20`, has no form that passes. An absence claim covers paths, not lines, and a finding can cite only what is there. It needs a new kind of evidence, code's check that the cited file was read whole and doesn't hold the text. Calibration round 2 (M8).
 - Claims spread across several citations (§3.2.3): support checks the statement against all cited excerpts together, so a claim about several files passes when each part holds somewhere, not that it holds in each file the statement names. Examples are ofetch `f5` ("the cited source files use `import type`", shown in one file) and claude-code-action `f4`. Checking file by file would need the statement's parts tied to citations. Calibration round 2 (M8).
+- Unsupported clauses (§3.2.3): support checks tokens, numbers and wording, not what a prose clause claims. claude-code-action `f20` says `test-base-action.yml` "runs `./base-action` against the Claude API". The workflow does, but neither cited excerpt shows it. `./base-action` passes `SUP-001` as a listed path, and the rest is prose. A prompt line asking that every clause be in the quotes needs a live run. Calibration round 2 (M8).
 - Partial duplication (§3.3.5): no rule compares a recommendation with the destination's existing blocks. `DUP-004` drops only a recommendation identical to another one, so claude-code-action `r5`, restating three commands B-3 already lists with where they come from, passes. A rule would replay; a prompt line against restating a block needs a live run. Calibration round 2 (M8).
 
 ---

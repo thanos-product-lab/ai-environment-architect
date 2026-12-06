@@ -211,6 +211,7 @@ Every run that calls the real API follows these steps.
   - a `run: |` block scalar opened above the cited lines, which `SUP-003` can't see (IMPL §3.9);
   - an absence within one file, which has no form that passes and needs a new kind of evidence (ofetch's `ufo`, kutt's `f20`);
   - claims spread across several citations, which support doesn't check file by file (ofetch `f5`, claude-code-action `f4`);
+  - a prose clause no cited line supports, which support doesn't check (claude-code-action `f20`);
   - partial duplication of an existing block, which no rule compares (claude-code-action `r5`).
 - [ ] Session export, mapped to the Evaluation Requirements (DM §14, IMPL §4), with text withheld for a secret match given as hashes, including the value a `REF-001` or `REF-003` detail names (IMPL §4.10), with each rationale's record references shown as labels (IMPL §3.2.6), with retained exchanges only under `--include-inputs`, and saying when they were purged (IMPL §4.8).
 - [ ] Check every item of ADR 0001's definition of done.
