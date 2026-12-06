@@ -14,7 +14,7 @@ import {
   scopeProblem,
   serialiseAnswers,
 } from "../core/session/answers-file.js";
-import { recordFileInput, recordInterval } from "../core/session/calls.js";
+import { closeInterval, openInterval, recordFileInput } from "../core/session/calls.js";
 import type { Revised, SessionLog } from "../core/session/log.js";
 import type { RecordOf, SessionRecord } from "../core/session/records.js";
 import { regenerationDue } from "../core/session/regeneration.js";
@@ -189,56 +189,69 @@ function fileReport(opened: Opened, plan: AnswerPlan): string[] {
 
 // --- on a terminal ----------------------------------------------------------------------------
 
-interface Interval {
-  readonly enteredAt: string;
-  readonly leftAt: string;
-}
-
 /** What the developer decided for one question, before anything is saved. */
 type Draft =
   | { readonly kind: "answer"; readonly fields: AnswerFields; readonly decidedAt: string }
   | { readonly kind: "skip" }
   | { readonly kind: "quit" };
 
+/**
+ * The prompts of one `answer`. Its effort interval is opened, in a save of its own, as the first
+ * prompt is shown, and closed in the change that ends the step (IMPL §2.6, §4.6), so a process
+ * killed in between leaves it open for resume to close as interrupted (DM §13.2).
+ */
 class Terminal {
-  readonly intervals: Interval[] = [];
   readonly deps: CliDeps;
   readonly prompter: Prompter;
+  readonly opened: Opened;
+  private intervalId: string | undefined;
 
-  constructor(deps: CliDeps, prompter: Prompter) {
+  constructor(opened: Opened, deps: CliDeps, prompter: Prompter) {
+    this.opened = opened;
     this.deps = deps;
     this.prompter = prompter;
   }
 
-  /** Shows `text`, reads a line, and records the prompt's interval. Undefined at end of input. */
-  async ask(text: string): Promise<string | undefined> {
+  private async openEffort(): Promise<void> {
+    if (this.intervalId !== undefined) return;
     const enteredAt = this.deps.clock.now().toISOString();
-    const line = await this.prompter.line(text);
-    this.intervals.push({ enteredAt, leftAt: this.deps.clock.now().toISOString() });
-    return line?.trim();
+    await this.opened.session.change((log) => {
+      this.intervalId = openInterval(
+        log,
+        latestState(log.records).stage,
+        enteredAt,
+      ).effortIntervalId;
+    });
+  }
+
+  /** Closes the step's interval, inside the change that ends the step. */
+  closeEffort(log: SessionLog): void {
+    if (this.intervalId !== undefined)
+      closeInterval(log, this.intervalId, this.deps.clock.now().toISOString());
+  }
+
+  /** Shows `text` and reads a line. Undefined at end of input. */
+  async ask(text: string): Promise<string | undefined> {
+    await this.openEffort();
+    return (await this.prompter.line(text))?.trim();
   }
 
   /** Lines until an empty one, as one prompt; `quit` for `q` or the end of input. */
   async askLines(text: string): Promise<string[] | "quit"> {
-    const enteredAt = this.deps.clock.now().toISOString();
+    await this.openEffort();
     const lines: string[] = [];
-    let quit = false;
     for (let first = true; ; first = false) {
       const line = (await this.prompter.line(first ? text : "> "))?.trim();
-      if (line === undefined || line === "q") quit = true;
-      if (quit || line === undefined || line === "") break;
+      if (line === undefined || line === "q") return "quit";
+      if (line === "") return lines;
       lines.push(line);
     }
-    this.intervals.push({ enteredAt, leftAt: this.deps.clock.now().toISOString() });
-    return quit ? "quit" : lines;
   }
 
-  /** Saves the prompts' effort intervals, and nothing else, then refuses with `message`. */
-  async refuseKeepingEffort(opened: Opened, message: string): Promise<never> {
-    if (this.intervals.length > 0)
-      await opened.session.change((log) => {
-        for (const interval of this.intervals) recordInterval(log, "clarify", interval);
-      });
+  /** Closes the effort interval, and records nothing else, then refuses with `message`. */
+  async refuseKeepingEffort(message: string): Promise<never> {
+    if (this.intervalId !== undefined)
+      await this.opened.session.change((log) => this.closeEffort(log));
     throw refused(message);
   }
 
@@ -254,7 +267,7 @@ async function answerOnTerminal(
   correct: string | undefined,
 ): Promise<number> {
   const { session } = opened;
-  const terminal = new Terminal(deps, prompter);
+  const terminal = new Terminal(opened, deps, prompter);
   if (correct !== undefined)
     return correction(opened, terminal, pickQuestion(session.records, correct));
   const open = openQuestions(session.records);
@@ -286,7 +299,7 @@ async function answerOnTerminal(
   for (;;) {
     const asked = open.filter((q) => drafts.has(q.questionId));
     const choice = await summary(terminal, opened, asked, drafts);
-    if (choice === "discard") return discard(opened, terminal);
+    if (choice === "discard") return discard(terminal);
     if (choice === "save") break;
     const question = asked[choice] as Question;
     const draft = await askQuestion(terminal, opened, question, {
@@ -301,7 +314,7 @@ async function answerOnTerminal(
     return draft?.kind === "answer" ? [{ questionId: q.questionId, draft }] : [];
   });
   await session.change((log) => {
-    for (const interval of terminal.intervals) recordInterval(log, "clarify", interval);
+    terminal.closeEffort(log);
     for (const { questionId, draft } of decided)
       answerQuestion(log, {
         questionId,
@@ -437,9 +450,8 @@ async function summary(
   }
 }
 
-function discard(opened: Opened, terminal: Terminal): Promise<never> {
+function discard(terminal: Terminal): Promise<never> {
   return terminal.refuseKeepingEffort(
-    opened,
     "No answer was recorded. The time spent on the questions was.",
   );
 }
@@ -490,7 +502,7 @@ async function chooseAnswered(opened: Opened, terminal: Terminal): Promise<Quest
   for (;;) {
     const line = await terminal.ask("> ");
     if (line === undefined || line === "q")
-      return terminal.refuseKeepingEffort(opened, "Nothing was changed.");
+      return terminal.refuseKeepingEffort("Nothing was changed.");
     const n = Number(line);
     if (/^\d+$/.test(line) && n >= 1 && n <= answered.length) return answered[n - 1] as Question;
   }
@@ -518,13 +530,13 @@ async function correction(opened: Opened, terminal: Terminal, question: Question
     );
     const choice =
       draft.kind === "answer" ? await summary(terminal, opened, [question], drafts) : "discard";
-    if (choice === "discard") return discard(opened, terminal);
+    if (choice === "discard") return discard(terminal);
     if (choice === "save") break;
   }
-  if (draft.kind !== "answer") return discard(opened, terminal);
+  if (draft.kind !== "answer") return discard(terminal);
   const { fields, decidedAt } = draft;
   await session.change((log) => {
-    for (const interval of terminal.intervals) recordInterval(log, "clarify", interval);
+    terminal.closeEffort(log);
     correctDecision(log, { supersedes: current.id, ...fields, actor: ACTOR, decidedAt });
     moveOn(log);
   });

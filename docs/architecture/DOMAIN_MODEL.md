@@ -2,7 +2,7 @@
 
 **AI Environment Architect · AI Product Studio**  
 **Date:** 6 December 2026  
-**Version:** 0.40 — consolidated specification  
+**Version:** 0.41 — consolidated specification  
 **Status:** Proposed specification for the first implementation slice. Not implemented code.
 
 **Supersedes:** the earlier Data Model and Review Decisions v0.1 and Domain Model v0.2 design drafts, which are not kept in this repository. This is the single authoritative domain model.
@@ -10,6 +10,10 @@
 **Authorities:** [Product Thesis](../product/PRODUCT_THESIS.md) v0.1, [Product Evaluation Requirements](../product/EVALUATION_REQUIREMENTS.md) (5 October 2026), [ADR 0001: Standalone TypeScript CLI](../decisions/0001-standalone-typescript-cli.md) (5 October 2026). The evaluation requirements are a product-facing document outside the frozen evaluation materials; their export requirements are adopted directly in §14.
 
 **Companion:** [Implementation Specification](IMPLEMENTATION_SPEC.md).
+
+### Changes from v0.40
+
+- **Effort intervals (§13.2).** A step whose prompts run as one sequence, such as `answer` on a terminal, may be timed as one interval, opened as its first prompt is shown and closed when the step ends, so the time between its prompts counts too ([`IMPLEMENTATION_SPEC.md`](IMPLEMENTATION_SPEC.md) §2.6, §4.6).
 
 ### Changes from v0.39
 
@@ -724,7 +728,7 @@ Active developer effort is recorded separately from elapsed generation time.
 | `enteredAt`, `leftAt` | Period with status `awaiting_user` |
 | `stage` | Which stage the developer was working on |
 
-An interval is recorded as open when the prompt is shown and closed when it is answered. One still open when its session is resumed was interrupted: its end is unknown, and active effort is then reported as a lower bound with the number of interrupted intervals. One still open while another live process holds the session is in progress, and also makes the effort a lower bound, counted separately ([`IMPLEMENTATION_SPEC.md`](IMPLEMENTATION_SPEC.md) §4.6).
+An interval is recorded as open when the prompt is shown and closed when it is answered. A step whose prompts run as one sequence may instead be timed as one interval, open from its first prompt until the step ends ([`IMPLEMENTATION_SPEC.md`](IMPLEMENTATION_SPEC.md) §2.6). One still open when its session is resumed was interrupted: its end is unknown, and active effort is then reported as a lower bound with the number of interrupted intervals. One still open while another live process holds the session is in progress, and also makes the effort a lower bound, counted separately ([`IMPLEMENTATION_SPEC.md`](IMPLEMENTATION_SPEC.md) §4.6).
 
 A step whose input came from a file, not a prompt, records an interval whose end is unknown, with that reason; active effort is then unknown, never zero (IMPL §2.13, §4.6). Sessions meant to measure effort, the evaluation's among them, must be run interactively.
 

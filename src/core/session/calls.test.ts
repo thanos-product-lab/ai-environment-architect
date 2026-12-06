@@ -15,8 +15,9 @@ import type { ValidationEvent } from "../validation/pipeline.js";
 import {
   activeEffort,
   checkBudget,
+  closeInterval,
+  openInterval,
   recordFileInput,
-  recordInterval,
   recoverInterruptedWork,
   skipExpansion,
   spentCost,
@@ -639,17 +640,30 @@ describe("active effort (IMPL §4.6, §2.13)", () => {
     });
   });
 
-  it("records a measured prompt as both revisions, entered and left as measured (IMPL §2.6)", () => {
+  it("opens an interval when a step's first prompt shows, and closes it as measured (IMPL §2.6, §4.6)", () => {
     const log = withConfig();
-    const closed = recordInterval(log, "clarify", {
-      enteredAt: "2026-11-01T10:20:00.000Z",
-      leftAt: "2026-11-01T10:20:45.000Z",
+    const open = openInterval(log, "clarify", "2026-11-01T10:20:00.000Z");
+    expect(open).toMatchObject({ revision: 1, state: "open", stage: "clarify" });
+    expect(activeEffort(log.records, { lockedByLiveProcess: true }).measured).toMatchObject({
+      state: "lower_bound",
+      inProgressIntervals: 1,
     });
-    expect(closed).toMatchObject({ revision: 2, state: "closed", stage: "clarify" });
-    expect(log.revisions("effort_interval", closed.effortIntervalId)).toHaveLength(2);
+    const closed = closeInterval(log, open.effortIntervalId, "2026-11-01T10:20:45.000Z");
+    expect(closed).toMatchObject({ revision: 2, state: "closed" });
     expect(activeEffort(log.records, { lockedByLiveProcess: false }).measured).toEqual({
       state: "known",
       value: 45000,
+    });
+  });
+
+  it("an interval left open by a killed process is a lower bound, never a smaller known value", () => {
+    const log = withConfig();
+    openInterval(log, "clarify", "2026-11-01T10:20:00.000Z");
+    recoverInterruptedWork(log);
+    expect(activeEffort(log.records, { lockedByLiveProcess: false }).measured).toMatchObject({
+      state: "lower_bound",
+      value: 0,
+      interruptedIntervals: 1,
     });
   });
 

@@ -379,24 +379,33 @@ export const FILE_INPUT = "file_input";
 type Stage = RecordOf<"session_state">["stage"];
 
 /**
- * A prompt's interval, both revisions at once, with the times measured: `answer` on a terminal
- * saves its intervals with its decisions, after the summary (IMPL §2.6, §4.6).
+ * Opens an interval when a step's first prompt is shown, saved on its own (IMPL §2.6, §4.6): a
+ * process killed before the step ends leaves it open, and resume closes it as interrupted, so
+ * active effort becomes a lower bound rather than a smaller known value (DM §13.2).
  */
-export function recordInterval(
+export function openInterval(
   log: SessionLog,
   stage: Stage,
-  times: { readonly enteredAt: string; readonly leftAt: string },
+  enteredAt: string,
 ): EffortIntervalRecord {
-  const open = log.start({
+  return log.start({
     type: "effort_interval",
     state: "open",
     stage,
-    enteredAt: times.enteredAt,
-  });
-  return log.revise("effort_interval", open.effortIntervalId, {
-    state: "closed",
-    leftAt: { state: "known", value: times.leftAt },
+    enteredAt,
   }) as EffortIntervalRecord;
+}
+
+/** Closes an open interval as the step ends, with the time measured. */
+export function closeInterval(
+  log: SessionLog,
+  effortIntervalId: string,
+  leftAt: string,
+): EffortIntervalRecord {
+  return log.revise("effort_interval", effortIntervalId, {
+    state: "closed",
+    leftAt: { state: "known", value: leftAt },
+  } as Changes<"effort_interval">) as EffortIntervalRecord;
 }
 
 /**

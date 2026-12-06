@@ -60,6 +60,14 @@ async function edit(h: CliHarness, change: (log: SessionLog) => unknown): Promis
   await result.session.release();
 }
 
+/** The intervals after the first `before`: one opened and closed, with its end measured. */
+function expectOneClosedInterval(file: SessionFile, before: number): void {
+  const added = ofType(file, "effort_interval").slice(before);
+  expect(added.map((i) => i.state)).toEqual(["open", "closed"]);
+  expect(new Set(added.map((i) => i.effortIntervalId)).size).toBe(1);
+  expect(added[1]).toMatchObject({ leftAt: { state: "known" } });
+}
+
 const ofType = <T extends SessionRecord["type"]>(file: SessionFile, type: T) =>
   file.records.filter((r): r is RecordOf<T> => r.type === type);
 
@@ -135,17 +143,16 @@ describe("answer on a terminal (IMPL §2.6)", () => {
     ]);
     expect(questions(file).map((q) => q.status)).toEqual(["answered", "open"]);
     expect(latestState(file)).toMatchObject({ stage: "recommend", status: "ready" });
-    // One interval per prompt: question, scope and exceptions for the first; the second; the summary.
+    // One interval: opened at the first prompt, closed at the summary.
     const intervals = ofType(file, "effort_interval");
-    expect(intervals.filter((i) => i.state === "closed")).toHaveLength(5);
-    expect(intervals.every((i) => i.state === "open" || i.leftAt.state === "known")).toBe(true);
+    expect(intervals.map((i) => i.state)).toEqual(["open", "closed"]);
+    expect(intervals[1]).toMatchObject({ leftAt: { state: "known" } });
     expect(out).toContain("Next: aea recommend");
   });
 
-  it("saves nothing before the summary: the file is unchanged while it asks", async () => {
+  it("before the summary, saves only the open effort interval, written as the first prompt shows", async () => {
     const h = await atClarify();
-    const path = join(h.storage, "sessions", sessionIdOf(h), "session.json");
-    const before = readFileSync(path, "utf8");
+    const before = session(h).records.length;
     const tty = h.with({ tty: true });
     const run = runCommand(["answer"], tty.deps);
     await tty.waitFor(QUESTION);
@@ -155,11 +162,47 @@ describe("answer on a terminal (IMPL §2.6)", () => {
     await tty.waitFor(EXCEPTIONS);
     tty.type("");
     await tty.waitFor(QUESTION);
-    expect(readFileSync(path, "utf8")).toBe(before);
+    const added = session(h).records.slice(before);
+    expect(added).toEqual([expect.objectContaining({ type: "effort_interval", state: "open" })]);
     tty.type("q");
     await tty.waitFor(SUMMARY);
     tty.type("y");
     expect(await run).toBe(0);
+  });
+
+  it("a kill before the summary leaves effort a lower bound, not a smaller known value (DM §13.2)", async () => {
+    const h = await atClarify();
+    // The killed process: its lock's owner is no longer running, and it never reaches the summary.
+    const killed = h.with({ tty: true, storage: { pid: 5555 } });
+    const abandoned = runCommand(["answer"], killed.deps);
+    await killed.waitFor(QUESTION);
+    killed.type("1");
+    await killed.waitFor(SCOPE);
+
+    const status = h.with({});
+    expect(await runCommand(["status", "--json"], status.deps)).toBe(0);
+    expect(JSON.parse(status.out()).effort).toMatchObject({
+      state: "lower_bound",
+      interruptedIntervals: 1,
+    });
+    // Resuming takes the stale lock and closes the interval as interrupted.
+    const resumed = h.with({ tty: true });
+    const run = runCommand(["answer"], resumed.deps);
+    await resumed.waitFor("[y/N]");
+    resumed.type("y");
+    await resumed.waitFor(QUESTION);
+    resumed.type("q");
+    await resumed.waitFor(SUMMARY);
+    resumed.type("x");
+    expect(await run).toBe(3);
+    const closed = ofType(session(h), "effort_interval").filter((i) => i.state === "closed");
+    expect(closed[0]).toMatchObject({ leftAt: { state: "unknown", reason: "interrupted" } });
+    const after = h.with({});
+    await runCommand(["status", "--json"], after.deps);
+    expect(JSON.parse(after.out()).effort.state).toBe("lower_bound");
+    // The abandoned process, woken, writes nothing: its lock was taken over.
+    killed.input.end();
+    expect(await abandoned).toBe(1);
   });
 
   it("takes the developer's own answer, and a narrower scope inside the question's, refusing one outside", async () => {
@@ -226,7 +269,7 @@ describe("answer on a terminal (IMPL §2.6)", () => {
     const file = session(h);
     expect(decisions(file)).toEqual([]);
     expect(latestState(file)).toMatchObject({ stage: "clarify" });
-    expect(ofType(file, "effort_interval").filter((i) => i.state === "closed")).toHaveLength(5);
+    expect(ofType(file, "effort_interval").filter((i) => i.state === "closed")).toHaveLength(1);
   });
 
   it("q at the scope prompt, or at the exceptions prompt, goes to the summary without that answer", async () => {
@@ -439,6 +482,7 @@ describe("corrections (IMPL §2.6)", () => {
   it("--correct on a terminal records a superseding decision, by question number or ID", async () => {
     const h = await answeredFirst();
     const first = decisions(session(h))[0] as RecordOf<"decision">;
+    const before = ofType(session(h), "effort_interval").length;
     const { code, tty } = await interactive(
       h,
       [
@@ -450,6 +494,7 @@ describe("corrections (IMPL §2.6)", () => {
       ["--correct", "1"],
     );
     expect(code).toBe(0);
+    expectOneClosedInterval(session(h), before);
     expect(tty.out()).toContain('Current answer: "Yes"');
     const all = decisions(session(h));
     expect(all.at(-1)).toMatchObject({ statement: "No", supersedes: [first.id] });
@@ -483,7 +528,7 @@ describe("corrections (IMPL §2.6)", () => {
     );
     expect(code).toBe(3);
     expect(decisions(session(h))).toHaveLength(1);
-    expect(ofType(session(h), "effort_interval").length).toBeGreaterThan(before);
+    expectOneClosedInterval(session(h), before);
   });
 
   it("q when asked which answer to change records only its effort interval, exit 3", async () => {
