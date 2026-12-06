@@ -17,6 +17,7 @@ import {
   checkBudget,
   recoverInterruptedWork,
   skipExpansion,
+  spentCost,
   unfinishedWork,
 } from "./calls.js";
 import { completeness, sessionProgress } from "./current.js";
@@ -230,6 +231,38 @@ describe("interrupted work (IMPL §4.6, §4.9)", () => {
     const [state] = recoverInterruptedWork(log);
     expect(state).toMatchObject({ reason: "interrupted" });
     expect(state).not.toHaveProperty("unsentPurpose");
+  });
+});
+
+describe("the cost so far, for status (IMPL §2.2, §4.10)", () => {
+  it("is known when every call's cost is known: the sum, from the latest revisions", () => {
+    const log = withConfig();
+    for (const amount of [0.25, 0.5]) {
+      const call = log.start(callDraft());
+      log.revise("model_call", call.modelCallId, {
+        ...completedCall(),
+        cost: { state: "known", value: { amount, currency: "USD", basis: "estimated" } },
+      });
+    }
+    expect(spentCost(log.records)).toEqual({ state: "known", value: 0.75, calls: 2 });
+  });
+
+  it("is unknown, never zero, when a call's cost is unknown, with the known part beside it", () => {
+    const log = withConfig();
+    const done = log.start(callDraft());
+    log.revise("model_call", done.modelCallId, completedCall());
+    log.start(callDraft());
+    recoverInterruptedWork(log);
+    expect(spentCost(log.records)).toEqual({
+      state: "unknown",
+      knownPartsSum: 0.25,
+      unknownCalls: 1,
+      calls: 2,
+    });
+  });
+
+  it("is known and zero only with no call at all", () => {
+    expect(spentCost(withConfig().records)).toEqual({ state: "known", value: 0, calls: 0 });
   });
 });
 

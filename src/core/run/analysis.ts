@@ -32,18 +32,21 @@ import {
 import { recordAnalyse, recordAnalyseExpansion, recordKnownFacts } from "../session/analysis.js";
 import { skipExpansion } from "../session/calls.js";
 import { recordExpansionRound, withholdBlockedFiles } from "../session/expansion.js";
+import type { SessionLog } from "../session/log.js";
 import type { RecordOf, SessionRecord } from "../session/records.js";
 import {
   type CallOutcome,
   type CallPlan,
+  freshRetry,
   resendTruncated,
   runCall,
   type SendDeps,
   type StartedFields,
 } from "../session/send.js";
 import { recordSnapshot } from "../session/snapshot.js";
-import type { HeldSession } from "../session/store.js";
+import type { HeldSession, PendingFiles } from "../session/store.js";
 import type { RepositoryFs } from "../snapshot/repository-fs.js";
+import type { Snapshot } from "../snapshot/snapshot.js";
 import type { CallPurpose } from "../validation/aliases.js";
 import {
   type AnalyseContext,
@@ -115,15 +118,22 @@ export interface RunOptions {
     readonly retryOf: string;
     beforeSend(): Promise<void>;
   };
+  /**
+   * The call that completed with every item rejected: this send is its one fresh retry, of the
+   * identical request (§2.12, §3.6).
+   */
+  readonly freshRetryOf?: string;
 }
 
-/** A first send through the retry policy, or the resend of a truncated call. */
+/** A first send through the retry policy, a fresh retry, or the resend of a truncated call. */
 export function send<V>(
   session: HeldSession,
   deps: RunDeps,
   options: RunOptions | undefined,
   plan: CallPlan<V>,
 ): Promise<CallOutcome<V>> {
+  if (options?.freshRetryOf !== undefined)
+    return freshRetry(session, deps, plan, options.freshRetryOf);
   return options?.resend === undefined
     ? runCall(session, deps, plan)
     : resendTruncated(session, deps, plan, options.resend.retryOf);
@@ -168,10 +178,26 @@ async function recordGap(
   options?: RunOptions,
 ) {
   const gap = resendGap(session.records, found, options);
-  if (gap === undefined) return;
+  // Running call 1 again for the same snapshot finds the same gap: it is recorded once.
+  if (gap === undefined || hasGap(session.records, snapshotId, gap)) return;
   await session.change((log) => {
     recordKnownFacts(log, snapshotId, [], [gap]);
   });
+}
+
+/** Whether a deterministic gap with the same statement and paths is recorded for the snapshot. */
+function hasGap(records: readonly SessionRecord[], snapshotId: string, gap: SelectionGap): boolean {
+  return records.some(
+    (r) =>
+      r.type === "finding" &&
+      "snapshotId" in r &&
+      r.snapshotId === snapshotId &&
+      r.producedBy === "deterministic" &&
+      r.kind === "gap" &&
+      r.statement === gap.statement &&
+      "relatedPaths" in r &&
+      JSON.stringify(r.relatedPaths) === JSON.stringify(gap.relatedPaths),
+  );
 }
 
 /**
@@ -222,22 +248,70 @@ export async function recordInspection(
   context: ReadyContext,
 ): Promise<Inspection> {
   return session.change((log, files) => {
-    const { record, content } = recordSnapshot(log, context.parts.snapshot);
-    if (content !== undefined) files.contents.push(content.bytes);
-    const ids = recordKnownFacts(
-      log,
-      record.id,
-      context.knownFacts.map((f) => f.fact),
-      context.gaps,
-    );
-    const byId = new Map(log.records.map((r) => [r.id, r]));
-    const knownFactsSent = context.knownFacts.flatMap(({ alias }, i) => {
-      const finding = byId.get(ids[i] as string);
-      return alias !== null && finding?.type === "finding" && "findingId" in finding
-        ? [finding.findingId]
-        : [];
-    });
-    return { snapshotId: record.id, knownFactsSent };
+    const snapshotId = appendSnapshot(log, files, context.parts.snapshot);
+    return { snapshotId, knownFactsSent: appendContextFacts(log, snapshotId, context) };
+  });
+}
+
+/** Records the snapshot alone: `start` does, before anything is sent (IMPL §2.2). */
+export function appendSnapshot(log: SessionLog, files: PendingFiles, snapshot: Snapshot): string {
+  const { record, content } = recordSnapshot(log, snapshot);
+  if (content !== undefined) files.contents.push(content.bytes);
+  return record.id;
+}
+
+/**
+ * Records the known facts and deterministic gaps of a context selected from a snapshot already
+ * recorded: analysis does, before call 1 (IMPL §2.2). Returns the sent facts' `findingId`s. Run
+ * again for the same snapshot, after a call 1 that failed, it records nothing and returns the
+ * facts recorded the first time, in the same order, since selection is deterministic (§1.3).
+ */
+export async function recordContextFacts(
+  session: HeldSession,
+  context: ReadyContext,
+  snapshotId: string,
+): Promise<Inspection> {
+  const facts = session.records.filter(
+    (r): r is RecordOf<"finding"> & { readonly fact: unknown; readonly findingId: string } =>
+      r.type === "finding" &&
+      "snapshotId" in r &&
+      r.snapshotId === snapshotId &&
+      r.producedBy === "deterministic" &&
+      "fact" in r &&
+      r.fact !== undefined,
+  );
+  // Recorded already when any of the context's facts or gaps is: they are recorded together.
+  const recorded =
+    facts.length > 0 || context.gaps.some((gap) => hasGap(session.records, snapshotId, gap));
+  if (recorded) {
+    if (facts.length !== context.knownFacts.length)
+      throw new Error("the known facts recorded for this snapshot differ from the context's");
+    return {
+      snapshotId,
+      knownFactsSent: context.knownFacts.flatMap(({ alias }, i) =>
+        alias === null ? [] : [(facts[i] as { findingId: string }).findingId],
+      ),
+    };
+  }
+  return session.change((log) => ({
+    snapshotId,
+    knownFactsSent: appendContextFacts(log, snapshotId, context),
+  }));
+}
+
+function appendContextFacts(log: SessionLog, snapshotId: string, context: ReadyContext): string[] {
+  const ids = recordKnownFacts(
+    log,
+    snapshotId,
+    context.knownFacts.map((f) => f.fact),
+    context.gaps,
+  );
+  const byId = new Map(log.records.map((r) => [r.id, r]));
+  return context.knownFacts.flatMap(({ alias }, i) => {
+    const finding = byId.get(ids[i] as string);
+    return alias !== null && finding?.type === "finding" && "findingId" in finding
+      ? [finding.findingId]
+      : [];
   });
 }
 

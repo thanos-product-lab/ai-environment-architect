@@ -3,8 +3,15 @@ import { TEST_PROMPT_VERSION } from "../../../test/support/prompts.js";
 import { type Harness, harness } from "../../../test/support/run-harness.js";
 import { CALL_SCHEMAS } from "../../schemas/index.js";
 import { AGENT_CONFIG_TOKEN_LIMIT, DEFAULT_CONTEXT_SETTINGS } from "../context/tiers.js";
+import type { ModelRequest } from "../request.js";
 import type { RecordOf } from "../session/records.js";
-import { recordInspection, runAnalyse, runExpansionStep } from "./analysis.js";
+import {
+  appendSnapshot,
+  recordContextFacts,
+  recordInspection,
+  runAnalyse,
+  runExpansionStep,
+} from "./analysis.js";
 
 // Running calls 1 and 2 through the core API with recorded responses (IMPL §1.2, §1.8, §1.10).
 
@@ -108,6 +115,94 @@ describe("inspection (IMPL §3.2.5)", () => {
     expect(inspection.knownFactsSent).toHaveLength(
       h.context.knownFacts.filter((f) => f.alias !== null).length,
     );
+  });
+  it("records the same in two steps: the snapshot at start, the facts at analysis (IMPL §2.2)", async () => {
+    const one = await harness(NODES, []);
+    const together = await recordInspection(one.session, one.context);
+    const two = await harness(NODES, []);
+    const snapshotId = await two.session.change((log, files) =>
+      appendSnapshot(log, files, two.context.parts.snapshot),
+    );
+    const apart = await recordContextFacts(two.session, two.context, snapshotId);
+    expect(apart).toEqual(together);
+    const strip = (records: readonly { readonly seq: number }[]) =>
+      records.map(({ seq: _seq, ...rest }) => rest);
+    expect(strip(two.session.records)).toEqual(strip(one.session.records));
+  });
+
+  it("records the facts once: run again for the same snapshot, it returns what it recorded", async () => {
+    const h = await harness(NODES, []);
+    const snapshotId = await h.session.change((log, files) =>
+      appendSnapshot(log, files, h.context.parts.snapshot),
+    );
+    const first = await recordContextFacts(h.session, h.context, snapshotId);
+    const count = h.session.records.length;
+    expect(await recordContextFacts(h.session, h.context, snapshotId)).toEqual(first);
+    expect(h.session.records).toHaveLength(count);
+  });
+});
+
+describe("recording the context's facts and gaps once per snapshot (IMPL §2.2, §2.4)", () => {
+  const OUTSIDE = { ...NODES, ".claude/rules/a.md": "See @../../../outside.md\n" };
+
+  it("records gaps once, also for a context with no known facts", async () => {
+    const h = await harness(OUTSIDE, []);
+    const context = { ...h.context, knownFacts: [] };
+    expect(context.gaps.length).toBeGreaterThan(0);
+    const snapshotId = await h.session.change((log, files) =>
+      appendSnapshot(log, files, h.context.parts.snapshot),
+    );
+    await recordContextFacts(h.session, context, snapshotId);
+    const count = h.session.records.length;
+    expect(await recordContextFacts(h.session, context, snapshotId)).toEqual({
+      snapshotId,
+      knownFactsSent: [],
+    });
+    expect(h.session.records).toHaveLength(count);
+  });
+
+  it("records call 1's token-check gap once when call 1 is run again", async () => {
+    const nodes = { ...NODES, ".claude/extra.md": "# Extra\n\nMore rules.\n" };
+    const failing = (request: ModelRequest) => ({
+      kind: "connection" as const,
+      requestBytes: new TextEncoder().encode(JSON.stringify(request)),
+    });
+    const h = await harness(
+      nodes,
+      Array.from({ length: 10 }, () => failing),
+      {
+        count: (request) => (request.user.includes('path=".claude/extra.md"') ? 10_000_000 : 1_000),
+      },
+    );
+    const inspection = await recordInspection(h.session, h.context);
+    const input = { context: h.context, inspection, destination: h.destination };
+    expect((await runAnalyse(h.session, h.deps, input)).kind).toBe("failed");
+    expect((await runAnalyse(h.session, h.deps, input)).kind).toBe("failed");
+    const gaps = h.session.records.filter(
+      (r) => r.type === "finding" && "statement" in r && r.statement === AGENT_CONFIG_TOKEN_LIMIT,
+    );
+    expect(gaps).toHaveLength(1);
+  });
+});
+
+describe("the fresh retry of call 1 (IMPL §2.12, §3.6)", () => {
+  it("sends the identical request again, as a retry of the call that rejected everything", async () => {
+    const { h, one, inspection } = await run(NODES, (h) => [
+      JSON.stringify({ ...EMPTY_ONE, findings: [guideFinding("T9-99")] }),
+      callOne(h),
+    ]);
+    expect(one).toMatchObject({ kind: "completed", allRejected: true });
+    if (one.kind !== "completed") throw new Error("expected completed");
+    const again = await runAnalyse(
+      h.session,
+      h.deps,
+      { context: h.context, inspection, destination: h.destination },
+      { freshRetryOf: one.modelCallId },
+    );
+    expect(again).toMatchObject({ kind: "completed", allRejected: false });
+    expect(h.sent[1]).toEqual(h.sent[0]);
+    const calls = ofType(h, "model_call") as RecordOf<"model_call">[];
+    expect(calls.at(-1)).toMatchObject({ retryOf: one.modelCallId, state: "completed" });
   });
 });
 

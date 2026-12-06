@@ -223,6 +223,33 @@ function spend(
   return { total, knownPartsSum: sum, unsettled };
 }
 
+export type SpentCost =
+  | { readonly state: "known"; readonly value: number; readonly calls: number }
+  | {
+      readonly state: "unknown";
+      readonly knownPartsSum: number;
+      readonly unknownCalls: number;
+      readonly calls: number;
+    };
+
+/**
+ * The cost of every call so far, for `status` (IMPL §2.2): the sum of the latest revisions' known
+ * costs, or unknown with the known part when any call's cost is unknown or it is still started
+ * (§4.10 "Totals and unknowns"). Estimates never stand in for a cost here.
+ */
+export function spentCost(records: readonly SessionRecord[]): SpentCost {
+  let sum = 0;
+  let unknownCalls = 0;
+  const latest = calls(records);
+  for (const call of latest) {
+    if (call.state !== "started" && call.cost.state === "known") sum += call.cost.value.amount;
+    else unknownCalls += 1;
+  }
+  return unknownCalls === 0
+    ? { state: "known", value: sum, calls: latest.length }
+    : { state: "unknown", knownPartsSum: sum, unknownCalls, calls: latest.length };
+}
+
 function costOf(call: ModelCallRecord): number | undefined {
   if (call.state !== "started" && call.cost.state === "known") return call.cost.value.amount;
   // Used for the budget only, never reported as the call's cost.
