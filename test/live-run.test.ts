@@ -12,12 +12,12 @@ import {
   recommendPhase,
   regeneratePhase,
 } from "../scripts/live/phases.js";
-import { rebuildRun } from "../scripts/live/rebuild.js";
 import { phaseSetup, withPhase } from "../scripts/live/setup.js";
 import { DEFAULT_CONTEXT_SETTINGS } from "../src/core/context/tiers.js";
 import { DEFAULT_TOKEN_SETTINGS } from "../src/core/context/token-settings.js";
 import { comparePaths } from "../src/core/paths.js";
 import type { ModelRequest } from "../src/core/request.js";
+import { rebuildRun } from "../src/core/run/rebuild.js";
 import { correctDecision } from "../src/core/session/answers.js";
 import { currentState } from "../src/core/session/current.js";
 import { loadSession } from "../src/core/session/load.js";

@@ -17,6 +17,7 @@ import {
   runGenerateQuestions,
   runRecommend,
 } from "../../src/core/run/clarify.js";
+import { rebuildRun } from "../../src/core/run/rebuild.js";
 import { runRegeneration } from "../../src/core/run/regenerate.js";
 import { answerQuestion, correctDecision, skipQuestion } from "../../src/core/session/answers.js";
 import { proposeArtifact } from "../../src/core/session/artifacts.js";
@@ -38,7 +39,6 @@ import {
 } from "../../src/core/snapshot/snapshot.js";
 import type { CallPurpose } from "../../src/core/validation/aliases.js";
 import { type AnswersFile, answersTemplate } from "./answers.js";
-import { rebuildRun } from "./rebuild.js";
 import { type DevelopmentRepository, snapshotProblem } from "./targets.js";
 
 // The three phases of a live run (M6 live-run protocol), each its own process, through the core

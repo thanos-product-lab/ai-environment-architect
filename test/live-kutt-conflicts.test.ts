@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { completedCallOne } from "../scripts/live/rebuild.js";
 import { numberRecords, renderRecordSections } from "../src/core/requests/records.js";
+import { completedCallOne } from "../src/core/run/rebuild.js";
 import { currentState, unresolvedItems } from "../src/core/session/current.js";
 import type { RecordOf, SessionRecord } from "../src/core/session/records.js";
 

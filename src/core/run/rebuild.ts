@@ -3,15 +3,21 @@ import {
   canonicalJson,
   reduceContext,
   selectContext,
-} from "../../src/core/context/select.js";
-import type { RecordCallRun } from "../../src/core/run/clarify.js";
-import { SessionLog } from "../../src/core/session/log.js";
-import type { RecordOf, SessionRecord } from "../../src/core/session/records.js";
-import { recordSnapshot } from "../../src/core/session/snapshot.js";
-import { captureSnapshot, type SnapshotDeps } from "../../src/core/snapshot/snapshot.js";
+} from "../context/select.js";
+import { SessionLog } from "../session/log.js";
+import type { RecordOf, SessionRecord } from "../session/records.js";
+import { recordSnapshot } from "../session/snapshot.js";
+import {
+  captureSnapshot,
+  type Snapshot,
+  type SnapshotDeps,
+  type SnapshotSettings,
+} from "../snapshot/snapshot.js";
+import type { RecordCallRun } from "./clarify.js";
 
-// Rebuilding, in a later process, the context call 1 sent (`AnalyseOutcome.sent`), which calls
-// 3–5 start from (IMPL §3.2.6). Live-run tooling only: M7's resume specifies its own.
+// Rebuilding, in a later process, what an earlier process captured or sent (IMPL §2.4, §3.2.6):
+// the snapshot `start` recorded, which analysis checks before call 1, and the context call 1
+// sent (`AnalyseOutcome.sent`), which calls 3–5 start from. Used by the CLI and the live run.
 //
 // The repository is at its pinned commit and clean, and selection is deterministic (IMPL §1.3),
 // so capturing it again under the recorded snapshot's ID and time, selecting with call 1's
@@ -39,6 +45,38 @@ function placeless(record: Record<string, unknown>): string {
   return canonicalJson(rest);
 }
 
+export type Recaptured =
+  | { readonly ok: true; readonly snapshot: Snapshot }
+  | { readonly ok: false; readonly changed: true };
+
+/**
+ * Captures the repository again under the recorded snapshot's ID and time, and returns it only if
+ * it records exactly as the recorded snapshot did: the same files, hashes, statuses, git state
+ * and destination (IMPL §2.4). Anything else means the repository changed since.
+ */
+export async function recaptureSnapshot(
+  snapshotRecord: RecordOf<"snapshot">,
+  settings: SnapshotSettings,
+  deps: Omit<SnapshotDeps, "clock" | "ids">,
+): Promise<Recaptured> {
+  const snapshot = await captureSnapshot(
+    {
+      ...deps,
+      clock: { now: () => new Date(snapshotRecord.capturedAt) },
+      ids: { next: () => snapshotRecord.id },
+    },
+    settings,
+  );
+  const scratch = new SessionLog({
+    clock: { now: () => new Date(snapshotRecord.createdAt) },
+    ids: { next: (prefix) => `${prefix}_rebuild` },
+  });
+  const again = recordSnapshot(scratch, snapshot).record;
+  return placeless(again) === placeless(snapshotRecord)
+    ? { ok: true, snapshot }
+    : { ok: false, changed: true };
+}
+
 export async function rebuildRun(
   records: readonly SessionRecord[],
   deps: Omit<SnapshotDeps, "clock" | "ids">,
@@ -58,21 +96,10 @@ export async function rebuildRun(
   // As parsed, an absent optional field is typed as possibly undefined.
   const settings = config.settings as ContextSelectionSettings;
 
-  const snapshot = await captureSnapshot(
-    {
-      ...deps,
-      clock: { now: () => new Date(snapshotRecord.capturedAt) },
-      ids: { next: () => snapshotRecord.id },
-    },
-    settings.snapshot,
-  );
-  const scratch = new SessionLog({
-    clock: { now: () => new Date(snapshotRecord.createdAt) },
-    ids: { next: (prefix) => `${prefix}_rebuild` },
-  });
-  const again = recordSnapshot(scratch, snapshot).record;
-  if (placeless(again) !== placeless(snapshotRecord))
+  const recaptured = await recaptureSnapshot(snapshotRecord, settings.snapshot, deps);
+  if (!recaptured.ok)
     return { ok: false, reason: "the repository differs from the snapshot call 1 was sent from" };
+  const { snapshot } = recaptured;
 
   const selected = await selectContext(snapshot, settings, deps.fs);
   if (selected.state !== "ready")

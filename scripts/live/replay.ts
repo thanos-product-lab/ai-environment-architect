@@ -21,6 +21,7 @@ import {
   type SentItem,
   sentFiles,
 } from "../../src/core/run/contexts.js";
+import { completedCallOne } from "../../src/core/run/rebuild.js";
 import { lineageOf } from "../../src/core/session/log.js";
 import type { RecordOf, SessionRecord } from "../../src/core/session/records.js";
 import { regenerationInput } from "../../src/core/session/regeneration.js";
@@ -41,7 +42,6 @@ import { validateRecommend } from "../../src/core/validation/recommend.js";
 import { DETECTOR_VERSION } from "../../src/core/validation/references.js";
 import { validateRegenerate } from "../../src/core/validation/regenerate.js";
 import { anchorablePaths } from "../../src/core/validation/support.js";
-import { completedCallOne } from "./rebuild.js";
 
 // Replaying a saved live run through the current validator, offline (IMPL §3.8.1). Calls 1–2 are
 // rebuilt from what each was sent, parsed from its retained request and checked against its
