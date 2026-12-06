@@ -2,7 +2,6 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { type AnswersFile, answersTemplate, parseAnswers } from "../scripts/live/answers.js";
 import { exportedReader, exportRun, forbiddenIn } from "../scripts/live/export.js";
 import {
   type AnalyseSettings,
@@ -19,6 +18,11 @@ import { comparePaths } from "../src/core/paths.js";
 import type { ModelRequest } from "../src/core/request.js";
 import { rebuildRun } from "../src/core/run/rebuild.js";
 import { correctDecision } from "../src/core/session/answers.js";
+import {
+  type AnswersFile,
+  answersTemplate,
+  parseAnswers,
+} from "../src/core/session/answers-file.js";
 import { currentState } from "../src/core/session/current.js";
 import { loadSession } from "../src/core/session/load.js";
 import { type LogPorts, SessionLog } from "../src/core/session/log.js";

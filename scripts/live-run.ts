@@ -34,14 +34,14 @@ import { DEFAULT_CONTEXT_SETTINGS } from "../src/core/context/tiers.js";
 import { DEFAULT_TOKEN_SETTINGS } from "../src/core/context/token-settings.js";
 import type { Effort } from "../src/core/request.js";
 import type { RunDeps } from "../src/core/run/analysis.js";
-import { openSession } from "../src/core/session/store.js";
-import { DEFAULT_SNAPSHOT_SETTINGS } from "../src/core/snapshot/snapshot.js";
 import {
   type AnswersFile,
   answersTemplate,
   parseAnswers,
   serialiseAnswers,
-} from "./live/answers.js";
+} from "../src/core/session/answers-file.js";
+import { openSession } from "../src/core/session/store.js";
+import { DEFAULT_SNAPSHOT_SETTINGS } from "../src/core/snapshot/snapshot.js";
 import { exportRun, forbiddenIn } from "./live/export.js";
 import {
   type AnalyseSettings,
