@@ -5,7 +5,7 @@
   "description": "Inspects a repository and proposes evidence-backed changes to its root CLAUDE.md.",
   "type": "module",
   "bin": {
-    "ai-environment-architect": "dist/cli/main.js"
+    "aea": "dist/cli/main.js"
   },
   "files": [
     "dist",

@@ -17,13 +17,13 @@ export interface RunResult {
 }
 
 const USAGE = `Usage:
-  <cli> inspect [path] [--list | --json] [--debug]
+  aea inspect [path] [--list | --json] [--debug]
       Show what would be sent for analysis for the repository at path
       (default: the current directory). Nothing is sent or written.
       --list   every file, with the reason it was or wasn't sent
       --json   the input manifest: paths, hashes and reasons, no content
       --debug  add stack traces to errors
-  <cli> --version
+  aea --version
 `;
 
 export function version(): string {
