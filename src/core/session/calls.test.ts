@@ -15,6 +15,8 @@ import type { ValidationEvent } from "../validation/pipeline.js";
 import {
   activeEffort,
   checkBudget,
+  recordFileInput,
+  recordInterval,
   recoverInterruptedWork,
   skipExpansion,
   spentCost,
@@ -634,6 +636,60 @@ describe("active effort (IMPL §4.6, §2.13)", () => {
       value: 0,
       interruptedIntervals: 0,
       inProgressIntervals: 1,
+    });
+  });
+
+  it("records a measured prompt as both revisions, entered and left as measured (IMPL §2.6)", () => {
+    const log = withConfig();
+    const closed = recordInterval(log, "clarify", {
+      enteredAt: "2026-11-01T10:20:00.000Z",
+      leftAt: "2026-11-01T10:20:45.000Z",
+    });
+    expect(closed).toMatchObject({ revision: 2, state: "closed", stage: "clarify" });
+    expect(log.revisions("effort_interval", closed.effortIntervalId)).toHaveLength(2);
+    expect(activeEffort(log.records, { lockedByLiveProcess: false }).measured).toEqual({
+      state: "known",
+      value: 45000,
+    });
+  });
+
+  it("a file-driven step records one interval, closed with leftAt unknown, reason file_input", () => {
+    const log = withConfig();
+    const closed = recordFileInput(log, "clarify", "2026-11-01T10:20:00.000Z");
+    expect(closed).toMatchObject({
+      state: "closed",
+      enteredAt: "2026-11-01T10:20:00.000Z",
+      leftAt: { state: "unknown", reason: "file_input" },
+    });
+    expect(log.revisions("effort_interval", closed.effortIntervalId)).toHaveLength(2);
+  });
+
+  it("is unknown with the reason file_input, never zero and never a lower bound, after a file-driven step", () => {
+    const log = withConfig();
+    interval(log, "2026-11-01T10:20:00.000Z", "2026-11-01T10:21:00.000Z");
+    interval(log, "2026-11-01T10:30:00.000Z");
+    recoverInterruptedWork(log);
+    recordFileInput(log, "clarify", "2026-11-01T10:40:00.000Z");
+    expect(activeEffort(log.records, { lockedByLiveProcess: false }).measured).toEqual({
+      state: "unknown",
+      reason: "file_input",
+      knownPartsSum: 60000,
+      fileInputIntervals: 1,
+      interruptedIntervals: 1,
+      inProgressIntervals: 0,
+    });
+  });
+
+  it("reads an unknown leftAt with any other reason as interrupted", () => {
+    const log = withConfig();
+    const open = interval(log, "2026-11-01T10:30:00.000Z");
+    log.revise("effort_interval", open.effortIntervalId, {
+      state: "closed",
+      leftAt: { state: "unknown", reason: "something_else" },
+    });
+    expect(activeEffort(log.records, { lockedByLiveProcess: false }).measured).toMatchObject({
+      state: "lower_bound",
+      interruptedIntervals: 1,
     });
   });
 

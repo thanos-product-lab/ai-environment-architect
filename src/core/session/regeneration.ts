@@ -251,6 +251,30 @@ export function planRegeneration(
   return { calls: [] };
 }
 
+/**
+ * The correction that is due (IMPL §2.7): the latest correction, when no `recommend` or
+ * `regenerate_recommendations` call completed after it, in `seq` order, a `recommend` call
+ * completed before it, and `planRegeneration` gives it at least one call. Its `id`, or none.
+ */
+export function regenerationDue(records: readonly SessionRecord[]): string | undefined {
+  const correction = records
+    .filter((r): r is RecordOf<"decision"> => r.type === "decision" && r.supersedes !== undefined)
+    .at(-1);
+  if (correction === undefined) return undefined;
+  const completedRecommend = records.filter(
+    (r): r is RecordOf<"model_call"> =>
+      r.type === "model_call" &&
+      r.state === "completed" &&
+      (r.purpose === "recommend" || r.purpose === "regenerate_recommendations"),
+  );
+  // Call 4 saw a correction made before it.
+  if (!completedRecommend.some((c) => c.purpose === "recommend" && c.seq < correction.seq))
+    return undefined;
+  if (completedRecommend.some((c) => c.seq > correction.seq)) return undefined;
+  const plan = planRegeneration(records, { kind: "decision", decisionId: correction.id });
+  return plan.calls.length > 0 ? correction.id : undefined;
+}
+
 export function changeSummary(
   records: readonly SessionRecord[],
   trigger: RegenerationTrigger,

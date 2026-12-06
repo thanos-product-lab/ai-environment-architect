@@ -21,6 +21,7 @@ import {
   invalidateChangedTargets,
   planRegeneration,
   recordRegenerate,
+  regenerationDue,
   regenerationInput,
   scanAffectedRecommendations,
 } from "./regeneration.js";
@@ -483,6 +484,64 @@ describe("planning the calls (IMPL §3.3.6, §4.11)", () => {
   it("a refresh with nothing affected makes no call", () => {
     const s = session();
     expect(planRegeneration(s.log.records, { kind: "refresh" })).toEqual({ calls: [] });
+  });
+});
+
+describe("the correction that is due (IMPL §2.7)", () => {
+  it("is none without a correction", () => {
+    const s = session();
+    const f = finding(s);
+    recommend(s, [onFinding(f)]);
+    decision(s, { findingId: f.findingId });
+    expect(regenerationDue(s.log.records)).toBeUndefined();
+  });
+
+  it("is the latest correction that needs a call, until a recommend or regeneration completes after it", () => {
+    const s = session();
+    const f = finding(s);
+    const d = decision(s, { findingId: f.findingId });
+    recommend(s, [onDecision(d)]);
+    const corrected = decision(s, { findingId: f.findingId, supersedes: d.id });
+    expect(regenerationDue(s.log.records)).toBe(corrected.id);
+    completed(s.log, "regenerate_recommendations");
+    expect(regenerationDue(s.log.records)).toBeUndefined();
+  });
+
+  it("is none for a correction that needs no call", () => {
+    const s = session();
+    const f = finding(s);
+    const d = decision(s, { findingId: f.findingId });
+    const corrected = decision(s, { findingId: f.findingId, supersedes: d.id });
+    expect(planRegeneration(s.log.records, { kind: "decision", decisionId: corrected.id })).toEqual(
+      {
+        calls: [],
+      },
+    );
+    expect(regenerationDue(s.log.records)).toBeUndefined();
+  });
+
+  it("is never a correction made before call 4", () => {
+    const log = newLog();
+    const first = log.append({
+      type: "decision",
+      statement: "Use the shared client.",
+      scope: { kind: "repository" },
+      exceptions: [],
+      origin: "answered_question",
+      actor: "developer",
+      decidedAt: "2026-11-01T10:20:00.000Z",
+    });
+    log.append({
+      type: "decision",
+      statement: "Use the shared client, except in scripts.",
+      scope: { kind: "repository" },
+      exceptions: [],
+      origin: "answered_question",
+      actor: "developer",
+      decidedAt: "2026-11-01T10:21:00.000Z",
+      supersedes: [first.id],
+    });
+    expect(regenerationDue(log.records)).toBeUndefined();
   });
 });
 

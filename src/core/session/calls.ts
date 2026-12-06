@@ -58,6 +58,15 @@ export interface BudgetEstimate {
 
 export type EffortTotal =
   | { readonly state: "known"; readonly value: number }
+  /** A file-driven step's time wasn't measured (§2.13): unknown, with the known part beside it. */
+  | {
+      readonly state: "unknown";
+      readonly reason: typeof FILE_INPUT;
+      readonly knownPartsSum: number;
+      readonly fileInputIntervals: number;
+      readonly interruptedIntervals: number;
+      readonly inProgressIntervals: number;
+    }
   | {
       readonly state: "lower_bound";
       readonly value: number;
@@ -364,10 +373,49 @@ export function checkBudget(
 
 // --- Effort -----------------------------------------------------------------------------------
 
+/** The reason an interval has no known end: its step came from a file, which isn't timed. */
+export const FILE_INPUT = "file_input";
+
+type Stage = RecordOf<"session_state">["stage"];
+
+/**
+ * A prompt's interval, both revisions at once, with the times measured: `answer` on a terminal
+ * saves its intervals with its decisions, after the summary (IMPL §2.6, §4.6).
+ */
+export function recordInterval(
+  log: SessionLog,
+  stage: Stage,
+  times: { readonly enteredAt: string; readonly leftAt: string },
+): EffortIntervalRecord {
+  const open = log.start({
+    type: "effort_interval",
+    state: "open",
+    stage,
+    enteredAt: times.enteredAt,
+  });
+  return log.revise("effort_interval", open.effortIntervalId, {
+    state: "closed",
+    leftAt: { state: "known", value: times.leftAt },
+  }) as EffortIntervalRecord;
+}
+
+/**
+ * A file-driven step's interval (§2.13, §4.6): both revisions in one change, closed with `leftAt`
+ * unknown, reason `file_input`, so active effort becomes unknown, never zero.
+ */
+export function recordFileInput(log: SessionLog, stage: Stage, at: string): EffortIntervalRecord {
+  const open = log.start({ type: "effort_interval", state: "open", stage, enteredAt: at });
+  return log.revise("effort_interval", open.effortIntervalId, {
+    state: "closed",
+    leftAt: { state: "unknown", reason: FILE_INPUT },
+  }) as EffortIntervalRecord;
+}
+
 /**
  * Active effort: the sum of the closed intervals. An interval closed on resume (`leftAt`
  * unknown), or one still open, makes it a lower bound: open ones are in progress while a live
- * process holds the lock, and interrupted otherwise.
+ * process holds the lock, and interrupted otherwise. A `file_input` interval makes it unknown,
+ * since a step taken from a file has no duration to add (IMPL §2.13).
  */
 export function activeEffort(
   records: readonly SessionRecord[],
@@ -376,17 +424,30 @@ export function activeEffort(
   let value = 0;
   let interruptedIntervals = 0;
   let inProgressIntervals = 0;
+  let fileInputIntervals = 0;
   for (const interval of intervals(records)) {
     if (interval.state === "open") {
       if (options.lockedByLiveProcess) inProgressIntervals += 1;
       else interruptedIntervals += 1;
-    } else if (interval.leftAt.state === "unknown") interruptedIntervals += 1;
-    else value += Date.parse(interval.leftAt.value) - Date.parse(interval.enteredAt);
+    } else if (interval.leftAt.state === "unknown") {
+      // Any reason other than `file_input` is read as `interrupted` (§4.6).
+      if (interval.leftAt.reason === FILE_INPUT) fileInputIntervals += 1;
+      else interruptedIntervals += 1;
+    } else value += Date.parse(interval.leftAt.value) - Date.parse(interval.enteredAt);
   }
   const measured: EffortTotal =
-    interruptedIntervals + inProgressIntervals === 0
-      ? { state: "known", value }
-      : { state: "lower_bound", value, interruptedIntervals, inProgressIntervals };
+    fileInputIntervals > 0
+      ? {
+          state: "unknown",
+          reason: FILE_INPUT,
+          knownPartsSum: value,
+          fileInputIntervals,
+          interruptedIntervals,
+          inProgressIntervals,
+        }
+      : interruptedIntervals + inProgressIntervals === 0
+        ? { state: "known", value }
+        : { state: "lower_bound", value, interruptedIntervals, inProgressIntervals };
 
   const corrections = records.filter((r) => r.type === "effort_correction");
   const superseded = new Set(corrections.flatMap((c) => c.supersedes ?? []));
