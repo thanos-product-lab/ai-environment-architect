@@ -14,13 +14,13 @@ import {
   scopeProblem,
   serialiseAnswers,
 } from "../core/session/answers-file.js";
-import { closeInterval, openInterval, recordFileInput } from "../core/session/calls.js";
+import { recordFileInput } from "../core/session/calls.js";
 import type { Revised, SessionLog } from "../core/session/log.js";
 import type { RecordOf, SessionRecord } from "../core/session/records.js";
 import { regenerationDue } from "../core/session/regeneration.js";
 import { latestState, moveTo } from "../core/session/stages.js";
 import type { CliDeps } from "./deps.js";
-import { EXIT, refused, usageError } from "./exit.js";
+import { EXIT, fileError, refused, usageError } from "./exit.js";
 import { findingsOverview } from "./findings.js";
 import { render } from "./inspect.js";
 import type { Prompter } from "./prompt.js";
@@ -33,6 +33,7 @@ import {
   openStorageFor,
   readSession,
 } from "./sessions.js";
+import { Terminal } from "./terminal.js";
 
 // `answer` (IMPL §2.6): the open questions on a terminal, with a summary before anything is
 // saved, or from an answers file checked as a whole; and corrections of earlier answers.
@@ -98,7 +99,7 @@ export async function answer(
       throw usageError(`The answers file ${path} can't be read.`);
     }
     fromFile = readAnswers(text);
-    if (!fromFile.ok) throw usageError(problemsText(path, fromFile.problems));
+    if (!fromFile.ok) throw fileError(problemsText(path, fromFile.problems));
   } else if (!deps.io.isTTY) throw usageError(NO_TTY);
 
   const opened = await openForChange(storage, sessionId, deps, prompter);
@@ -151,7 +152,7 @@ async function answerFromFile(
 ): Promise<number> {
   const { session, sessionId } = opened;
   const check = checkAnswers(file, session.records, sessionId);
-  if (!check.ok) throw usageError(problemsText(resolve(deps.cwd, path), check.problems));
+  if (!check.ok) throw fileError(problemsText(resolve(deps.cwd, path), check.problems));
   const { plan } = check;
   if (plan.answers.length === 0 && plan.correction === undefined && plan.leftOpen.length === 0)
     throw refused("The file has nothing to record: no open question and no correction.");
@@ -194,71 +195,6 @@ type Draft =
   | { readonly kind: "answer"; readonly fields: AnswerFields; readonly decidedAt: string }
   | { readonly kind: "skip" }
   | { readonly kind: "quit" };
-
-/**
- * The prompts of one `answer`. Its effort interval is opened, in a save of its own, as the first
- * prompt is shown, and closed in the change that ends the step (IMPL §2.6, §4.6), so a process
- * killed in between leaves it open for resume to close as interrupted (DM §13.2).
- */
-class Terminal {
-  readonly deps: CliDeps;
-  readonly prompter: Prompter;
-  readonly opened: Opened;
-  private intervalId: string | undefined;
-
-  constructor(opened: Opened, deps: CliDeps, prompter: Prompter) {
-    this.opened = opened;
-    this.deps = deps;
-    this.prompter = prompter;
-  }
-
-  private async openEffort(): Promise<void> {
-    if (this.intervalId !== undefined) return;
-    const enteredAt = this.deps.clock.now().toISOString();
-    await this.opened.session.change((log) => {
-      this.intervalId = openInterval(
-        log,
-        latestState(log.records).stage,
-        enteredAt,
-      ).effortIntervalId;
-    });
-  }
-
-  /** Closes the step's interval, inside the change that ends the step. */
-  closeEffort(log: SessionLog): void {
-    if (this.intervalId !== undefined)
-      closeInterval(log, this.intervalId, this.deps.clock.now().toISOString());
-  }
-
-  /** Shows `text` and reads a line. Undefined at end of input. */
-  async ask(text: string): Promise<string | undefined> {
-    await this.openEffort();
-    return (await this.prompter.line(text))?.trim();
-  }
-
-  /** Lines until an empty one, as one prompt; `quit` for `q` or the end of input. */
-  async askLines(text: string): Promise<string[] | "quit"> {
-    await this.openEffort();
-    const lines: string[] = [];
-    for (let first = true; ; first = false) {
-      const line = (await this.prompter.line(first ? text : "> "))?.trim();
-      if (line === undefined || line === "q") return "quit";
-      if (line === "") return lines;
-      lines.push(line);
-    }
-  }
-
-  /** Closes the effort interval, and records nothing else, then refuses with `message`. */
-  async refuseKeepingEffort(message: string): Promise<never> {
-    if (this.intervalId !== undefined)
-      await this.opened.session.change((log) => this.closeEffort(log));
-    throw refused(message);
-  }
-
-  out(text: string): void {
-    this.deps.io.out(text);
-  }
-}
 
 async function answerOnTerminal(
   opened: Opened,

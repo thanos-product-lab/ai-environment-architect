@@ -13,14 +13,16 @@ import {
   openStorage,
   releaseOnExit,
 } from "../adapters/storage/node-storage.js";
+import type { GuidanceBlock } from "../core/destination/guidance-blocks.js";
 import { recoverInterruptedApply } from "../core/session/apply.js";
 import { recoverInterruptedWork } from "../core/session/calls.js";
 import { SessionLog } from "../core/session/log.js";
-import type { SessionFile, SessionRecord } from "../core/session/records.js";
+import type { RecordOf, SessionFile, SessionRecord } from "../core/session/records.js";
 import { lastActivity, latestState, type Stage } from "../core/session/stages.js";
 import { HeldSession, openSession } from "../core/session/store.js";
 import type { CliDeps } from "./deps.js";
 import { refused, stopped, usageError } from "./exit.js";
+import { Labels } from "./labels.js";
 import { describeLoadFailure } from "./load-failure.js";
 import type { Prompter } from "./prompt.js";
 
@@ -330,4 +332,27 @@ function needsRecovery(records: readonly SessionRecord[]): boolean {
       (r.type === "effort_interval" && r.state === "open"),
   );
   return unfinished || latestState(records).status === "running";
+}
+
+/** The active snapshot's CLAUDE.md, as the session kept it (IMPL §4.3), with its block labels. */
+export interface Destination {
+  /** Undefined when CLAUDE.md was absent. */
+  readonly bytes: Uint8Array | undefined;
+  readonly blocks: readonly GuidanceBlock[];
+  readonly labels: Labels;
+}
+
+/** Reads CLAUDE.md's bytes from the session's own `content/`, never from the repository. */
+export async function readDestination(opened: Opened): Promise<Destination> {
+  const snapshot = opened.session.records
+    .filter((r): r is RecordOf<"snapshot"> => r.type === "snapshot")
+    .at(-1);
+  const destination = snapshot?.destination;
+  if (destination?.state !== "present")
+    return { bytes: undefined, blocks: [], labels: new Labels([], new Uint8Array()) };
+  const bytes = await opened.locked.read(destination.contentRef);
+  if (bytes === undefined)
+    throw stopped(`The session's copy of CLAUDE.md (${destination.contentRef}) is missing.`);
+  const blocks = destination.blocks as readonly GuidanceBlock[];
+  return { bytes, blocks, labels: new Labels(blocks, bytes) };
 }

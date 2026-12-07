@@ -1,0 +1,214 @@
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { type CliHarness, recommendations, recorded } from "../../test/support/cli.js";
+import {
+  atClarify,
+  atRecommend,
+  decisions,
+  latestState,
+  ofType,
+  onTerminal,
+  questions,
+  session,
+  sessionIdOf,
+} from "../../test/support/cli-session.js";
+import type { Answer } from "../../test/support/run-harness.js";
+import type { ModelRequest } from "../core/request.js";
+import { runCommand } from "./commands.js";
+
+// `recommend` (IMPL §2.7, §2.12): call 4, the regeneration that is due, the overview, and what
+// a stop says will work next.
+
+const harnesses: CliHarness[] = [];
+afterEach(() => {
+  for (const h of harnesses.splice(0)) h.cleanup();
+});
+
+const QUESTION = "[s] Skip   [q] Save and quit";
+const SCOPE = "Press Enter to keep it";
+const EXCEPTIONS = "an empty line ends them";
+const SUMMARY = "[x] Discard";
+
+const failing: Answer = (request: ModelRequest) => ({
+  kind: "connection" as const,
+  requestBytes: new TextEncoder().encode(JSON.stringify(request)),
+});
+const FAILS = Array.from({ length: 4 }, () => failing);
+
+/** One recommendation, which fails validation, and nothing else: every result is rejected. */
+const allRejected = JSON.stringify({
+  recommendations: [
+    {
+      key: "r9",
+      kind: "fact",
+      operation: "add",
+      target: { kind: "newSection", heading: "Nothing" },
+      rationale: "Unsupported.",
+      support: ["D-9"],
+      references: [],
+      scope: { kind: "repository" },
+      content: "Nothing supports this.",
+    },
+  ],
+  heldBack: [],
+});
+
+async function recommend(h: CliHarness, script: readonly Answer[]) {
+  const run = h.with({ script });
+  return { code: await runCommand(["recommend"], run.deps), run };
+}
+
+describe("recommend: call 4 (IMPL §2.7)", () => {
+  it("records the open question as skipped, sends call 4, and ends with the overview by section", async () => {
+    const h = await atRecommend(harnesses);
+    const id = sessionIdOf(h);
+    const { code, run } = await recommend(h, [recommendations()]);
+    expect(code).toBe(0);
+    const file = session(h);
+    expect(questions(file).map((q) => q.status)).toEqual(["answered", "skipped"]);
+    const skippedAt = ofType(file, "question").findLast((q) => q.status === "skipped")?.seq ?? 0;
+    const callAt = ofType(file, "model_call").find((c) => c.purpose === "recommend")?.seq ?? 0;
+    expect(skippedAt).toBeLessThan(callAt);
+    expect(latestState(file)).toMatchObject({ stage: "review", status: "ready" });
+
+    const out = run.out();
+    expect(out).toContain(`RECOMMEND · step 3 of 5 · session ${id}`);
+    expect(out).toContain("Sending the recommendations call…");
+    expect(out).toContain("2 recommendations for CLAUDE.md · 1 add · 1 revise");
+    expect(out).toMatch(/ {2}Rules\n {4}2 {2}revise · policy · Rules › item 1\n/);
+    expect(out).toMatch(/ {2}Testing \(new section\)\n {4}1 {2}add · policy\n/);
+    expect(out).toContain("1 held back:");
+    expect(out).toContain("Which test runner new tests should use (waits on a skipped question)");
+    expect(out).toContain("Next: aea review");
+    expect(out.split("\n").every((line) => line.length <= 80)).toBe(true);
+  });
+
+  it("counts the results validation left out", async () => {
+    const h = await atRecommend(harnesses);
+    const extra = JSON.parse(allRejected).recommendations;
+    const { code, run } = await recommend(h, [recommendations(["r1"], extra)]);
+    expect(code).toBe(0);
+    expect(run.out()).toContain(
+      "Some results couldn't be verified against your repository and were left out: 1.",
+    );
+    expect(run.out()).toContain("1 recommendation for CLAUDE.md · 1 add");
+  });
+
+  it("a failed call stops with exit 1, back at recommend, and running it again sends call 4 again", async () => {
+    const h = await atRecommend(harnesses);
+    const first = await recommend(h, FAILS);
+    expect(first.code).toBe(1);
+    expect(first.run.err()).toContain("The recommendations call failed after its retries");
+    expect(first.run.err()).toContain("Run `aea recommend` again to send it again.");
+    expect(latestState(session(h))).toMatchObject({ stage: "recommend", status: "awaiting_user" });
+    const second = await recommend(h, [recommendations()]);
+    expect(second.code).toBe(0);
+  });
+
+  it("every result rejected offers the one fresh retry, and after it, a new session", async () => {
+    const h = await atRecommend(harnesses);
+    const first = await recommend(h, [allRejected]);
+    expect(first.code).toBe(1);
+    expect(first.run.err()).toContain("Every result of the recommendations call failed validation");
+    expect(first.run.err()).toContain(
+      "Run `aea recommend` again to send the recommendations call once more.",
+    );
+    const second = await recommend(h, [allRejected]);
+    expect(second.code).toBe(1);
+    expect(second.run.err()).toContain("Start a new session: `aea start");
+    const third = await recommend(h, [recommendations()]);
+    expect(third.code).toBe(1);
+    expect(third.run.sent).toHaveLength(0);
+  });
+
+  it("with no recommendations says so, and still names review as the next step", async () => {
+    const h = await atRecommend(harnesses);
+    const none = JSON.stringify({
+      recommendations: [],
+      heldBack: [],
+      noChangeReason: "CLAUDE.md already says what the developer decided.",
+    });
+    const { code, run } = await recommend(h, [none]);
+    expect(code).toBe(0);
+    expect(run.out()).toContain("No recommendations for CLAUDE.md.");
+    expect(run.out()).toContain("CLAUDE.md already says what the developer decided.");
+    expect(run.out()).toContain("Next: aea review");
+  });
+
+  it("refuses with exit 3, sending nothing, when a file changed since the snapshot", async () => {
+    const h = await atRecommend(harnesses);
+    writeFileSync(join(h.repo, "src", "a.ts"), "export const changed = true;\n");
+    const { code, run } = await recommend(h, [recommendations()]);
+    expect(code).toBe(3);
+    expect(run.err()).toContain("Files in the repository changed");
+    expect(run.sent).toHaveLength(0);
+  });
+
+  it("is refused at stage clarify, exit 3, and continue at recommend runs it", async () => {
+    const h = await atClarify(harnesses);
+    const refusedAt = await recommend(h, []);
+    expect(refusedAt.code).toBe(3);
+    expect(refusedAt.run.err()).toContain("aea answer");
+
+    const at = await atRecommend(harnesses);
+    const run = at.with({ script: [recommendations()] });
+    expect(await runCommand(["continue"], run.deps)).toBe(0);
+    expect(latestState(session(at))).toMatchObject({ stage: "review" });
+  });
+
+  it("with nothing due, sends nothing and moves to review", async () => {
+    const h = await atRecommend(harnesses);
+    await recommend(h, [recommendations()]);
+    const again = await recommend(h, []);
+    expect(again.code).toBe(0);
+    expect(again.run.out()).toContain("Nothing is due: no call was needed.");
+    expect(again.run.sent).toHaveLength(0);
+    expect(latestState(session(h))).toMatchObject({ stage: "review" });
+  });
+});
+
+describe("recommend: a correction's regeneration (IMPL §2.7, §3.3.6)", () => {
+  async function corrected(): Promise<CliHarness> {
+    const h = await atRecommend(harnesses);
+    expect((await recommend(h, [recommendations(["r1"])])).code).toBe(0);
+    const { code } = await onTerminal(
+      h,
+      ["answer", "--correct", "1"],
+      [
+        [QUESTION, "Only in CI."],
+        [SCOPE, ""],
+        [EXCEPTIONS, ""],
+        [SUMMARY, "y"],
+      ],
+    );
+    expect(code).toBe(0);
+    return h;
+  }
+
+  it("sends call 5 for the correction that is due, and shows the revised recommendation", async () => {
+    const h = await corrected();
+    expect(latestState(session(h))).toMatchObject({ stage: "recommend" });
+    const { code, run } = await recommend(h, [recorded("regenerate_recommendations")]);
+    expect(code).toBe(0);
+    expect(run.out()).toContain("Sending the regeneration call…");
+    expect(run.out()).toContain("1 recommendation for CLAUDE.md · 1 add");
+    expect(latestState(session(h))).toMatchObject({ stage: "review" });
+    expect(
+      ofType(session(h), "model_call").some((c) => c.purpose === "regenerate_recommendations"),
+    ).toBe(true);
+  });
+
+  it("a failed regeneration leaves the correction due: another correction is refused on a terminal", async () => {
+    const h = await corrected();
+    const failed = await recommend(h, FAILS);
+    expect(failed.code).toBe(1);
+    expect(failed.run.err()).toContain("Run `aea recommend` again to retry the regeneration.");
+    const tty = h.with({ tty: true });
+    expect(await runCommand(["answer", "--correct", "1"], tty.deps)).toBe(3);
+    expect(tty.err()).toContain("A correction is already due");
+    expect(decisions(session(h))).toHaveLength(2);
+    const retried = await recommend(h, [recorded("regenerate_recommendations")]);
+    expect(retried.code).toBe(0);
+  });
+});

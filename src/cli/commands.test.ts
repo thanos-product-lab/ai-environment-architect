@@ -452,9 +452,9 @@ describe("continue at later stages (IMPL §2.2)", () => {
 
   it("names the next command and exits 3 at a step this build doesn't have yet", async () => {
     const h = await confirmed();
-    await edit(h, (log) => moveTo(log, "review", "ready"));
+    await edit(h, (log) => moveTo(log, "apply", "awaiting_user"));
     expect(await runCommand(["continue"], h.deps)).toBe(3);
-    expect(h.err()).toContain("aea review");
+    expect(h.err()).toContain("aea apply");
   });
 });
 

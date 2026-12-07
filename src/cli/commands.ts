@@ -1,9 +1,6 @@
 import { parseArgs } from "node:util";
-import { API_VERSION } from "../adapters/claude/client.js";
-import { PRICE_TABLE } from "../adapters/claude/prices.js";
 import { openRepositoryFs } from "../adapters/fs/node-repository-fs.js";
 import { openGitReader } from "../adapters/git/git-reader.js";
-import { loadReleasedPrompts } from "../adapters/prompts/released.js";
 import { LockLostError, LockUnsupportedError } from "../adapters/storage/node-storage.js";
 import {
   type ContextSelectionSettings,
@@ -16,7 +13,6 @@ import type { Effort } from "../core/request.js";
 import {
   activeConfig,
   appendSnapshot,
-  type RunDeps,
   recordContextFacts,
   runAnalyse,
   runExpansionStep,
@@ -54,7 +50,20 @@ import type { CliDeps } from "./deps.js";
 import { CliStop, EXIT, refused, stopped, usageError } from "./exit.js";
 import { findingsOverview } from "./findings.js";
 import { cannotSend, gitLine, render, summary } from "./inspect.js";
+import {
+  allRejectedStop,
+  apiKey,
+  CALL_NAME,
+  callStop,
+  costSoFar,
+  rejectedInLastCall,
+  runDeps,
+  StepStop,
+  tokenStop,
+} from "./model-steps.js";
 import { Prompter } from "./prompt.js";
+import { recommend } from "./recommend.js";
+import { review } from "./review.js";
 import {
   CLI,
   directoryAt,
@@ -76,8 +85,6 @@ import {
 // slices of M7 add answer, recommend, review and apply. Each command returns its exit code;
 // messages go to the injected streams.
 
-export const API_KEY_VARIABLE = "ANTHROPIC_API_KEY";
-
 /** The defaults `start` records in the first `generation_config` (IMPL §2.3). */
 export const START_DEFAULTS = {
   model: "claude-opus-5-5",
@@ -91,7 +98,15 @@ export const START_DEFAULTS = {
 
 const EFFORTS: readonly Effort[] = ["low", "medium", "high", "xhigh", "max"];
 
-export const COMMANDS = ["start", "status", "continue", "answer", "delete"] as const;
+export const COMMANDS = [
+  "start",
+  "status",
+  "continue",
+  "answer",
+  "recommend",
+  "review",
+  "delete",
+] as const;
 
 export const SESSION_USAGE = `  aea start <repo> [--model <id>] [--effort <level>] [--max-cost-usd <n>]
       Start a session for the repository: the data notice, then what will be
@@ -102,6 +117,10 @@ export const SESSION_USAGE = `  aea start <repo> [--model <id>] [--effort <level
       Run the session's next step, with that step's options.
   aea answer [--session <id>] [--answers <file> | --template | --correct <question>]
       Answer the questions on a terminal, or from a file; or change an answer.
+  aea recommend [--session <id>]
+      Send the recommendations call, or the regeneration a correction made due.
+  aea review [--session <id>] [--selections <file> | --template]
+      Decide on the recommendations, and propose the file with its hash.
   aea delete <session-id>
       Delete a session and everything kept with it, after confirmation.
 `;
@@ -123,13 +142,17 @@ export async function runCommand(args: readonly string[], deps: CliDeps): Promis
         return await deleteSession(rest, deps, prompter);
       case "answer":
         return await answer(rest, deps, prompter);
+      case "recommend":
+        return await recommend(rest, deps, prompter);
+      case "review":
+        return await review(rest, deps, prompter);
       default:
         throw usageError(`Unknown command: ${command ?? "(none)"}.`);
     }
   } catch (error) {
     if (error instanceof CliStop) {
       deps.io.err(`${error.message}\n`);
-      if (error.code === EXIT.usage) deps.io.err(`\nUsage:\n${SESSION_USAGE}`);
+      if (error.withUsage) deps.io.err(`\nUsage:\n${SESSION_USAGE}`);
       return error.code;
     }
     if (error instanceof LockLostError || error instanceof LockUnsupportedError) {
@@ -186,16 +209,6 @@ const parsed = <O extends NonNullable<Parameters<typeof parseArgs>[0]>["options"
       strict: true,
     }),
   );
-
-function apiKey(deps: CliDeps): string {
-  const key = deps.env[API_KEY_VARIABLE];
-  if (key === undefined || key.trim() === "")
-    throw refused(
-      `${API_KEY_VARIABLE} isn't set. Set it to your Anthropic API key, for example\n` +
-        `  export ${API_KEY_VARIABLE}=sk-ant-…\nthen run the command again. Nothing was read or sent.`,
-    );
-  return key;
-}
 
 // --- start ------------------------------------------------------------------------------------
 
@@ -471,15 +484,24 @@ async function continueSession(args: readonly string[], deps: CliDeps, prompter:
   const { values, positionals } = parsed(args, {
     session: { type: "string" },
     answers: { type: "string" },
+    selections: { type: "string" },
+    template: { type: "boolean" },
   });
   if (positionals.length > 0) throw usageError("`continue` takes no arguments.");
   const storage = openStorageFor(deps);
   const sessionId = await findSession(storage, deps, values.session);
   // The step's own command takes the step's options (IMPL §2.2).
-  if (nextStep((await readSession(storage, sessionId)).records) === "answer")
-    return answer(args, deps, prompter);
+  const step = nextStep((await readSession(storage, sessionId)).records);
+  if (step === "answer") return answer(args, deps, prompter);
+  if (step === "review") return review(args, deps, prompter);
   if (values.answers !== undefined)
     throw usageError("--answers is for the answer step; this session's next step is another.");
+  if (values.selections !== undefined || values.template === true)
+    throw usageError(
+      "--selections and --template are for the answer and review steps; this session's next " +
+        "step is another.",
+    );
+  if (step === "recommend") return recommend(args, deps, prompter);
   const opened = await openForChange(storage, sessionId, deps, prompter);
   try {
     const step = nextStep(opened.session.records);
@@ -508,39 +530,6 @@ async function continueSession(args: readonly string[], deps: CliDeps, prompter:
     await opened.release();
   }
 }
-
-function runDeps(deps: CliDeps, key: string, fs: RunDeps["fs"]): RunDeps {
-  return {
-    ...deps.model(key),
-    prices: PRICE_TABLE,
-    clock: deps.clock,
-    sleep: deps.sleep,
-    fs,
-    prompts: loadReleasedPrompts(),
-    apiVersion: API_VERSION,
-  };
-}
-
-/**
- * A stop in analysis: what happened, for the message. A `final` stop can't be cleared by running
- * the step again in this session (the budget, or a request that doesn't fit); otherwise the next
- * action comes from the records' resume rule.
- */
-class AnalysisStop extends Error {
-  readonly final: boolean;
-  constructor(message: string, final = false) {
-    super(message);
-    this.final = final;
-  }
-}
-
-const CALL_NAME = {
-  analyse: "analysis call (1 of 3)",
-  analyse_expansion: "expansion call (2 of 3)",
-  generate_questions: "questions call (3 of 3)",
-} as const;
-
-type AnalysisCall = keyof typeof CALL_NAME;
 
 /** Analysis: `continue` at stage `inspect` (IMPL §2.4). Calls 1–3. */
 async function analysis(opened: Opened, deps: CliDeps): Promise<number> {
@@ -599,8 +588,8 @@ async function analysis(opened: Opened, deps: CliDeps): Promise<number> {
       deps.io.out(`Sending the ${CALL_NAME.analyse}…\n`);
       const one = await runAnalyse(session, run, { context, inspection, destination }, fresh);
       if (one.kind === "stopped") throw tokenStop("analyse", one.stop);
-      if (one.kind !== "completed") throw new AnalysisStop(callStop("analyse", one, session));
-      if (one.allRejected) throw new AnalysisStop(allRejectedStop("analyse"));
+      if (one.kind !== "completed") throw new StepStop(callStop("analyse", one, session));
+      if (one.allRejected) throw new StepStop(allRejectedStop("analyse"));
       progress(`The ${CALL_NAME.analyse} finished.`);
 
       const two = await runExpansionStep(session, run, { callOne: one, inspection, destination });
@@ -612,7 +601,7 @@ async function analysis(opened: Opened, deps: CliDeps): Promise<number> {
         );
       else if (two.kind === "stopped") throw tokenStop("analyse_expansion", two.stop);
       else if (two.kind === "failed" || two.kind === "not_sent")
-        throw new AnalysisStop(callStop("analyse_expansion", two, session));
+        throw new StepStop(callStop("analyse_expansion", two, session));
       else if (two.kind === "completed") progress(`The ${CALL_NAME.analyse_expansion} finished.`);
 
       deps.io.out(`Sending the ${CALL_NAME.generate_questions}…\n`);
@@ -624,7 +613,7 @@ async function analysis(opened: Opened, deps: CliDeps): Promise<number> {
       questionsOutcome(three, session);
     } else {
       const rebuilt = await rebuildRun(session.records, readDeps);
-      if (!rebuilt.ok) throw new AnalysisStop(`The analysis can't be resumed: ${rebuilt.reason}.`);
+      if (!rebuilt.ok) throw new StepStop(`The analysis can't be resumed: ${rebuilt.reason}.`);
       const fresh = resume.kind === "fresh_retry" ? { freshRetryOf: resume.modelCallId } : {};
       deps.io.out(`Sending the ${CALL_NAME.generate_questions}…\n`);
       questionsOutcome(await runGenerateQuestions(session, run, rebuilt.run, fresh), session);
@@ -634,7 +623,7 @@ async function analysis(opened: Opened, deps: CliDeps): Promise<number> {
     // Back to waiting for the developer, unless the lock is no longer this process's.
     if (!(error instanceof LockLostError))
       await session.change((log) => moveTo(log, "inspect", "awaiting_user")).catch(() => {});
-    if (error instanceof AnalysisStop)
+    if (error instanceof StepStop)
       throw stopped(
         `${error.message}\nWhat was recorded is saved. ` +
           (error.final
@@ -669,10 +658,10 @@ function questionsOutcome(
   if (three.kind === "stopped") throw tokenStop("generate_questions", three.check);
   if (three.kind !== "completed") {
     if (three.kind === "failed" || three.kind === "not_sent")
-      throw new AnalysisStop(callStop("generate_questions", three, session));
-    throw new AnalysisStop(`The ${CALL_NAME.generate_questions} wasn't sent.`);
+      throw new StepStop(callStop("generate_questions", three, session));
+    throw new StepStop(`The ${CALL_NAME.generate_questions} wasn't sent.`);
   }
-  if (three.allRejected) throw new AnalysisStop(allRejectedStop("generate_questions"));
+  if (three.allRejected) throw new StepStop(allRejectedStop("generate_questions"));
 }
 
 /** What running `continue` again will do, from the records as they are now (IMPL §2.4, §2.12). */
@@ -694,80 +683,6 @@ function nextAction(records: readonly SessionRecord[], root: string): string {
   }
 }
 
-function allRejectedStop(call: AnalysisCall): string {
-  return (
-    `Every result of the ${CALL_NAME[call]} failed validation against your repository, ` +
-    "so none was used."
-  );
-}
-
-function callStop(
-  call: AnalysisCall,
-  outcome: { kind: "failed"; error: { kind: string; message: string } } | { kind: "not_sent" },
-  session: HeldSession,
-): string {
-  if (outcome.kind === "not_sent") {
-    const remaining = (Object.keys(CALL_NAME) as AnalysisCall[])
-      .slice((Object.keys(CALL_NAME) as AnalysisCall[]).indexOf(call))
-      .map((c) => `the ${CALL_NAME[c]}`);
-    throw new AnalysisStop(
-      `The generation budget was reached. Not run: ${remaining.join(", ")}. Raising the ` +
-        "budget isn't in v0.1.0; give the new session a higher --max-cost-usd.",
-      true,
-    );
-  }
-  const { error } = outcome;
-  if (error.kind === "truncated") {
-    const reserved = session.records
-      .filter((r): r is RecordOf<"model_call"> => r.type === "model_call")
-      .at(-1)?.inputManifest.tokenCheck?.reservedOutputTokens;
-    return (
-      `The ${CALL_NAME[call]}'s response reached its output limit, so nothing from it was used ` +
-      `(reservedOutputTokens: ${reserved ?? "unknown"}). Raising the limit isn't in v0.1.0, ` +
-      "so running the step again sends the same request with the same limit."
-    );
-  }
-  if (error.kind === "refusal")
-    return `The model declined the ${CALL_NAME[call]}. ${error.message}`;
-  return `The ${CALL_NAME[call]} failed after its retries: ${error.message}`;
-}
-
-/** A request that doesn't fit: final, since the same snapshot and settings fit no better. */
-function tokenStop(
-  call: AnalysisCall,
-  stop:
-    | { state: "stopped"; stop: { inputTokens: number; contextLimit: number } }
-    | { state: "context_exceeds_input_limit"; inputTokens: number; contextLimit: number }
-    | { state: "limit_unavailable"; reason: string }
-    | { state: string },
-): AnalysisStop {
-  const name = CALL_NAME[call];
-  if (stop.state === "stopped" && "stop" in stop)
-    return new AnalysisStop(
-      `The ${name} needs ${stop.stop.inputTokens} input tokens and the model takes ` +
-        `${stop.stop.contextLimit}. CLAUDE.md is always sent whole: shorten it, or give the ` +
-        "new session a model with a larger input limit (--model). Nothing was sent.",
-      true,
-    );
-  if (stop.state === "context_exceeds_input_limit" && "inputTokens" in stop)
-    return new AnalysisStop(
-      `The ${name} needs ${stop.inputTokens} input tokens and the model takes ` +
-        `${stop.contextLimit}, even with every removable part left out. The known facts, the ` +
-        "manifests and CLAUDE.md are never removed. Give the new session a model with a " +
-        "larger input limit (--model). Nothing was sent.",
-      true,
-    );
-  // The lookup may work next time.
-  if (stop.state === "limit_unavailable" && "reason" in stop)
-    return new AnalysisStop(
-      `The model's input limit couldn't be looked up (${stop.reason}), so the ${name} wasn't sent.`,
-    );
-  return new AnalysisStop(
-    `The ${name} doesn't fit the model's input limit, so it wasn't sent.`,
-    true,
-  );
-}
-
 function expansionLines(round: RecordOf<"expansion_round">): string[] {
   const executed = round.requests.filter((r) => r.outcome === "executed").length;
   const rejected = round.requests.length - executed;
@@ -776,22 +691,6 @@ function expansionLines(round: RecordOf<"expansion_round">): string[] {
       `${round.requests.length === 1 ? "" : "s"}, ${executed} accepted, ${rejected} rejected ` +
       `(${round.usedBytes} of ${round.budgetBytes} bytes).`,
   ];
-}
-
-/** The items the last call's validation rejected (§2.12); the details are in the export. */
-function rejectedInLastCall(records: readonly SessionRecord[]): number {
-  const last = records.filter((r): r is RecordOf<"model_call"> => r.type === "model_call").at(-1);
-  if (last === undefined || last.state !== "completed") return 0;
-  // Items, not rule events: one item can break more than one rule.
-  const { proposed, accepted } = last.counts;
-  return proposed.state === "known" ? Math.max(0, proposed.value - accepted) : 0;
-}
-
-function costSoFar(records: readonly SessionRecord[]): string {
-  const cost = spentCost(records);
-  return cost.state === "known"
-    ? `$${cost.value.toFixed(2)}`
-    : `at least $${cost.knownPartsSum.toFixed(2)}`;
 }
 
 // --- delete -----------------------------------------------------------------------------------

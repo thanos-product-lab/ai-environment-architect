@@ -180,3 +180,61 @@ export const TWO_QUESTIONS = JSON.stringify({
     },
   ],
 });
+
+/** A recommendation for the end-to-end fixture's call 4, by its key. */
+const RECOMMENDATION = {
+  r1: {
+    key: "r1",
+    kind: "policy",
+    operation: "add",
+    target: { kind: "newSection", heading: "Testing" },
+    rationale: "D-1 says where the tests run.",
+    support: ["D-1"],
+    references: [],
+    scope: { kind: "repository" },
+    content: "Run the tests in CI as well as before pushing.",
+  },
+  r2: {
+    key: "r2",
+    kind: "policy",
+    operation: "revise",
+    target: { kind: "block", block: "B-2" },
+    rationale: "The developer said the tests also run in CI.",
+    support: ["D-1"],
+    references: [],
+    scope: { kind: "repository" },
+    content: "- Run the tests before pushing, and in CI.",
+  },
+  r3: {
+    key: "r3",
+    kind: "policy",
+    operation: "remove",
+    target: { kind: "block", block: "B-2" },
+    rationale: "The developer decided the tests run in CI.",
+    support: ["D-1"],
+    references: [],
+    scope: { kind: "repository" },
+  },
+  r4: {
+    key: "r4",
+    kind: "policy",
+    operation: "add",
+    target: { kind: "after", block: "B-2" },
+    rationale: "The developer decided the tests run in CI.",
+    support: ["D-1"],
+    references: [],
+    scope: { kind: "repository" },
+    content: "- Keep the tests green in CI.",
+  },
+} as const;
+
+/** Call 4's response with `keys`' recommendations, and one topic held back by question 2. */
+export function recommendations(
+  keys: readonly (keyof typeof RECOMMENDATION)[] = ["r1", "r2"],
+  extra: readonly unknown[] = [],
+): string {
+  return JSON.stringify({
+    recommendations: [...keys.map((k) => RECOMMENDATION[k]), ...extra],
+    heldBack: [{ topic: "Which test runner new tests should use", blockedBy: ["Q-2"] }],
+  });
+}

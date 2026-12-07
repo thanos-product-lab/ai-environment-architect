@@ -16,12 +16,17 @@ export type ExitCode = (typeof EXIT)[keyof typeof EXIT];
 /** Ends a command with `code` and a plain message for standard error. */
 export class CliStop extends Error {
   readonly code: Exclude<ExitCode, 0>;
-  constructor(code: Exclude<ExitCode, 0>, message: string) {
+  /** Exit 2 only: print the usage after the message. A file's problems don't. */
+  readonly withUsage: boolean;
+  constructor(code: Exclude<ExitCode, 0>, message: string, withUsage = code === EXIT.usage) {
     super(message);
     this.code = code;
+    this.withUsage = withUsage;
   }
 }
 
 export const refused = (message: string) => new CliStop(EXIT.refused, message);
 export const stopped = (message: string) => new CliStop(EXIT.stopped, message);
 export const usageError = (message: string) => new CliStop(EXIT.usage, message);
+/** Exit 2 for an answers or selections file that can't be applied: the problems, no usage. */
+export const fileError = (message: string) => new CliStop(EXIT.usage, message, false);

@@ -2,8 +2,12 @@
 
 **AI Environment Architect · AI Product Studio**  
 **Date:** 6 December 2026  
-**Version:** 0.101  
+**Version:** 0.102  
 **Status:** Proposed specification. Sections 1–4 are proposed.
+
+### Changes from v0.101
+
+- **M7 slice 4, recommend and review, by the developer's direction.** `recommend` records open questions as skipped before call 4, refuses when a file changed since the snapshot (exit 3), and ends with an overview by section: each recommendation's number, operation, kind and target, the held-back topics, and the next command. A stop says what works next, and sends the session back to `recommend`, `awaiting_user` (§2.2, §2.7). On a terminal, `review` asks for each recommendation in turn, `a` or `r`, replacing v0.100's list of numbers to accept; a clash is refused at the prompt, naming both recommendations, and one without current support is marked, with what to do (§2.7). The selections template's `choice` is `null` until filled in. The wording for clashes, assembly conflicts, stale recommendations, additions whose anchor is removed and emptied sections is set (§2.7). `review` with no recommendation, or none accepted, ends the session as `no_change`, exit 0, replacing the "no recommendations to decide" exit 3 (§2.2, §2.10). `review` is timed as one effort interval, as `answer` is. Call 5's fresh retry is left out of v0.1.0 (§2.12, §2.15). After the spec review: `continue` at `review` passes on `--selections` and `--template`; a file's problems print without the usage text; the §2.2 `review` row's exit 3 now names only what can reach it; the overview's "Before the first heading" group and no-change reason, and the `emptied` message's scope, are written down.
 
 ### Changes from v0.100
 
@@ -1371,8 +1375,8 @@ A command ended by `SIGINT` or `SIGTERM` removes its lock and raises the signal 
 | `status` | A session | None | 0, 1 (load failure), 3 (no session) |
 | analysis (`continue` at `inspect`) | Stage `inspect`; no file in the snapshot changed since `start` | A `session_state` (`inspect`, `running`); the known-fact findings and the context's deterministic gaps (`recordContextFacts`), once per snapshot; calls 1–3 and their records (§1.2): findings, conflicts, the expansion round, questions, unreached questions; a `session_state` to `clarify`, or to `recommend` when no question is open; after a stop, a `session_state` back to `inspect`, `awaiting_user` | 0, 1, 3 |
 | `answer` | An open question, at stage `clarify`, or `recommend` before call 4 has completed; or, for a correction, an answered question, no regeneration due (§2.7) and no outcome (§2.6) | In one change, after the summary or the file's checks: per answer, the `decision` and the question's `answered` revision (`answerQuestion`); per correction, the superseding decision (`correctDecision`); the step's effort interval closed (opened, alone, as the first prompt was shown), or one `file_input` interval; a `session_state` to `recommend` (`ready`). A skip records nothing. Discarding at the summary only closes the effort interval | 0, 1 (as for every command: a failed save, a lost lock, a failed load check), 2 (a file that fails its checks; no file and no TTY), 3 (stage, nothing to answer, a correction already due, discarded) |
-| `recommend` | Stage `recommend`, or after call 4 as above | Before call 4, the `skipped` revision of every question still open (`skipQuestion`); a `session_state` (`recommend`, `running`); call 4 or 5 and their records: recommendation revisions, `held_back`, `no_change_reason`, invalidations; a `session_state` to `review`, also when nothing was due | 0, 1, 3 (stage) |
-| `review` | Stage `review`, or after call 4 as above | `selection`s; an `artifact_revision` when at least one is accepted; a `session_state` to `apply`, or, with none accepted, the outcome `no_change` with stage `complete` and status `completed` (§2.10); effort intervals at each prompt. The review document (§2.8), outside the records | 0, 1, 2 (a file's decisions exclude each other or can't be combined), 3 (stale recommendations, a clash left by a refresh or hand edit, no recommendations to decide) |
+| `recommend` | Stage `recommend`, or after call 4 as above; no file changed since the snapshot | Before call 4, the `skipped` revision of every question still open (`skipQuestion`); a `session_state` (`recommend`, `running`); call 4 or 5 and their records: recommendation revisions, `held_back`, `no_change_reason`, invalidations; a `session_state` to `review`, also when nothing was due; after a stop, a `session_state` back to `recommend`, `awaiting_user` | 0, 1, 3 (stage, a file changed) |
+| `review` | Stage `review`, or after call 4 as above | In one change: `selection`s, rejections first; an `artifact_revision` when at least one is accepted; a `session_state` to `apply` (`awaiting_user`), or, with none accepted or none to decide, the outcome `no_change` with stage `complete` and status `completed` (§2.10); the step's effort interval closed (opened, alone, at the first prompt), or one `file_input` interval. The review document (§2.8), outside the records | 0, 1, 2 (a file that fails its checks, such as decisions that exclude each other or can't be combined; no file and no TTY), 3 (an accepted recommendation that lost its support while the step was open; quit or not confirmed at the summary). On a terminal, a clash or a recommendation without current support is refused at its prompt, and a set that can't be combined asks for the decisions again |
 | `apply --approve <hash>` | Stage `apply`; an active artifact revision whose `proposedHash` is `<hash>`; freshness not blocked, and a warning only on a terminal | A `review` `approved` with `contentHash` `<hash>`, unless a usable approval with that hash exists; `apply_attempt` revisions; after a `succeeded` attempt, the outcome `applied` with stage `complete` and status `completed` | 0, 1 (blocked, unsafe destination, interrupted attempt, or the write failed), 3 (wrong hash, warning without a TTY) |
 | `delete <session-id>` | The session directory exists; confirmed on a terminal, `[y/N]`, defaulting to no | None: the whole directory is removed, even for a session that fails the load checks | 0, 1 (the lock was taken over at the prompt; nothing is removed), 3 (not confirmed, no TTY, locked) |
 
@@ -1565,71 +1569,106 @@ The questions beyond the budget are already `unreached` (§3.3.4).
 1. Call 4, `recommend`, when no `recommend` call has completed.
 2. Otherwise, the regeneration (call 5, §3.3.6) of a correction that is **due**: the latest correction, when `planRegeneration` gives it at least one call and no `recommend` or `regenerate_recommendations` call completed after it, in `seq` order. A correction made before call 4 is never due, since call 4 saw it. A regeneration that failed leaves its correction due, so running `recommend` again is the explicit "regenerate recommendations" action. `answer` refuses a second correction while one is due, so at most one is due at a time. This is derived from the records, with no new field (§4.4.2).
 
-When a correction needs no call (`planRegeneration` returns none), or nothing is due, `recommend` sends nothing, moves the session to stage `review` and says so. It ends with the overview:
+Before call 4, `recommend` records every question still open as skipped (`skipQuestion`), in its own change: a skipped question holds back what depends on it, and the review document lists it as unresolved. It then reads the repository again, as analysis does (§2.4), to rebuild call 1's context (`rebuildRun`); if a file changed since the snapshot, it sends nothing, says so, and exits with 3 (a new session; refresh is not in v0.1.0, §2.15).
+
+When a correction needs no call (`planRegeneration` returns none), or nothing is due, `recommend` sends nothing, moves the session to stage `review` and says so. It ends with the overview: the current recommendations by section, each with its number (the review's numbering, §2.8), operation and kind, then the held-back topics with what blocks each, and the next command:
 
 ```text
 RECOMMEND · step 3 of 5 · session ses_01J…
 
-7 recommendations for CLAUDE.md
-  4 add · 2 revise · 1 remove
-  2 held back: they depend on a skipped question or an unresolved conflict
+Sending the recommendations call…
+The recommendations call finished.  (14s · $0.31 so far)
+Some results couldn't be verified against your repository and were left out: 1.
+
+2 recommendations for CLAUDE.md · 1 add · 1 revise
+  Rules
+    1  revise · policy · Rules › item 1
+  Testing (new section)
+    2  add · policy
+
+1 held back:
+  Which HTTP client new code should use (waits on a skipped question)
 
 Next: aea review
 ```
 
-When a regeneration part returns `emptied`, because the complete-request scan invalidated every recommendation it would have sent (§1.7), the output says that those recommendations were removed because they matched the secret scan, names the rule but never the matched text, and says that no call was needed for them.
+A recommendation is grouped under the section of its target: the target block's section, the section it adds to, or, for a new section, the new heading with "(new section)". A block is named by its section path and its place among the section's blocks of its type: `Rules › item 1`, `Setup › paragraph 2`, `Setup › code block 1`; a heading by its section path, `Rules (heading)`; a block before the first heading by its place alone, grouped under "Before the first heading". When there are none, the overview says "No recommendations for CLAUDE.md.", then the call's no-change reason when it gave one, and the next command is still `aea review`, which ends the session without changes (§2.10).
 
-**`review`** takes the decisions. It first writes the review document (§2.8) with every current recommendation, numbered from 1 in the order of their current revisions, and no diff yet. It then takes a decision for each, on a terminal or from a selections file.
+When a regeneration part returns `emptied`, because the complete-request scan invalidated every recommendation it would have sent (§1.7), the output says that those recommendations were removed because they matched the secret scan, names the rules this run matched but never the matched text, and says that no call was needed for them. It is said once, however many parts were emptied.
 
-**On a terminal**, by number:
+**When `recommend` stops**, it says what will work next, as analysis does (§2.12), and the session goes back to stage `recommend` (`awaiting_user`):
+
+- A failed or declined call, or a truncated one: running `aea recommend` again sends call 4 again, or retries the regeneration, whose correction is still due.
+- Call 4 completed with every result rejected: running `aea recommend` again sends the one fresh retry (§3.6). If that is rejected too, or doesn't complete, the stage can't be skipped in v0.1.0, and the message asks for a new session.
+- A regeneration part completed with every result rejected: each recommendation it was sent is invalidated, as every failed action's is (§3.3.6), so `review` no longer shows it. A call that completed ends the correction's being due, so running `recommend` again would send nothing; the message says so, and that `review` decides on the rest, or a new correction makes a new regeneration due. The fresh retry of call 5 is not in v0.1.0 (§2.15).
+- The budget reached, or a request that doesn't fit: final, as for analysis; a new session.
+
+**`review`** takes the decisions. It first writes the review document (§2.8) with every current recommendation, numbered from 1 in the order of their current revisions, and no diff yet. It then takes a decision for each, on a terminal or from a selections file. With no current recommendation, it takes none and ends the session without changes (§2.10).
+
+**On a terminal**, one recommendation at a time, by number:
 
 ```text
 REVIEW · step 4 of 5 · session ses_01J…
 
-7 recommendations. Read them in:
+2 recommendations. Read them in full in:
   ~/.local/share/ai-environment-architect/sessions/ses_01J…/review.md
 
-Accept which recommendations? Give their numbers (for example 1 3 4),
-or "none". The others are rejected.
-> 1 2 4 6
+REVIEW · step 4 of 5 · session ses_01J…
+Recommendation 1 of 2 · revise · policy · Rules › item 1
 
-Accept 1, 2, 4, 6 · reject 3, 5, 7?  [y/N]
+  - Run the tests before pushing.
+becomes
+  - Run the tests before pushing, and in CI.
+
+  [a] Accept   [r] Reject   [q] Quit without saving
+> a
 ```
 
-**From a file**, `review --selections <file>`. `review --template` prints one with every current recommendation and no choice, and records nothing:
+- An `add` shows its place (`after Rules › item 1`, `at the end of Rules`, `new section Testing`) and its content; a `revise` the block as it is, then "becomes", then the content; a `remove` the block, or, for a heading, "Removes the section Testing (6 blocks)." The rationale and support are in the review document.
+- **A clash.** Accepting one that excludes a recommendation already accepted (DM §9.1) is refused at once, and the prompt asks again: "Recommendation 2 changes Rules › item 1, which recommendation 1 also changes, and 1 is accepted. Reject this one, or quit (q) and review again to reject 1 instead." With a section: "Recommendation 3 removes the section Rules, which holds Rules › item 1, which recommendation 1 changes, and 1 is accepted. …" Both are always named; the CLI never picks one.
+- **No current support.** A recommendation whose support changed after a correction and couldn't be regenerated (§2.7 above; DM §9.4, §12) is marked before its prompt: "This relies on a decision or finding that has changed since it was written. Run `aea recommend` to regenerate it, or reject it." Accepting it is refused, naming it; it can be rejected.
+- After the last one, a summary: "Accept 1 · reject 2?  [y/N]". No keeps nothing, and `review` can be run again. `q` at any prompt quits without saving a decision; the effort interval is closed.
+- `review` is timed as one effort interval, as `answer` is (§4.6): opened, in its own save, as its first prompt is shown, and closed when the decisions are saved or the developer quits.
+
+**From a file**, `review --selections <file>`. `review --template` prints one with every current recommendation and no choice, takes no lock, and records nothing:
 
 ```json
 {
   "sessionId": "ses_01J…",
   "selections": [
-    { "number": 1, "recommendationId": "rec_…", "revision": 2, "choice": "accept" },
-    { "number": 2, "recommendationId": "rec_…", "revision": 1, "choice": "reject" }
+    { "number": 1, "recommendationId": "rec_…", "revision": 2, "choice": null },
+    { "number": 2, "recommendationId": "rec_…", "revision": 1, "choice": null }
   ]
 }
 ```
 
-- `choice` is `accept` or `reject`. `number` is a copy for the reader, and isn't read.
-- Every current recommendation must be listed with its current revision. A missing one, an unknown ID, or a revision that is no longer current is refused, so a decision is never applied to wording the developer didn't see.
-- The file is checked first, as for answers (§2.6). Any failure exits with 2 and records nothing.
+- `choice` is `accept` or `reject`; the template's `null` must be replaced. `number` is a copy for the reader, and isn't read.
+- Every current recommendation must be listed once with its current revision number. A missing one, an unknown ID, or a revision that is no longer current is refused, so a decision is never applied to wording the developer didn't see.
+- The file is checked first, as for answers (§2.6): its shape, the session, the recommendations and revisions, a `choice` for each, and the accepted set's clashes and stale recommendations. Any failure exits with 2, records nothing, and names every problem, each with its number, without the usage text: the command was right and the file wasn't. The answers file's problems print the same way (§2.6). The step records one effort interval with `leftAt` unknown, reason `file_input` (§2.13).
 
 Either way, the decisions are checked as a set before any is kept. The selections and the proposal are made in one `HeldSession.change`, rejections before acceptances, because `select` refuses an acceptance that excludes a selection still accepted; when any check below fails, the change is discarded and nothing is saved:
 
-- If two accepted recommendations exclude each other (DM §9.1), `review` names them, for example: "Recommendations 2 and 5 both change Conventions › item 3, so they can't both be accepted." On a terminal it asks again; from a file it exits with 2. A `remove` of a heading counts as removing its whole section, and a `revise` or `remove` inside it, or a `revise` of its heading, excludes it. Additions inside a removed section are not affected: they go where the section was.
-- If the accepted recommendations can't be combined into one file (DM §9.3), it names them in the same way: "Recommendations 2 and 4 both add text after Conventions › item 3, and together the second would merge into the first."
+- If two accepted recommendations exclude each other (DM §9.1), `review` names both, as above. On a terminal this can't happen, since the prompt refuses it; from a file it exits with 2. A `remove` of a heading counts as removing its whole section, and a `revise` or `remove` inside it, or a `revise` of its heading, excludes it. Additions inside a removed section are not affected: they go where the section was.
+- If the accepted recommendations can't be combined into one file (DM §9.3), it names them in the same way, and says which to reject: "Recommendations 2 and 4 can't both be accepted: together, 4's text would merge into 2's. Reject one of them." On a terminal it asks for the decisions again; from a file it exits with 2.
 - If a refresh or a hand edit left two current accepted selections clashing (DM §9.2), `review` names the pair, and asks for decisions again; assembly is never run on a clashing set.
-- If `proposeArtifact` returns `stale`, because a regeneration failed or hasn't run, `review` says: "These accepted recommendations rely on findings or decisions that have changed, and couldn't be regenerated: <list>. Reject them, or run `aea recommend` to try regenerating again." It exits with 3, keeping nothing.
+- If `proposeArtifact` returns `stale`, `review` says: "These accepted recommendations rely on findings or decisions that have changed, and couldn't be regenerated: <numbers>. Reject them, or run `aea recommend` to try regenerating again." It exits with 3, keeping nothing.
 
-Then the selections are recorded. With at least one accepted, the file is assembled and the artifact revision recorded; `review` rewrites the review document with the decisions and the diff, and ends:
+Then the selections are recorded. With at least one accepted, the file is assembled and the artifact revision recorded, and the session moves to stage `apply` (`awaiting_user`). `review` rewrites the review document with the decisions and the diff, and ends:
 
 ```text
-Proposed CLAUDE.md · 4 accepted · 3 rejected · +18 −3 lines
+Proposed CLAUDE.md · 1 accepted · 1 rejected · +2 −0 lines
 Content: sha256:9f2c5e…41ab
 
 The review document now has the full diff. To write this file:
   aea apply --approve sha256:9f2c5e…41ab
 ```
 
-The hash is printed in full, here shortened. With none accepted, `review` finishes without changes (§2.10).
+The hash is printed in full, here shortened. Before the diff, the screen and the review document note two outcomes of assembly the developer might not expect:
+
+- **An addition whose anchor is removed:** "Recommendation 3 adds text after Rules › item 1, which recommendation 2 removes: the text goes where that block was."
+- **An emptied section:** "With these decisions, the section Rules keeps its heading and nothing else." When the accepted removals take every block of a section but its heading, and no accepted addition goes into it.
+
+With none accepted, `review` records the rejections and finishes without changes (§2.10): the outcome `no_change`, stage `complete`, status `completed`, and nothing written to the repository.
 
 Commands are always labelled **found, not run**. Recommendation wording can't be edited in v0.1.0: the developer rejects a recommendation instead (§2.15).
 
@@ -1638,7 +1677,7 @@ Commands are always labelled **found, not run**. Recommendation wording can't be
 `review` writes `review.md` in the session directory (§4.2), never in the repository. It is derived from the records, written whole by atomic rename each time `review` runs, and no record refers to it. It is Markdown, and plain enough to read as text. In order:
 
 1. **Header:** the session ID, the repository root and commit, and the proposed file's content hash, or "No proposal yet: decide on the recommendations first".
-2. **Each recommendation**, under its number, its operation and its decision, if any (`accepted`, `rejected` or `undecided`), with its ID and revision:
+2. **Each recommendation**, under its number, its operation and its decision, if any (`accepted`, `rejected` or `undecided`), with its ID and revision. One without current support (§2.7) says so, with what to do:
    - **Operation and target:** `add`, `revise` or `remove`, and for `revise` and `remove` the target block quoted as it is in `CLAUDE.md`, with its section path (`Conventions › item 3`). A `remove` of a heading quotes the section's first lines and gives its block count: "Removes the section Testing (6 blocks)." An `add` names the block it follows.
    - **Proposed content,** quoted exactly as it would be written.
    - **Rationale,** with each record it names shown as a label with the record's own text, such as `[decision: "Use the generated client…"]` (§3.2.6), never an ID or an alias.
@@ -1646,7 +1685,8 @@ Commands are always labelled **found, not run**. Recommendation wording can't be
    - **References,** each with its verification label: a path `exists`; an outside path `outside the repository, not checked`; a command `found, not run`, with the fact or decision it comes from.
 3. **Held back:** the current held-back topics (§4.4.2), each with what blocks it.
 4. **Still unresolved:** the unresolved items (§4.4.2): gaps, unresolved conflicts, and skipped, unreached or open questions, derived from the records, never from a model's held-back entries. An unreached question says why: `Not asked (question budget)` or `Not asked (session ended)`. The counts of unresolved items in §2.9 and §2.10 come from the same list.
-5. **Diff:** the full unified diff from the current `CLAUDE.md` (or an empty file) to the proposed content, with three lines of context, made with jsdiff (ADR 0002). There is none until a file is proposed.
+5. **Notes on assembly,** once a file is proposed: an addition whose anchor an accepted `remove` takes, and a section left with only its heading, worded as in §2.7.
+6. **Diff:** the full unified diff from the current `CLAUDE.md` (or an empty file) to the proposed content, with three lines of context, made with jsdiff (ADR 0002). There is none until a file is proposed.
 
 The terminal output says where the document is and asks only for decisions by number (§2.7).
 
@@ -1760,7 +1800,7 @@ For a lock from another host, the first paragraph reads: "Session ses_01J… is 
 | The first analysis doesn't fit, but would without `CLAUDE.md` (`destination_exceeds_input_limit`) | Gives the request's tokens and the model's limit, says `CLAUDE.md` is always sent whole, and offers shortening it or a model with a larger input limit. Nothing was sent (§1.5, §1.10). |
 | The first analysis doesn't fit even without `CLAUDE.md` (`context_exceeds_input_limit`) | Gives the request's tokens and the model's limit, says what is never removed (the known facts, the manifests and `CLAUDE.md`), and offers a model with a larger input limit. Nothing was sent (§1.10). |
 | Model output fails validation | "Some results couldn't be verified against your repository and were left out," with a count. The details are in the export (§4.10). Never shown as findings. |
-| All output from a call fails validation | For calls 1, 3, 4 and 5: exit 1, offering the one fresh retry (§3.6): running the same command again sends it. Call 2 is the exception: analysis goes on with call 1's results (§2.15). If the retry fails too, the stage can't be skipped from the CLI in v0.1.0 (§2.15). |
+| All output from a call fails validation | For calls 1, 3 and 4: exit 1, offering the one fresh retry (§3.6): running the same command again sends it. Call 2 is an exception: analysis goes on with call 1's results (§2.15). Call 5 is another: the recommendations it was sent are invalidated, and the message points to `review`, or to a new correction (§2.7, §2.15). If the retry fails too, the stage can't be skipped from the CLI in v0.1.0 (§2.15). |
 | Generation budget reached | What was completed is kept; what remains is listed. Exit 1. Raising the budget from the CLI is not in v0.1.0 (§2.15). |
 | Session locked by another process | Names the process ID, the host and when it started, and exits with 3 without changes (§2.11). |
 | A change can't be saved (disk full, or the save's load checks refuse it) | Says the last change wasn't saved and why, without source content; the session stays as last saved, and the developer can run the step again (§4.7). Exit 1. |
@@ -1776,7 +1816,7 @@ Messages state what happened, what was kept, and what the developer can do. They
 
 ### 2.13 Measuring effort
 
-Every prompt that waits for the developer records an effort interval ([`DOMAIN_MODEL.md`](DOMAIN_MODEL.md) §13.2): entered when the prompt is shown, left when it is answered. A terminal `answer` is the exception: it is one interval, entered as its first prompt is shown and left when the step ends at its summary (§2.6, §4.6). Time spent reading the review document between commands, or writing an answers or selections file, isn't measured. A step driven by a file records an interval whose `leftAt` is unknown with the reason `file_input`, never a zero-length one, so the session's active effort is unknown, with the known part beside it (§4.6). `status` and the success screen give the total with the method, and say when it is unknown because steps came from files.
+Every prompt that waits for the developer records an effort interval ([`DOMAIN_MODEL.md`](DOMAIN_MODEL.md) §13.2): entered when the prompt is shown, left when it is answered. A terminal `answer` or `review` is the exception: each is one interval, entered as its first prompt is shown and left when the step ends (§2.6, §2.7, §4.6). Time spent reading the review document between commands, or writing an answers or selections file, isn't measured. A step driven by a file records an interval whose `leftAt` is unknown with the reason `file_input`, never a zero-length one, so the session's active effort is unknown, with the known part beside it (§4.6). `status` and the success screen give the total with the method, and say when it is unknown because steps came from files.
 
 **Sessions meant to measure effort**, the evaluation's among them, must be run interactively, on a terminal, with no answers or selections file. Correcting the total from the CLI is not in v0.1.0 (§2.15).
 
@@ -1816,6 +1856,7 @@ Every prompt that waits for the developer records an effort interval ([`DOMAIN_M
 - **Also left out of v0.1.0, accepted by the developer** (MILESTONES, "Deferred past v0.1.0"): marking a finding as wrong (`w`, a `developer_correction` decision, §4.5), and taking it back (`unmarkFinding`); adding paths or exclusions before analysis (`a`, `x`); refreshing a session's analysis after the repository changed (core has no refresh step; a blocked apply means a new session); resuming an analysis that stopped after call 1 completed and before call 3 was sent (§2.4); setting the question budget or the expansion limits at `start`; raising the budget or the output limit, or skipping a stage, in a session that stopped, which leaves such a session unable to go on (§4.6); changing any context setting of §1.14, `includeIgnored` included; listing sessions (`sessions`); the `cancelled` outcome, which no command produces (§4.12).
 - **Call 2 whose every result fails validation** (open, accepted by the developer for v0.1.0): analysis goes on to call 3 with call 1's results, as when call 2 doesn't fit, with no fresh retry. Core can't rebuild call 2's request on a later run (the round is recorded, the request isn't rebuilt), and no rebuild is planned for v0.1.0.
 - **The findings overview's groups** (open): v0.1.0 prints three groups, Findings, Conflicts and Gaps. Each finding carries its basis in words, or "found by code" for a known fact, and its number of sources. The Commands, Structure and Conventions groups of §2.5 need a category that no finding record carries; adding one is a schema change, left for after v0.1.0 unless the developer asks for it.
+- **Call 5's fresh retry** (open, v0.1.0): when a regeneration part completes with every result rejected, the CLI doesn't send the fresh retry. The completed call ends the correction's being due, and core's regeneration plan isn't rebuilt for a retry of one part. Every failed action has already invalidated its recommendation (§3.3.6), so those recommendations are gone from `review`; correcting the answer again makes a new regeneration due.
 - Seeing a finding's evidence while answering questions: `e` is gone from §2.6, and the review document is first written by `review`.
 - Diff rendering in narrow terminals: the diff is in the review document, not on the terminal.
 
@@ -2911,7 +2952,7 @@ The lineage of `session_state` and `generation_config` is the session itself, so
 | `review` | — | `revw_` | Immutable. DM §10 | — |
 | `apply_attempt` | `applyAttemptId` (`apply_`) | `applyr_` | `started` is written, and synced, before the temporary file (DM §11.2 step 4). Each later state is a new revision, recovery included. A blocked freshness check writes one `blocked` revision. `freshness` is `fresh`, `acknowledged` with the paths the developer acknowledged, or `blocked` with the blockers and changed paths of DM §11.1. `endedAt` is known, or unknown with the reason `interrupted` when recovery records it. `error` has a reason: `interrupted_before_write`; `destination_changed`, `result_mismatch` or `destination_conflict`, with what the destination held (a hash, `absent` or `unavailable`); or `write_failed`, with the storage adapter's reason | the latest |
 | `model_call` | `modelCallId` (`call_`) | `callr_` | `started` before the request is sent; then `completed`, `failed` or `interrupted` (§4.6) | the latest |
-| `effort_interval` | `effortIntervalId` (`eff_`) | `effr_` | `open` when a prompt is shown; `closed` when it is answered; a terminal `answer` is one interval for the whole step (§4.6) | the latest |
+| `effort_interval` | `effortIntervalId` (`eff_`) | `effr_` | `open` when a prompt is shown; `closed` when it is answered; a terminal `answer` or `review` is one interval for the whole step (§4.6) | the latest |
 | `effort_correction` | — | `effc_` | The developer's corrected total, with a reason (§2.13; no CLI command writes it in v0.1.0); a later one supersedes it | not superseded |
 | `failed_item` | — | `fail_` | Immutable. An item that failed validation, from a collection with no record type of its own (§4.4.3) | never |
 | `inputs_purged` | — | `pur_` | Immutable, with only the envelope. Written by `purge-inputs` (§4.8) | — |
@@ -3080,7 +3121,7 @@ type ModelCallEnded = Omit<ModelCallStarted, "revision" | "state"> & {
 - **Cost is always an estimate.** The API reports a call's usage, but no cost per request, so a known cost is computed: the four usage counts priced from the versioned table `src/adapters/claude/prices.ts`. Its basis is `estimated`, and the call records the table's `version` and the `date` its prices were checked. It is priced by the returned model, which is the one billed; when that differs from the requested model, both are on the record. A model missing from the table, an unknown returned model or any unknown usage count gives an unknown cost with a reason, never zero, and the budget counts the call's `estimatedCost` instead. The reasons are `no_price:<model>` (the model isn't in the table), `returned_model_unknown` and `usage_unknown:<counts>`, naming the unknown counts in the order input, output, cacheRead, cacheWrite. When several apply, unknown usage is given first, then the returned model, then the price: a send with no response has `usage_unknown:input,output,cacheRead,cacheWrite`. A call is priced from the table its `started` revision records, and code refuses any other. The table's cache-write price is that of the default 5-minute cache lifetime, so requests set no cache breakpoint or lifetime of their own. The table is pinned to its version by a test, as schemas are (§3.7): changing it, the date included, needs a new version.
 - `costBasis: "unknown"` in DM §13.1 is `cost.state: "unknown"` here.
 
-**Effort intervals.** An `open` revision is written when a prompt that waits for the developer is shown, and a `closed` revision with `leftAt` when it is answered (§2.13). `answer` on a terminal times the whole step as one interval: its `open` revision is saved on its own as the first prompt is shown, and its `closed` revision, with the time measured, in the change that saves the decisions, or alone when the developer discards them or quits (§2.6). A process killed in between, or one whose save fails, leaves it open, so resume closes it as interrupted and active effort is a lower bound, never a smaller known value (DM §13.2). A step driven by a file appends both revisions in one `HeldSession.change`, so they are saved together or not at all, the `closed` one with `leftAt` unknown, reason `file_input`; a crash can't leave it to be closed as interrupted. The two reasons are `interrupted` and `file_input`. Load accepts any non-empty reason, as before, so every saved session still loads; any reason other than `file_input` is read as `interrupted`. An interval still `open` when its session is resumed was interrupted: the process holding the lock closes it with `leftAt` unknown, reason `interrupted`. Read-only commands treat it as they treat calls (above).
+**Effort intervals.** An `open` revision is written when a prompt that waits for the developer is shown, and a `closed` revision with `leftAt` when it is answered (§2.13). `answer` and `review` on a terminal each time the whole step as one interval: its `open` revision is saved on its own as the first prompt is shown, and its `closed` revision, with the time measured, in the change that saves the decisions, or alone when the developer discards them or quits (§2.6, §2.7). A process killed in between, or one whose save fails, leaves it open, so resume closes it as interrupted and active effort is a lower bound, never a smaller known value (DM §13.2). A step driven by a file appends both revisions in one `HeldSession.change`, so they are saved together or not at all, the `closed` one with `leftAt` unknown, reason `file_input`; a crash can't leave it to be closed as interrupted. The two reasons are `interrupted` and `file_input`. Load accepts any non-empty reason, as before, so every saved session still loads; any reason other than `file_input` is read as `interrupted`. An interval still `open` when its session is resumed was interrupted: the process holding the lock closes it with `leftAt` unknown, reason `interrupted`. Read-only commands treat it as they treat calls (above).
 
 **Active effort** is the sum of the closed intervals. When any interval has the reason `file_input`, it is `{ "state": "unknown", "reason": "file_input", "knownPartsSum": …, "fileInputIntervals": n, "interruptedIntervals": n, "inProgressIntervals": n }`: time spent outside the tool was not measured, and is never counted as zero. Otherwise, when any interval was interrupted, it is reported as `{ "state": "lower_bound", "value": …, "interruptedIntervals": n, "inProgressIntervals": 0 }`. A read-only command that finds an interval open in a session a live process holds reports it in progress: the effort is a lower bound with `inProgressIntervals` counting them, because more is being spent. This is the one exception to the rule for totals (§4.10): effort the developer certainly spent is a real lower bound, not an unknown. An `effort_correction` holds the developer's corrected total and reason; the export reports both values (§2.13).
 
