@@ -18,7 +18,13 @@ import { recoverInterruptedApply } from "../core/session/apply.js";
 import { recoverInterruptedWork } from "../core/session/calls.js";
 import { SessionLog } from "../core/session/log.js";
 import type { RecordOf, SessionFile, SessionRecord } from "../core/session/records.js";
-import { lastActivity, latestState, type Stage } from "../core/session/stages.js";
+import {
+  appliedWithoutOutcome,
+  completeIfApplied,
+  lastActivity,
+  latestState,
+  type Stage,
+} from "../core/session/stages.js";
 import { HeldSession, openSession } from "../core/session/store.js";
 import type { CliDeps } from "./deps.js";
 import { refused, stopped, usageError } from "./exit.js";
@@ -300,12 +306,17 @@ async function recover(
   let recovered = false;
   if (session.records.some((r) => r.type === "apply_attempt")) {
     const apply = await recoverInterruptedApply(session, await openDestination(root));
-    if (apply.attempts.length > 0) {
+    for (const attempt of apply.attempts) {
       recovered = true;
-      deps.io.out("The last run was interrupted while writing CLAUDE.md; that is now recorded.\n");
+      deps.io.out(`${recoveredApply(attempt)}\n`);
     }
     for (const name of apply.temporaryFilesLeft)
       deps.io.out(`A temporary file couldn't be removed: ${join(root, name)}. Delete it.\n`);
+    // A succeeded attempt ends the session, also when the stop came between the two saves.
+    if (appliedWithoutOutcome(session.records)) {
+      await session.change((log) => completeIfApplied(log));
+      recovered = true;
+    }
   }
   if (needsRecovery(session.records)) {
     await session.change((log) => recoverInterruptedWork(log));
@@ -319,6 +330,18 @@ async function recover(
     );
   }
   return recovered;
+}
+
+/** What recovery found an interrupted apply had done (IMPL §2.11; DM §11.2). */
+function recoveredApply(attempt: RecordOf<"apply_attempt">): string {
+  const lead = "The last apply was interrupted.";
+  if (attempt.state === "succeeded") return `${lead} The write had completed. Nothing more to do.`;
+  if (attempt.state === "failed")
+    return (
+      `${lead} The write didn't happen. To write it now: ` +
+      `\`${CLI} apply --approve ${attempt.intendedHash}\``
+    );
+  return `${lead} CLAUDE.md now contains something else. Review it before continuing.`;
 }
 
 function needsRecovery(records: readonly SessionRecord[]): boolean {

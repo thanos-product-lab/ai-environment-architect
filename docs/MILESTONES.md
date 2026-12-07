@@ -204,7 +204,10 @@ Every run that calls the real API follows these steps.
   - Through the CLI: a terminal `answer --correct` refused while a correction is due (exit 3), which needs a completed call 4.
   - On a terminal, `review` asks `a` or `r` for each recommendation in turn, refuses a clash at the prompt naming both, and marks one without current support (IMPL v0.102). Call 5's fresh retry is left out of v0.1.0 (IMPL §2.15).
   - A regeneration that completes with every result rejected withdraws the recommendations it was sent: each failed action invalidates its recommendation (IMPL §3.3.6). `review` writes no `review` record; apply does (slice 5).
-- [ ] **Slice 5: apply.** `apply --approve <hash>`: the hash check, the approving review, freshness with the blocked and warning tiers, the `applied` state after a `succeeded` attempt from apply or recovery, and the interrupted-apply messages (IMPL §2.9, §2.11; DM §11). Measure whole-file write performance here (IMPL §4.12).
+- [x] **Slice 5: apply.** `apply --approve <hash>`: the hash check, the approving review, freshness with the blocked and warning tiers, the `applied` state after a `succeeded` attempt from apply or recovery, and the interrupted-apply messages (IMPL §2.9, §2.11; DM §11). Measure whole-file write performance here (IMPL §4.12).
+  - A blocked apply records the approval and one `blocked` attempt and exits with 3; a warning is `[y/N]` on a terminal, or `--acknowledge <n>` with the count a refused run printed (IMPL v0.104).
+  - Recovery reports each of DM §11.2's three cases, and every resume ends a session whose attempt `succeeded` as `applied` (`completeIfApplied`).
+  - Whole-file writes measured on the live sessions: 12–15 ms a save (IMPL §4.12).
 - [ ] **Slice 6: end-to-end test and review.** The M7 acceptance test (IMPL §2.14), the rest of the IMPL §2.14 list, and a spec review of the whole CLI.
   - Every screen's header first: the data notice and the resume messages print after the stage, position and session line, and `delete`'s header gives its position (IMPL §2.1).
   - Tests through the CLI for the truncation, refusal and failed-save messages (IMPL §2.12), and for `delete` registering and removing its exit and signal handlers (IMPL §2.2).
@@ -286,3 +289,4 @@ Maintenance checks for stale paths and commands; scoped rule files; a local web 
 - **6 December 2026:** after the slice 3 review, `answer` opens its effort interval at the first prompt and closes it at the summary (IMPL v0.101).
 - **6 December 2026:** slice 4 done: `recommend` and `review`, with the review document, a/r decisions on a terminal and the selections file (IMPL v0.102).
 - **7 December 2026:** after the slice 4 review, each review screen shows why, what it's based on and where the full evidence is, and a section clash names the heading (IMPL v0.103).
+- **7 December 2026:** slice 5 done: `apply`, with freshness, the approval, the write and recovery (IMPL v0.104).

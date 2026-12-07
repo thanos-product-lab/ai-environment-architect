@@ -46,6 +46,7 @@ import {
 import { HeldSession, SaveRefused } from "../core/session/store.js";
 import { captureSnapshot, DEFAULT_SNAPSHOT_SETTINGS } from "../core/snapshot/snapshot.js";
 import { answer } from "./answer.js";
+import { apply } from "./apply.js";
 import type { CliDeps } from "./deps.js";
 import { CliStop, EXIT, refused, stopped, usageError } from "./exit.js";
 import { findingsOverview } from "./findings.js";
@@ -80,6 +81,7 @@ import {
   type Storage,
   takeLock,
 } from "./sessions.js";
+import { costText, effortText } from "./usage.js";
 
 // The session commands (IMPL §2.2–§2.4, §2.11): start, status, continue and delete. Later
 // slices of M7 add answer, recommend, review and apply. Each command returns its exit code;
@@ -105,6 +107,7 @@ export const COMMANDS = [
   "answer",
   "recommend",
   "review",
+  "apply",
   "delete",
 ] as const;
 
@@ -121,6 +124,8 @@ export const SESSION_USAGE = `  aea start <repo> [--model <id>] [--effort <level
       Send the recommendations call, or the regeneration a correction made due.
   aea review [--session <id>] [--selections <file> | --template]
       Decide on the recommendations, and propose the file with its hash.
+  aea apply --approve <hash> [--session <id>] [--acknowledge <n>]
+      Write the proposed file: the only command that writes to the repository.
   aea delete <session-id>
       Delete a session and everything kept with it, after confirmation.
 `;
@@ -146,6 +151,8 @@ export async function runCommand(args: readonly string[], deps: CliDeps): Promis
         return await recommend(rest, deps, prompter);
       case "review":
         return await review(rest, deps, prompter);
+      case "apply":
+        return await apply(rest, deps, prompter);
       default:
         throw usageError(`Unknown command: ${command ?? "(none)"}.`);
     }
@@ -394,11 +401,6 @@ function proposedHash(records: readonly SessionRecord[]): string | undefined {
     : undefined;
 }
 
-function minutes(ms: number): string {
-  const m = Math.round(ms / 60_000);
-  return `${m} minute${m === 1 ? "" : "s"}`;
-}
-
 async function status(args: readonly string[], deps: CliDeps) {
   const { values, positionals } = parsed(args, {
     session: { type: "string" },
@@ -440,21 +442,8 @@ async function status(args: readonly string[], deps: CliDeps) {
     return EXIT.done;
   }
 
-  const costLine =
-    cost.calls === 0
-      ? "$0.00 (no model calls yet)"
-      : cost.state === "known"
-        ? `$${cost.value.toFixed(2)} (${cost.calls} model call${cost.calls === 1 ? "" : "s"}, estimated)`
-        : `unknown: $${cost.knownPartsSum.toFixed(2)} known, ${cost.unknownCalls} call` +
-          `${cost.unknownCalls === 1 ? "" : "s"} without a cost`;
-  const effortLine =
-    effort.state === "known"
-      ? `${minutes(effort.value)} waiting for you`
-      : effort.state === "unknown"
-        ? `unknown: steps came from files, which aren't timed (${minutes(effort.knownPartsSum)} ` +
-          "measured)"
-        : `at least ${minutes(effort.value)}: ${effort.interruptedIntervals} interrupted, ` +
-          `${effort.inProgressIntervals} in progress`;
+  const costLine = costText(cost);
+  const effortLine = effortText(effort);
   const lines = [
     `STATUS · ${header(state.stage, sessionId)}`,
     "",

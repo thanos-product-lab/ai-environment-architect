@@ -2,8 +2,12 @@
 
 **AI Environment Architect · AI Product Studio**  
 **Date:** 7 December 2026  
-**Version:** 0.103  
+**Version:** 0.104  
 **Status:** Proposed specification. Sections 1–4 are proposed.
+
+### Changes from v0.103
+
+- **M7 slice 5, apply, by the developer's direction (§2.2, §2.9).** A blocked apply now records the approval and one `blocked` attempt, as DM §11.2 orders, and exits with 3, not 1; each blocking change is listed with its rule, and the next step names `start`, since refresh isn't in v0.1.0. A warning is answered `[y/N]` on a terminal, replacing the typed "acknowledge"; without a TTY, `--acknowledge <n>` must equal the number of paths a refused run listed. An unsafe destination exits with 3. The success screen names the path written and the outcome.
 
 ### Changes from v0.102
 
@@ -1346,7 +1350,7 @@ The command is `aea`, the `bin` of the package `ai-environment-architect`. Promp
 | `aea answer [--answers <file>] [--template] [--correct <question>]` | Answer the questions, or change an answer (§2.6) |
 | `aea recommend` | Run the `recommend` call, or a regeneration that is due (§2.7) |
 | `aea review [--selections <file>] [--template]` | Write the review document, take decisions on the recommendations, and propose the file (§2.7, §2.8) |
-| `aea apply --approve <hash>` | Approve and write the proposed file with that exact content hash (§2.9) |
+| `aea apply --approve <hash> [--acknowledge <n>]` | Approve and write the proposed file with that exact content hash (§2.9); `--acknowledge` answers a warning without a terminal |
 | `aea continue [options]` | Run the next step for the session's stage, with that step's options (below) |
 | `aea delete <session-id>` | Delete a session and its retained inputs and responses, after confirmation |
 | `aea inspect [path] [--list \| --json] [--debug]` | Show the "What we read" summary (§2.4) for the repository at `path` without starting a session. Nothing is sent or written |
@@ -1381,7 +1385,7 @@ A command ended by `SIGINT` or `SIGTERM` removes its lock and raises the signal 
 | `answer` | An open question, at stage `clarify`, or `recommend` before call 4 has completed; or, for a correction, an answered question, no regeneration due (§2.7) and no outcome (§2.6) | In one change, after the summary or the file's checks: per answer, the `decision` and the question's `answered` revision (`answerQuestion`); per correction, the superseding decision (`correctDecision`); the step's effort interval closed (opened, alone, as the first prompt was shown), or one `file_input` interval; a `session_state` to `recommend` (`ready`). A skip records nothing. Discarding at the summary only closes the effort interval | 0, 1 (as for every command: a failed save, a lost lock, a failed load check), 2 (a file that fails its checks; no file and no TTY), 3 (stage, nothing to answer, a correction already due, discarded) |
 | `recommend` | Stage `recommend`, or after call 4 as above; no file changed since the snapshot | Before call 4, the `skipped` revision of every question still open (`skipQuestion`); a `session_state` (`recommend`, `running`); call 4 or 5 and their records: recommendation revisions, `held_back`, `no_change_reason`, invalidations; a `session_state` to `review`, also when nothing was due; after a stop, a `session_state` back to `recommend`, `awaiting_user` | 0, 1, 3 (stage, a file changed) |
 | `review` | Stage `review`, or after call 4 as above | In one change: `selection`s, rejections first; an `artifact_revision` when at least one is accepted; a `session_state` to `apply` (`awaiting_user`), or, with none accepted or none to decide, the outcome `no_change` with stage `complete` and status `completed` (§2.10); the step's effort interval closed (opened, alone, at the first prompt), or one `file_input` interval. The review document (§2.8), outside the records | 0, 1, 2 (a file that fails its checks, such as decisions that exclude each other or can't be combined; no file and no TTY), 3 (an accepted recommendation that lost its support while the step was open; quit or not confirmed at the summary). On a terminal, a clash or a recommendation without current support is refused at its prompt, and a set that can't be combined asks for the decisions again |
-| `apply --approve <hash>` | Stage `apply`; an active artifact revision whose `proposedHash` is `<hash>`; freshness not blocked, and a warning only on a terminal | A `review` `approved` with `contentHash` `<hash>`, unless a usable approval with that hash exists; `apply_attempt` revisions; after a `succeeded` attempt, the outcome `applied` with stage `complete` and status `completed` | 0, 1 (blocked, unsafe destination, interrupted attempt, or the write failed), 3 (wrong hash, warning without a TTY) |
+| `apply --approve <hash>` | Stage `apply` with no outcome; an active artifact revision whose `proposedHash` is `<hash>`; the destination a regular file or absent; no attempt `started` | After the freshness checks: a `review` `approved` with `contentHash` `<hash>`, unless a usable approval with that hash exists; `apply_attempt` revisions: one `blocked`, or `started` then `succeeded` or `failed`; after `succeeded`, the outcome `applied` with stage `complete` and status `completed`. A warning's prompt records its effort interval, or `--acknowledge` one `file_input` interval | 0, 1 (the write failed), 2 (`--acknowledge` on a terminal), 3 (stage or outcome, wrong hash, unsafe destination, blocked, a warning not acknowledged or acknowledged with the wrong count) |
 | `delete <session-id>` | The session directory exists; confirmed on a terminal, `[y/N]`, defaulting to no | None: the whole directory is removed, even for a session that fails the load checks | 0, 1 (the lock was taken over at the prompt; nothing is removed), 3 (not confirmed, no TTY, locked) |
 
 ### 2.3 Start
@@ -1703,42 +1707,55 @@ The terminal output says where the document is and asks only for decisions by nu
 
 `apply --approve <hash>` writes the proposed file. The hash is the full `sha256:<hex>` that `review` printed. Anything other than the active artifact revision's `proposedHash` is refused with exit 3: "This isn't the hash of the proposed file. The proposal is sha256:…; run `aea review` to see it." A hash from an earlier revision is never accepted, because an approval never transfers to a new revision (DM §10).
 
-With the right hash, `apply` first runs the freshness checks ([`DOMAIN_MODEL.md`](DOMAIN_MODEL.md) §11.1) and reports the result. A blocked result, or a warning without a TTY, ends there, with nothing recorded. Otherwise it records the approving review, unless a usable approval with that hash already exists, and writes through `applyArtifact`, which checks freshness again.
+With the right hash, `apply` follows DM §11.2's order. It checks the destination first: a symbolic link, a directory or anything else that isn't a regular file at the root's `CLAUDE.md` is refused with exit 3. No attempt is still `started` by then: resuming the session runs apply recovery first (§2.11), and `applyArtifact` refuses one anyway. It then rescans the repository with the snapshot's settings and runs the freshness checks ([`DOMAIN_MODEL.md`](DOMAIN_MODEL.md) §11.1). After that it records the approving review, unless a usable approval with that hash already exists, and then the attempt through `applyArtifact`, which checks freshness again on its own rescan.
 
-**Blocked** (exit 1):
+**Blocked** (exit 3): the approval and one `blocked` attempt are recorded, and nothing is written. Each blocking change is listed with the rule that blocked it:
 
 ```text
+APPLY · step 5 of 5 · session ses_01J…
+
 Can't write: the repository changed in ways that affect this proposal.
 
-  • CLAUDE.md was edited since inspection
-  • packages/api-client/src/index.ts changed (cited as evidence)
+  • CLAUDE.md was edited since inspection (the destination changed)
+  • packages/api-client/src/index.ts changed (a cited file changed)
+  • docs/setup.md is missing (a referenced path is missing)
+  • src/new.ts was added (a path added in a supporting finding's scope)
 
-Nothing was written. Start a new session to analyse the current files.
+Nothing was written. Start a new session to analyse the current files
+(refresh isn't in v0.1.0): aea start /path/to/repo
 ```
 
-**Warning:**
+The destination's line reads "was added since inspection" for absent → present, "was removed since inspection" for present → absent, and "can't be read safely" when it became unavailable. A cited file "changed" or "was removed"; a scope path "was added" or "was removed".
+
+**Warning:** files changed that support nothing in the proposal. On a terminal:
 
 ```text
+APPLY · step 5 of 5 · session ses_01J…
+
 Some files changed since inspection. None of them support this proposal.
 
   apps/web/src/features/search/SearchBar.tsx
   apps/web/src/features/search/useSearch.ts
 
-Type "acknowledge" to write anyway.
+Write CLAUDE.md anyway?  [y/N]
 ```
 
-The acknowledgement and the listed paths are recorded on the apply attempt. Without a TTY a warning refuses the write with exit 3, before the approval is recorded, because only a person can acknowledge it.
+`y` or `yes`, in either case, writes; anything else, `q` included, writes and records nothing but the prompt's effort interval (§2.13), and exits with 3. Without a TTY, `--acknowledge <n>` stands for the answer, and must equal the number of paths listed; on a terminal it is refused with exit 2, so a timed session is answered at the prompt. A run without it, or with another number, lists the paths and ends with "2 changed files. To write anyway: `aea apply --approve <hash> --acknowledge 2`", exit 3, nothing recorded. The count shows that a script read a refused run's list; it doesn't prove which paths it read, so if the changes differ between the two runs and their number doesn't, the paths the second run found are the ones recorded as acknowledged. With the right number, the step records one effort interval with the reason `file_input`. The cost and time lines on the success screen read as `status` shows them (§2.2). The acknowledgement and the listed paths are recorded on the apply attempt. If `applyArtifact`'s own rescan finds other changes than the ones acknowledged, nothing is written, and the command exits with 3 asking to run it again.
+
+**When the write fails** (exit 1), the attempt is recorded `failed` and the message says what happened to `CLAUDE.md`: a write that couldn't happen ("The proposed file couldn't be written (permission denied). CLAUDE.md wasn't changed."); a destination that changed before the rename ("…something else edited it. Nothing of the proposal was written."); or a rename after which the file holds something else ("CLAUDE.md was replaced, but it now holds something other than the proposed file…"). A temporary file apply couldn't remove is named.
 
 **Success:**
 
 ```text
 DONE · step 5 of 5 · session ses_01J…
 
-Wrote CLAUDE.md (3,912 bytes, sha256:9f2c5e…41ab)
+Wrote /path/to/repo/CLAUDE.md (3,912 bytes)
+Content: sha256:9f2c5e…41ab
+Session outcome: applied
 
   4 changes applied · 3 recommendations rejected · 2 items unresolved
-  Model usage: 92,410 input / 11,830 output tokens · cost $0.41 (estimated)
-  Your time: about 14 min answering and reviewing
+  Cost: $0.41 (5 model calls, estimated)
+  Your time: 14 minutes waiting for you
 
 The file has not been committed. Review it in your editor and
 commit when you're ready.
@@ -1771,7 +1788,7 @@ The last run was interrupted during the recommend call. It was recorded
 as interrupted and can be run again.
 ```
 
-- **Interrupted apply:** the destination is checked against the recovery table ([`DOMAIN_MODEL.md`](DOMAIN_MODEL.md) §11.2). The CLI reports one of: "The write had completed. Nothing more to do." / "The write didn't happen. To write it now: `aea apply --approve <hash>`", which retries under the existing approval after the freshness checks run again / "CLAUDE.md now contains something else. Review it before continuing."
+- **Interrupted apply:** the destination is checked against the recovery table ([`DOMAIN_MODEL.md`](DOMAIN_MODEL.md) §11.2). The CLI reports "The last apply was interrupted." and one of: "The write had completed. Nothing more to do." / "The write didn't happen. To write it now: `aea apply --approve <hash>`", which retries under the existing approval after the freshness checks run again / "CLAUDE.md now contains something else. Review it before continuing."
 - `status` takes no lock and writes nothing. It shows a `started` call or an `open` interval as in progress while a live process holds the session, and as interrupted otherwise (`unfinishedWork`, §4.6).
 
 **The lock.** A command that changes a session creates `session.lock` (§4.7). If the lock exists, the command reads it:
@@ -1839,7 +1856,7 @@ Every prompt that waits for the developer records an effort interval ([`DOMAIN_M
 - An answers file must list every open question; a selections file must list every current recommendation at its current revision.
 - Each command's preconditions, records and exit codes are as in §2.2, with a test per row.
 - Stale recommendations and clashing selections stop `review` with the messages of §2.7.
-- Blocked freshness writes nothing; warnings require the typed acknowledgement on a terminal, and without one refuse with nothing recorded, approval included.
+- Blocked freshness writes nothing and records the approval and one `blocked` attempt; a warning needs `y` at its `[y/N]` prompt on a terminal, or, without one, `--acknowledge` with the number of paths listed, and otherwise refuses with nothing recorded, approval included.
 - `continue` refuses at stage `apply` and prints the `apply --approve` line.
 - A correction that needs no call, and a regeneration that keeps failing, both leave a command that moves the session on (§2.7).
 - A takeover while the first process waits at a prompt makes the first process stop at its next write, writing nothing, and leave the new owner's lock in place (§2.11, "The owner token").
@@ -3285,5 +3302,5 @@ A `failed` session's failure details come from the `error` fields of its failed 
 ### 4.12 Open points for this section
 
 - **`cancelled`.** No command produces the outcome `cancelled`: "Save and quit" leaves a session in progress, and `delete` removes it. v0.1.0 has no `cancel` command (§2.15).
-- **Performance of whole-file writes.** Every write rewrites `session.json`. Snapshot file lists on the development repositories are under 230 entries, so this is cheap; a large repository may need snapshots in their own content-addressed files. Measure in M7, with apply.
+- **Performance of whole-file writes** (measured in M7 slice 5, settled for v0.1.0). Every write rewrites `session.json`. On the three recorded live sessions, a save, serialised and written as storage does it with both syncs, took a median of 12–15 ms and at most 19 ms at the 95th percentile, for files of 241–619 KB and 107–154 records; apply adds a handful of records. Whole-file writes stay. A repository whose snapshot alone runs to many megabytes may still need snapshots in their own content-addressed files.
 - **Repository identity.** A root path identifies a repository only on one machine, and not after a move. Enough for the first slice.

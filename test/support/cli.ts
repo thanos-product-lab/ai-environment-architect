@@ -40,6 +40,8 @@ export interface CliHarnessOptions {
   readonly signals?: ExitSignals;
   /** The model's input limit the fake reports. */
   readonly maxInputTokens?: number;
+  /** Fixture files left out of the repository's copy, such as `CLAUDE.md`. */
+  readonly without?: readonly string[];
 }
 
 export interface CliHarness {
@@ -69,6 +71,7 @@ export interface CliHarness {
 export function cliHarness(options: CliHarnessOptions = {}): CliHarness {
   const repo = realpathSync(mkdtempSync(join(tmpdir(), "aea-repo-")));
   cpSync(FIXTURE, repo, { recursive: true });
+  for (const path of options.without ?? []) rmSync(join(repo, path));
   const storage = realpathSync(mkdtempSync(join(tmpdir(), "aea-store-")));
   return build(repo, storage, options, uuidLikeIds(), tickingClock());
 }
