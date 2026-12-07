@@ -65,6 +65,11 @@ export class LockLostError extends Error {
 }
 
 export interface LockedSession extends SessionWriter {
+  /**
+   * Writes the review document, `review.md`, whole by atomic rename (IMPL §2.8). It is derived
+   * from the records and no record refers to it, so it isn't part of a save.
+   */
+  writeReviewDocument(bytes: Uint8Array): Promise<void>;
   /** Removes the whole session directory, lock included, if the lock is still this process's. */
   removeSession(): Promise<void>;
   /** Removes the lock if it is still this process's. The session can't write after this. */
@@ -299,6 +304,10 @@ export function openStorage(directory: string, options: StorageOptions = {}): No
             throw new Error(`${ref}: the bytes don't hash to the file's name`);
           if (await exists(join(root, path))) return;
           await writeAtomically(join(root, path), bytes);
+        },
+        async writeReviewDocument(bytes) {
+          await ensureHeld();
+          await writeAtomically(join(root, "review.md"), bytes);
         },
         async replaceSessionFile(bytes) {
           await ensureHeld();

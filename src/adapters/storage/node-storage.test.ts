@@ -153,6 +153,26 @@ describe("session directory layout (IMPL §4.2)", () => {
   });
 });
 
+describe("the review document (IMPL §2.8, §4.2)", () => {
+  it("is written whole as review.md in the session directory, and rewritten in place", async () => {
+    const dir = scratch();
+    const session = await acquire(dir);
+    await session.writeReviewDocument(encode("# First\n"));
+    await session.writeReviewDocument(encode("# Second\n"));
+    const path = join(dir, "sessions", "ses_0001", "review.md");
+    expect(readFileSync(path, "utf8")).toBe("# Second\n");
+    expect(readdirSync(join(dir, "sessions", "ses_0001")).filter((n) => n.includes("tmp"))).toEqual(
+      [],
+    );
+  });
+
+  it("is refused once the lock is released", async () => {
+    const session = await acquire(scratch());
+    await session.release();
+    await expect(session.writeReviewDocument(encode("x"))).rejects.toThrow(/released/);
+  });
+});
+
 describe("retained exchanges (IMPL §4.2, §4.8)", () => {
   const request = encode('{"messages":[]}');
   const response = encode('{"content":[]}');
