@@ -27,7 +27,12 @@ import type { RecordCallRun } from "./clarify.js";
 
 export type Rebuilt =
   | { readonly ok: true; readonly run: RecordCallRun }
-  | { readonly ok: false; readonly reason: string };
+  | {
+      readonly ok: false;
+      /** `changed`: the repository differs from the snapshot call 1 was sent from. */
+      readonly changed: boolean;
+      readonly reason: string;
+    };
 
 type ModelCall = RecordOf<"model_call">;
 
@@ -82,7 +87,8 @@ export async function rebuildRun(
   deps: Omit<SnapshotDeps, "clock" | "ids">,
 ): Promise<Rebuilt> {
   const callOne = completedCallOne(records);
-  if (callOne === undefined) return { ok: false, reason: "call 1 hasn't completed" };
+  if (callOne === undefined)
+    return { ok: false, changed: false, reason: "call 1 hasn't completed" };
   const recorded = callOne.inputManifest;
   const snapshotRecord = records.find(
     (r): r is RecordOf<"snapshot"> => r.type === "snapshot" && r.id === recorded.snapshotId,
@@ -98,12 +104,20 @@ export async function rebuildRun(
 
   const recaptured = await recaptureSnapshot(snapshotRecord, settings.snapshot, deps);
   if (!recaptured.ok)
-    return { ok: false, reason: "the repository differs from the snapshot call 1 was sent from" };
+    return {
+      ok: false,
+      changed: true,
+      reason: "the repository differs from the snapshot call 1 was sent from",
+    };
   const { snapshot } = recaptured;
 
   const selected = await selectContext(snapshot, settings, deps.fs);
   if (selected.state !== "ready")
-    return { ok: false, reason: `selecting the context again gave ${selected.state}` };
+    return {
+      ok: false,
+      changed: false,
+      reason: `selecting the context again gave ${selected.state}`,
+    };
   const removed = new Set(
     (recorded.tokenCheck?.reductions ?? []).flatMap((r) => ("id" in r ? [r.id] : [])),
   );
@@ -113,7 +127,11 @@ export async function rebuildRun(
     canonicalJson({ ...sent.manifest, retainedInputRef: null }) !==
     canonicalJson({ ...recorded, retainedInputRef: null })
   )
-    return { ok: false, reason: "the context selected again isn't the one call 1 sent" };
+    return {
+      ok: false,
+      changed: false,
+      reason: "the context selected again isn't the one call 1 sent",
+    };
 
   // The known facts call 1 sent, by `findingId`, in alias order (IMPL §3.2.6).
   const byId = new Map(records.map((r) => [r.id, r]));

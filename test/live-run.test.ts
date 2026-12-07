@@ -590,6 +590,7 @@ describe("rebuilding call 1's context in a later process", () => {
     ) as typeof file.records;
     expect(await rebuildRun(altered, { fs: new MemoryFs(NODES), git: gitOf(NODES) })).toEqual({
       ok: false,
+      changed: false,
       reason: "the context selected again isn't the one call 1 sent",
     });
   });
@@ -600,6 +601,7 @@ describe("rebuilding call 1's context in a later process", () => {
     const file = await savedFile(r.store);
     expect(await rebuildRun(file.records, { fs: new MemoryFs(NODES), git: gitOf(NODES) })).toEqual({
       ok: false,
+      changed: false,
       reason: "call 1 hasn't completed",
     });
   });
