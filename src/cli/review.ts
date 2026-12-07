@@ -302,7 +302,7 @@ class ReviewStep {
         `\nAccept ${accepted.length === 0 ? "none" : accepted.join(", ")} · reject ` +
           `${rejected.length === 0 ? "none" : rejected.join(", ")}?  [y/N] `,
       );
-      if (line !== "y" && line !== "yes")
+      if (line?.toLowerCase() !== "y" && line?.toLowerCase() !== "yes")
         return terminal.refuseKeepingEffort(
           `Nothing was saved. Run \`${CLI} review\` to decide again.`,
         );
