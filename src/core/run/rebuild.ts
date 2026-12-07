@@ -4,6 +4,7 @@ import {
   reduceContext,
   selectContext,
 } from "../context/select.js";
+import type { Rescan } from "../session/freshness.js";
 import { SessionLog } from "../session/log.js";
 import type { RecordOf, SessionRecord } from "../session/records.js";
 import { recordSnapshot } from "../session/snapshot.js";
@@ -80,6 +81,32 @@ export async function recaptureSnapshot(
   return placeless(again) === placeless(snapshotRecord)
     ? { ok: true, snapshot }
     : { ok: false, changed: true };
+}
+
+/**
+ * The repository as it is now, captured with the snapshot's settings, for the freshness checks
+ * before apply (DM §11.1). Only its files, stability and destination are compared, so the clock
+ * and IDs it is captured with are fixed and never recorded.
+ */
+export async function rescanRepository(
+  settings: SnapshotSettings,
+  deps: Omit<SnapshotDeps, "clock" | "ids">,
+): Promise<Rescan> {
+  const snapshot = await captureSnapshot(
+    { ...deps, clock: { now: () => new Date(0) }, ids: { next: (prefix) => `${prefix}_rescan` } },
+    settings,
+  );
+  const { destination } = snapshot;
+  return {
+    files: snapshot.files,
+    stability: snapshot.stability,
+    destination:
+      destination.state === "present"
+        ? { state: "present", hash: destination.hash }
+        : destination.state === "absent"
+          ? { state: "absent" }
+          : { state: "unavailable", reason: destination.reason },
+  };
 }
 
 export async function rebuildRun(
