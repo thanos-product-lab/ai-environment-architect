@@ -226,6 +226,29 @@ const RECOMMENDATION = {
     scope: { kind: "repository" },
     content: "- Keep the tests green in CI.",
   },
+  r5: {
+    key: "r5",
+    kind: "policy",
+    operation: "remove",
+    target: { kind: "block", block: "B-1" },
+    rationale: "The developer decided the rules move to CI.",
+    support: ["D-1"],
+    references: [],
+    scope: { kind: "repository" },
+  },
+  r6: {
+    key: "r6",
+    kind: "policy",
+    operation: "add",
+    target: { kind: "newSection", heading: "Commands" },
+    rationale:
+      "The manifest's test script, the existing rules and D-1 all say how the tests run: " +
+      "before pushing, and in CI as well.",
+    support: ["D-1", "F-1", "F-2", "F-3", "F-4"],
+    references: [],
+    scope: { kind: "repository" },
+    content: "Run the tests before pushing; CI runs them too.",
+  },
 } as const;
 
 /** Call 4's response with `keys`' recommendations, and one topic held back by question 2. */

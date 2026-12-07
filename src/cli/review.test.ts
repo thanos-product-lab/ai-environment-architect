@@ -12,7 +12,9 @@ import {
 } from "../../test/support/cli-session.js";
 import type { ModelRequest } from "../core/request.js";
 import type { SelectionsFile } from "../core/session/selections-file.js";
+import { recommendationsInOrder } from "../core/session/selections-file.js";
 import { runCommand } from "./commands.js";
+import { basedOn } from "./review-document.js";
 
 // `review` (IMPL §2.7, §2.8, §2.10): the review document, decisions on a terminal or from a
 // selections file, the set checks, the proposal with its hash, and the session without changes.
@@ -47,10 +49,14 @@ const review = (h: CliHarness, steps: readonly (readonly [string, string])[]) =>
 const documentOf = (h: CliHarness) =>
   readFileSync(join(h.storage, "sessions", sessionIdOf(h), "review.md"), "utf8");
 
-/** Lines over 80 columns, leaving out paths and hashes, which can't be wrapped. */
+/**
+ * Lines over 80 columns, leaving out paths and hashes, which can't be wrapped. The test terminal
+ * doesn't echo input, so text after a prompt lands on the prompt's line: the prompt is dropped.
+ */
 const longLines = (h: CliHarness, out: string) =>
   out
     .split("\n")
+    .map((line) => line.replace(/^> /, ""))
     .filter((line) => line.length > 80 && !line.includes(h.storage) && !line.includes("sha256:"));
 
 const claudeMd = (h: CliHarness) => readFileSync(join(h.repo, "CLAUDE.md"), "utf8");
@@ -70,7 +76,19 @@ describe("review on a terminal (IMPL §2.7)", () => {
     expect(out).toContain(`REVIEW · step 4 of 5 · session ${id}`);
     expect(out).toContain("2 recommendations. Read them in full in:");
     expect(out).toContain(join(h.storage, "sessions", id, "review.md"));
-    expect(out).toContain("Recommendation 1 of 2 · add · policy · new section Testing");
+    expect(out).toContain(
+      [
+        "Recommendation 1 of 2 · add · policy · new section Testing",
+        "",
+        "  Run the tests in CI as well as before pushing.",
+        "",
+        'Why: [decision: "Yes"] says where the tests run.',
+        "Based on: your answer to 'Do the tests also run in CI?'",
+        "Full evidence: review.md, recommendation 1",
+        "",
+        "  [a] Accept   [r] Reject   [q] Quit without saving",
+      ].join("\n"),
+    );
     expect(out).toContain("Recommendation 2 of 2 · revise · policy · Rules › item 1");
     expect(out).toContain(
       "  - Run the tests before pushing.\nbecomes\n  - Run the tests before pushing, and in CI.",
@@ -141,6 +159,68 @@ describe("review on a terminal (IMPL §2.7)", () => {
       "rejected",
       "accepted",
     ]);
+  });
+
+  it("names the removed section in a section clash, and says how to keep this one", async () => {
+    const h = await atReview(["r5", "r2"]);
+    const { code, tty } = await review(h, [
+      [DECIDE, "a"],
+      [DECIDE, "a"],
+      ["reject 1.", "r"],
+      [CONFIRM, "y"],
+    ]);
+    expect(code).toBe(0);
+    expect(tty.out().replace(/\n/g, " ")).toContain(
+      "Recommendation 1 removes the section 'Rules', which contains the block this one " +
+        "changes. To keep this one, quit (q), review again, and reject 1.",
+    );
+    expect(longLines(h, tty.out())).toEqual([]);
+  });
+
+  it("from the other side: this one removes the section that holds an accepted one's block", async () => {
+    const h = await atReview(["r2", "r5"]);
+    const { tty } = await review(h, [
+      [DECIDE, "a"],
+      [DECIDE, "a"],
+      ["reject 1.", "q"],
+    ]);
+    expect(tty.out().replace(/\n/g, " ")).toContain(
+      "This one removes the section 'Rules', which contains the block recommendation 1 " +
+        "changes. To keep this one, quit (q), review again, and reject 1.",
+    );
+  });
+
+  it("shows each source a recommendation is based on, and cuts the rationale to one line", async () => {
+    const h = await atReview(["r6"]);
+    const { tty } = await review(h, [[DECIDE, "q"]]);
+    const out = tty.out();
+    expect(out).toContain(
+      [
+        "Based on: your answer to 'Do the tests also run in CI?'",
+        "          observed · CLAUDE.md",
+        "          observed · package.json",
+        "          existing guidance · CLAUDE.md",
+        "          observed · notes/extra.txt",
+        "Full evidence: review.md, recommendation 1",
+      ].join("\n"),
+    );
+    const why = out.split("\n").find((line) => line.startsWith("Why: ")) as string;
+    expect(why).toMatch(/^Why: The manifest's test script, .*…$/);
+    expect(why.length).toBe(80);
+    expect(longLines(h, out)).toEqual([]);
+  });
+
+  it("marks evidence code added, in the based-on list", async () => {
+    const h = await atReview(["r6"]);
+    const records = session(h).records.map((r) =>
+      r.type === "evidence" && r.kind === "lines"
+        ? { ...r, added: { rule: "SUP-R01" as const } }
+        : r,
+    );
+    const r6 = recommendationsInOrder(records)[0];
+    expect(basedOn(r6 as NonNullable<typeof r6>, records)).toContain(
+      "existing guidance · CLAUDE.md (added by code)",
+    );
   });
 
   it("notes an addition whose anchor is removed, and a section left with only its heading", async () => {

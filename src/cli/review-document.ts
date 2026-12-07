@@ -183,6 +183,42 @@ function referenceLine(
   return `command \`${ref.value}\`: found, not run (${from})`;
 }
 
+/**
+ * What a recommendation rests on, one short item per source, for the review screen (IMPL §2.7):
+ * "your answer to '<question>'", or "<basis> · <path>" for each piece of a finding's evidence,
+ * with "(added by code)" on a citation code added. In support order, without repeats.
+ */
+export function basedOn(r: Recommendation, records: readonly SessionRecord[]): string[] {
+  const state = currentState(records);
+  const byId = new Map(records.map((x) => [x.id, x]));
+  const items = r.support.flatMap((s): string[] => {
+    if (s.kind === "decision") {
+      const decision = state.decisions.get(s.decisionId);
+      if (decision === undefined) return ["a decision that is no longer current"];
+      if (decision.questionId !== undefined) {
+        const question = state.questions.get(decision.questionId);
+        if (question !== undefined) return [`your answer to '${question.prompt}'`];
+      }
+      if (decision.conflictId !== undefined) {
+        const conflict = state.conflicts.get(decision.conflictId);
+        if (conflict !== undefined) return [`your decision on '${conflict.description}'`];
+      }
+      return [`your decision '${decision.statement}'`];
+    }
+    const finding = state.findings.get(s.findingId);
+    if (finding === undefined) return ["a finding that is no longer current"];
+    if (!("evidenceIds" in finding)) return [];
+    return finding.evidenceIds.flatMap((id) => {
+      const ev = byId.get(id);
+      if (ev?.type !== "evidence") return [];
+      if (ev.kind === "absence_check") return [`observed · no file matches ${ev.pathGlob}`];
+      const added = ev.kind === "lines" && ev.added !== undefined ? " (added by code)" : "";
+      return [`${BASIS_WORDS[ev.basis] ?? ev.basis} · ${ev.path}${added}`];
+    });
+  });
+  return [...new Set(items)];
+}
+
 /** Replaces each record or lineage ID in `text` with a label holding the record's own text. */
 export function withLabels(text: string, records: readonly SessionRecord[]): string {
   const state = currentState(records);

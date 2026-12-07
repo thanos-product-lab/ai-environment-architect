@@ -285,3 +285,4 @@ Maintenance checks for stale paths and commands; scoped rule files; a local web 
 - **6 December 2026:** M7 slice 3 is done (IMPL v0.100). On a terminal, `answer` saves nothing until a summary of the decisions; a skip leaves the question open for `recommend` to record as skipped; corrections come through `--correct` or the file's `correction`.
 - **6 December 2026:** after the slice 3 review, `answer` opens its effort interval at the first prompt and closes it at the summary (IMPL v0.101).
 - **6 December 2026:** slice 4 done: `recommend` and `review`, with the review document, a/r decisions on a terminal and the selections file (IMPL v0.102).
+- **7 December 2026:** after the slice 4 review, each review screen shows why, what it's based on and where the full evidence is, and a section clash names the heading (IMPL v0.103).

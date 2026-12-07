@@ -25,7 +25,14 @@ import { render } from "./inspect.js";
 import type { Labels } from "./labels.js";
 import type { Prompter } from "./prompt.js";
 import { describe } from "./recommend.js";
-import { diffCounts, type Proposal, reviewDocument, STALE_NOTE } from "./review-document.js";
+import {
+  basedOn,
+  diffCounts,
+  type Proposal,
+  reviewDocument,
+  STALE_NOTE,
+  withLabels,
+} from "./review-document.js";
 import {
   CLI,
   type Destination,
@@ -365,10 +372,23 @@ class ReviewStep {
     const n = numbers.get(r.recommendationId) as number;
     const m = accepted.get(e.recommendationId) as number;
     const other = recommendationsInOrder(this.#records)[m - 1] as Recommendation;
-    const why = this.#why(r, m, other, e);
+    if (e.reason !== "same_block") {
+      // A section removal: name the heading the remover takes (IMPL §2.7).
+      const remover = e.sectionRemovedBy === r.recommendationId ? r : other;
+      const heading =
+        remover.target.kind === "newSection"
+          ? ""
+          : this.#labels.sectionName(remover.target.blockId);
+      const fix = `To keep this one, quit (q), review again, and reject ${m}.`;
+      return remover === other
+        ? `Recommendation ${m} removes the section '${heading}', which contains the block this ` +
+            `one changes. ${fix}`
+        : `This one removes the section '${heading}', which contains the block recommendation ` +
+            `${m} changes. ${fix}`;
+    }
     return (
-      `Recommendation ${n} ${why}, and ${m} is accepted. Reject this one, or quit (q) and ` +
-      `review again to reject ${m} instead.`
+      `Recommendation ${n} ${this.#why(r, m, other, e)}, and ${m} is accepted. Reject this ` +
+      `one, or quit (q) and review again to reject ${m} instead.`
     );
   }
 
@@ -399,6 +419,10 @@ class ReviewStep {
         else lines.push("is removed.");
       }
     }
+    lines.push("", oneLine("Why: ", withLabels(r.rationale, this.#records)));
+    for (const [i, item] of basedOn(r, this.#records).entries())
+      lines.push(...wrap(i === 0 ? "Based on: " : "          ", item));
+    lines.push(`Full evidence: review.md, recommendation ${number}`);
     if (stale.has(r.recommendationId)) lines.push("", ...wrap("", STALE_NOTE));
     lines.push("", "  [a] Accept   [r] Reject   [q] Quit without saving");
     return lines;
@@ -605,4 +629,10 @@ function describeWithTarget(r: Recommendation, labels: Labels): string {
 /** A message kept within 80 columns (IMPL §2.1). */
 function wrapped(text: string): string {
   return wrap("", text).join("\n");
+}
+
+/** `lead` and `text` on one line of at most 80 columns, cut with "…" (IMPL §2.7). */
+function oneLine(lead: string, text: string, width = 80): string {
+  const line = `${lead}${text.replace(/\s+/g, " ").trim()}`;
+  return line.length <= width ? line : `${line.slice(0, width - 1).trimEnd()}…`;
 }

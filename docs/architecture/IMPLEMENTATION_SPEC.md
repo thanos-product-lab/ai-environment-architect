@@ -1,9 +1,13 @@
 # Implementation Specification
 
 **AI Environment Architect · AI Product Studio**  
-**Date:** 6 December 2026  
-**Version:** 0.102  
+**Date:** 7 December 2026  
+**Version:** 0.103  
 **Status:** Proposed specification. Sections 1–4 are proposed.
+
+### Changes from v0.102
+
+- **The review screen's sources and the section clash (§2.7), by the developer's direction.** Each recommendation's screen now ends with "Why:" (the rationale, one line), "Based on:" (each source, briefly) and "Full evidence: review.md, recommendation N". A section clash names the section's heading and says how to keep this one.
 
 ### Changes from v0.101
 
@@ -1620,12 +1624,17 @@ Recommendation 1 of 2 · revise · policy · Rules › item 1
 becomes
   - Run the tests before pushing, and in CI.
 
+Why: The developer said the tests also run in CI.
+Based on: your answer to 'Do the tests also run in CI?'
+          documented · CONTRIBUTING.md
+Full evidence: review.md, recommendation 1
+
   [a] Accept   [r] Reject   [q] Quit without saving
 > a
 ```
 
-- An `add` shows its place (`after Rules › item 1`, `at the end of Rules`, `new section Testing`) and its content; a `revise` the block as it is, then "becomes", then the content; a `remove` the block, or, for a heading, "Removes the section Testing (6 blocks)." The rationale and support are in the review document.
-- **A clash.** Accepting one that excludes a recommendation already accepted (DM §9.1) is refused at once, and the prompt asks again: "Recommendation 2 changes Rules › item 1, which recommendation 1 also changes, and 1 is accepted. Reject this one, or quit (q) and review again to reject 1 instead." With a section: "Recommendation 3 removes the section Rules, which holds Rules › item 1, which recommendation 1 changes, and 1 is accepted. …" Both are always named; the CLI never picks one.
+- An `add` shows its place (`after Rules › item 1`, `at the end of Rules`, `new section Testing`) and its content; a `revise` the block as it is, then "becomes", then the content; a `remove` the block, or, for a heading, "Removes the section Testing (6 blocks)." Under it: "Why:" and the rationale, record IDs replaced by labels (§2.8) and cut with "…" to one line of 80 columns; "Based on:" with one item per source, in support order without repeats, wrapped at 80 columns: "your answer to '<question>'" for a decision that answered a question ("your decision on '<conflict>'" for one that resolved a conflict, "your decision '<statement>'" otherwise), and for each piece of a finding's evidence its basis and path, "documented · <path>", "observed · <path>" or "existing guidance · <path>", with "(added by code)" on a citation code added (`SUP-R01`) and "observed · no file matches <glob>" for an absence; a source no longer current, as on a recommendation without current support, reads "a decision that is no longer current" or "a finding that is no longer current"; then "Full evidence: review.md, recommendation N".
+- **A clash.** Accepting one that excludes a recommendation already accepted (DM §9.1) is refused at once, and the prompt asks again: "Recommendation 2 changes Rules › item 1, which recommendation 1 also changes, and 1 is accepted. Reject this one, or quit (q) and review again to reject 1 instead." With a section, when the accepted one removes it: "Recommendation 1 removes the section 'Rules', which contains the block this one changes. To keep this one, quit (q), review again, and reject 1." When this one removes the section that holds the accepted one's block: "This one removes the section 'Rules', which contains the block recommendation 1 changes. To keep this one, quit (q), review again, and reject 1." Both are always named, the one at the prompt as "this one" under its numbered header; the CLI never picks one. From a selections file, the same clash names both numbers (§2.7, "From a file").
 - **No current support.** A recommendation whose support changed after a correction and couldn't be regenerated (§2.7 above; DM §9.4, §12) is marked before its prompt: "This relies on a decision or finding that has changed since it was written. Run `aea recommend` to regenerate it, or reject it." Accepting it is refused, naming it; it can be rejected.
 - After the last one, a summary: "Accept 1 · reject 2?  [y/N]". No keeps nothing, and `review` can be run again. `q` at any prompt quits without saving a decision; the effort interval is closed.
 - `review` is timed as one effort interval, as `answer` is (§4.6): opened, in its own save, as its first prompt is shown, and closed when the decisions are saved or the developer quits.
