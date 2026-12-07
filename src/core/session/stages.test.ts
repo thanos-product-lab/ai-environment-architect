@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { callDraft, completedCall, newLog } from "../../../test/support/session.js";
 import { recoverInterruptedWork } from "./calls.js";
 import type { SessionLog } from "./log.js";
-import { analysisResume, lastActivity, moveTo, nextStep } from "./stages.js";
+import { analysisResume, lastActivity, moveTo, nextStep, recommendStep } from "./stages.js";
 
 // What `continue` runs next, and the stage changes the CLI records (IMPL §2.2, §2.4).
 
@@ -110,7 +110,7 @@ describe("analysisResume (IMPL §2.4, §2.12)", () => {
 
 function allRejected(
   log: SessionLog,
-  purpose: "analyse" | "generate_questions",
+  purpose: "analyse" | "generate_questions" | "recommend",
   retryOf?: string,
 ): string {
   const call = log.start(
@@ -128,6 +128,50 @@ function allRejected(
   });
   return call.modelCallId;
 }
+
+describe("recommendStep (IMPL §2.7, §2.12)", () => {
+  function analysed(): SessionLog {
+    const log = started();
+    completed(log);
+    const three = log.start(callDraft({ purpose: "generate_questions" }));
+    log.revise("model_call", three.modelCallId, completedCall());
+    return log;
+  }
+
+  it("sends call 4 while none has completed, also after one failed or was interrupted", () => {
+    const log = analysed();
+    expect(recommendStep(log.records)).toEqual({ kind: "recommend" });
+    log.start(callDraft({ purpose: "recommend" }));
+    recoverInterruptedWork(log);
+    expect(recommendStep(log.records)).toEqual({ kind: "recommend" });
+  });
+
+  it("offers call 4's one fresh retry when it completed with every item rejected", () => {
+    const log = analysed();
+    const call = allRejected(log, "recommend");
+    expect(recommendStep(log.records)).toEqual({ kind: "fresh_retry", modelCallId: call });
+  });
+
+  it("has no other once the fresh retry rejected everything too, or didn't complete", () => {
+    const log = analysed();
+    const first = allRejected(log, "recommend");
+    allRejected(log, "recommend", first);
+    expect(recommendStep(log.records)).toEqual({ kind: "retried" });
+
+    const other = analysed();
+    const again = allRejected(other, "recommend");
+    other.start(callDraft({ purpose: "recommend", retryOf: again, attempt: 2 }));
+    recoverInterruptedWork(other);
+    expect(recommendStep(other.records)).toEqual({ kind: "retried" });
+  });
+
+  it("has nothing due once call 4 completed and no correction is due", () => {
+    const log = analysed();
+    const four = log.start(callDraft({ purpose: "recommend" }));
+    log.revise("model_call", four.modelCallId, completedCall());
+    expect(recommendStep(log.records)).toEqual({ kind: "nothing_due" });
+  });
+});
 
 describe("lastActivity", () => {
   it("is the time of the last record", () => {

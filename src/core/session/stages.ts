@@ -1,5 +1,6 @@
 import type { SessionLog } from "./log.js";
 import type { RecordOf, SessionRecord } from "./records.js";
+import { regenerationDue } from "./regeneration.js";
 
 // The workflow's steps over the session's stage (IMPL §2.2): what `continue` runs next, the
 // stage changes each command records, and where an interrupted analysis can resume (§2.4).
@@ -62,19 +63,67 @@ export type AnalysisResume =
  * v0.1.0 can't resume.
  */
 export function analysisResume(records: readonly SessionRecord[]): AnalysisResume {
+  const calls = latestCalls(records);
+  const retry = retryState(calls, ["analyse", "generate_questions"]);
+  if (retry !== undefined) return retry as AnalysisResume;
+  if (!calls.some((c) => c.purpose === "analyse" && c.state === "completed"))
+    return { kind: "from_start" };
+  return calls.some((c) => c.purpose === "generate_questions")
+    ? { kind: "questions" }
+    : { kind: "cannot_resume" };
+}
+
+/** What `recommend` sends (IMPL §2.7, §2.12). */
+export type RecommendStep =
+  /** Call 4, while none has completed. */
+  | { readonly kind: "recommend" }
+  /** Call 4 completed with every item rejected: running again sends its one fresh retry. */
+  | { readonly kind: "fresh_retry"; readonly modelCallId: string }
+  /** That retry rejected everything too, or didn't complete; the stage can't be skipped. */
+  | { readonly kind: "retried" }
+  /** The regeneration of the correction that is due (`regenerationDue`). */
+  | { readonly kind: "regenerate"; readonly decisionId: string }
+  | { readonly kind: "nothing_due" };
+
+export function recommendStep(records: readonly SessionRecord[]): RecommendStep {
+  const calls = latestCalls(records);
+  const retry = retryState(calls, ["recommend"]);
+  if (retry?.kind === "fresh_retry") return { kind: "fresh_retry", modelCallId: retry.modelCallId };
+  if (retry?.kind === "retried") return { kind: "retried" };
+  if (!calls.some((c) => c.purpose === "recommend" && c.state === "completed"))
+    return { kind: "recommend" };
+  const due = regenerationDue(records);
+  return due === undefined ? { kind: "nothing_due" } : { kind: "regenerate", decisionId: due };
+}
+
+/** Each model call's latest revision, in the order the calls started. */
+function latestCalls(records: readonly SessionRecord[]): ModelCall[] {
   const latest = new Map<string, ModelCall>();
   for (const r of records) if (r.type === "model_call") latest.set(r.modelCallId, r);
-  const calls = [...latest.values()];
+  return [...latest.values()];
+}
+
+/**
+ * The fresh retry's state (§2.12, §3.6), when the session's last send was of one of `purposes`:
+ * offered when that send completed with every item rejected and wasn't itself the retry of a
+ * completed call; used up once it was, or once a retry of an all-rejected call didn't complete.
+ */
+function retryState<P extends ModelCall["purpose"]>(
+  calls: readonly ModelCall[],
+  purposes: readonly P[],
+):
+  | { readonly kind: "fresh_retry"; readonly purpose: P; readonly modelCallId: string }
+  | { readonly kind: "retried"; readonly purpose: P }
+  | undefined {
+  const byId = new Map(calls.map((c) => [c.modelCallId, c]));
+  const ours = (call: ModelCall | undefined): call is ModelCall & { purpose: P } =>
+    call !== undefined && (purposes as readonly string[]).includes(call.purpose);
   const last = calls.at(-1);
-  if (
-    last !== undefined &&
-    (last.purpose === "analyse" || last.purpose === "generate_questions") &&
-    allRejected(last)
-  ) {
+  if (ours(last) && allRejected(last)) {
     // A send that retries a completed call is the step's fresh retry (§3.6).
     let retried = false;
     for (let call: ModelCall | undefined = last; call?.retryOf !== undefined; ) {
-      const before = latest.get(call.retryOf);
+      const before = byId.get(call.retryOf);
       if (before?.state === "completed") retried = true;
       call = before;
     }
@@ -83,22 +132,12 @@ export function analysisResume(records: readonly SessionRecord[]): AnalysisResum
       : { kind: "fresh_retry", purpose: last.purpose, modelCallId: last.modelCallId };
   }
   // A send that retries an all-rejected call and didn't complete used the step's fresh retry.
-  if (last !== undefined && last.state !== "completed" && last.retryOf !== undefined) {
+  if (last !== undefined && last.state !== "completed" && last.retryOf !== undefined)
     for (let call: ModelCall | undefined = last; call?.retryOf !== undefined; ) {
-      call = latest.get(call.retryOf);
-      if (
-        call !== undefined &&
-        (call.purpose === "analyse" || call.purpose === "generate_questions") &&
-        allRejected(call)
-      )
-        return { kind: "retried", purpose: call.purpose };
+      call = byId.get(call.retryOf);
+      if (ours(call) && allRejected(call)) return { kind: "retried", purpose: call.purpose };
     }
-  }
-  if (!calls.some((c) => c.purpose === "analyse" && c.state === "completed"))
-    return { kind: "from_start" };
-  return calls.some((c) => c.purpose === "generate_questions")
-    ? { kind: "questions" }
-    : { kind: "cannot_resume" };
+  return undefined;
 }
 
 /** Completed with items proposed and none accepted (`isAllRejected`, §3.6). */
