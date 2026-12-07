@@ -42,6 +42,32 @@ export function moveTo(log: SessionLog, stage: Stage, status: Status): SessionSt
   }) as SessionState;
 }
 
+/**
+ * After an apply attempt `succeeded`, from apply or from recovery, the outcome `applied` with
+ * stage `complete` and status `completed` (IMPL §2.9), unless the session already has an outcome.
+ * Returns whether it appended one. Run on every resume too, so a stop between the attempt's save
+ * and this one still ends the session.
+ */
+export function completeIfApplied(log: SessionLog): boolean {
+  if (!appliedWithoutOutcome(log.records)) return false;
+  log.revise("session_state", "session_state", {
+    stage: "complete",
+    status: "completed",
+    outcome: "applied",
+    reason: undefined,
+    unsentPurpose: undefined,
+  });
+  return true;
+}
+
+/** An attempt `succeeded` and the session has no outcome yet: `completeIfApplied` is due. */
+export function appliedWithoutOutcome(records: readonly SessionRecord[]): boolean {
+  if (latestState(records).outcome !== undefined) return false;
+  const latest = new Map<string, RecordOf<"apply_attempt">>();
+  for (const r of records) if (r.type === "apply_attempt") latest.set(r.applyAttemptId, r);
+  return [...latest.values()].some((a) => a.state === "succeeded");
+}
+
 type ModelCall = RecordOf<"model_call">;
 
 /** Calls whose every item failing validation stops analysis with the one fresh retry (§2.12). */

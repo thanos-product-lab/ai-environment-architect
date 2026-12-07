@@ -2,7 +2,15 @@ import { describe, expect, it } from "vitest";
 import { callDraft, completedCall, newLog } from "../../../test/support/session.js";
 import { recoverInterruptedWork } from "./calls.js";
 import type { SessionLog } from "./log.js";
-import { analysisResume, lastActivity, moveTo, nextStep, recommendStep } from "./stages.js";
+import {
+  analysisResume,
+  completeIfApplied,
+  lastActivity,
+  latestState,
+  moveTo,
+  nextStep,
+  recommendStep,
+} from "./stages.js";
 
 // What `continue` runs next, and the stage changes the CLI records (IMPL §2.2, §2.4).
 
@@ -178,5 +186,58 @@ describe("lastActivity", () => {
     const log = started();
     moveTo(log, "clarify", "ready");
     expect(lastActivity(log.records)).toBe(log.records.at(-1)?.createdAt);
+  });
+});
+
+describe("completeIfApplied (IMPL §2.9)", () => {
+  const H = `sha256:${"a".repeat(64)}` as const;
+  function attempt(log: SessionLog, state: "started" | "blocked") {
+    return log.start({
+      type: "apply_attempt",
+      artifactRevisionId: "art_1",
+      reviewId: "revw_1",
+      expectedOriginal: "absent",
+      intendedHash: H,
+      freshness:
+        state === "blocked"
+          ? {
+              state: "blocked",
+              blockers: [{ rule: "destination", from: "absent", to: H }],
+              changedPaths: [],
+            }
+          : { state: "fresh" },
+      state,
+      startedAt: "2026-11-01T10:00:00.000Z",
+      ...(state === "blocked"
+        ? { endedAt: { state: "known", value: "2026-11-01T10:00:00.000Z" } }
+        : {}),
+    } as never) as { applyAttemptId: string };
+  }
+
+  it("ends the session applied after a succeeded attempt, once", () => {
+    const log = started();
+    moveTo(log, "apply", "awaiting_user");
+    const a = attempt(log, "started");
+    expect(completeIfApplied(log)).toBe(false);
+    log.revise("apply_attempt", a.applyAttemptId, {
+      state: "succeeded",
+      resultHash: H,
+      endedAt: { state: "known", value: "2026-11-01T10:00:01.000Z" },
+    });
+    expect(completeIfApplied(log)).toBe(true);
+    expect(latestState(log.records)).toMatchObject({
+      stage: "complete",
+      status: "completed",
+      outcome: "applied",
+    });
+    expect(completeIfApplied(log)).toBe(false);
+  });
+
+  it("does nothing for a blocked attempt", () => {
+    const log = started();
+    moveTo(log, "apply", "awaiting_user");
+    attempt(log, "blocked");
+    expect(completeIfApplied(log)).toBe(false);
+    expect(latestState(log.records).outcome).toBeUndefined();
   });
 });
