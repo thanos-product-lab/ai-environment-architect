@@ -9,6 +9,7 @@ import {
   recorded,
 } from "../../test/support/cli.js";
 import { response } from "../../test/support/run-harness.js";
+import { tickingClock } from "../../test/support/session.js";
 import { loadReleasedPrompts } from "../adapters/prompts/released.js";
 import { openStorage } from "../adapters/storage/node-storage.js";
 import type { ModelRequest } from "../core/request.js";
@@ -451,7 +452,7 @@ describe("continue at later stages (IMPL §2.2)", () => {
     expect(h.err()).toContain("`answer` needs a terminal, or the answers in a file");
   });
 
-  it("names the next command and exits 3 at a step this build doesn't have yet", async () => {
+  it("refuses at stage apply, exit 3, and prints the apply line: it never approves", async () => {
     const h = await confirmed();
     await edit(h, (log) => moveTo(log, "apply", "awaiting_user"));
     expect(await runCommand(["continue"], h.deps)).toBe(3);
@@ -501,7 +502,7 @@ describe("status (IMPL §2.2)", () => {
     const id = only(h);
     const before = readFileSync(join(h.storage, "sessions", id, "session.json"));
     expect(await runCommand(["status"], h.deps)).toBe(0);
-    expect(h.out()).toContain(`STATUS · INSPECT · step 1 of 5 · session ${id}`);
+    expect(h.out()).toContain(`INSPECT · step 1 of 5 · session ${id}`);
     expect(h.out()).toContain("Next        aea continue");
     expect(h.out()).toContain("Cost        $0.00\n");
     expect(h.out()).toContain("kept with the session");
@@ -752,7 +753,8 @@ describe("every output starts with its header (IMPL §2.1)", () => {
       moveTo(log, "inspect", "running"),
     );
 
-    const tty = h.with({ tty: true, script: CALLS_1_TO_3 });
+    const later = tickingClock(Date.UTC(2026, 10, 1, 13, 15, 0));
+    const tty = h.with({ tty: true, script: CALLS_1_TO_3, clock: later });
     const run = runCommand(["continue"], tty.deps);
     await tty.shown("Take over the session?");
     tty.type("y");
@@ -761,6 +763,8 @@ describe("every output starts with its header (IMPL §2.1)", () => {
     expect(firstLine(tty.out())).toBe(line);
     expect(tty.out().indexOf("is locked by process 9999")).toBeGreaterThan(0);
     expect(tty.out().indexOf("Resuming")).toBeGreaterThan(tty.out().indexOf("Take over"));
+    // Dated by the work that was interrupted, not by recovery's own records.
+    expect(tty.out()).toContain("last active 3 hours ago");
     expect(count(tty.out(), line)).toBe(1);
   });
 
@@ -770,7 +774,7 @@ describe("every output starts with its header (IMPL §2.1)", () => {
     const tty = h.with({ tty: true });
     const run = runCommand(["delete", id], tty.deps);
     await tty.shown("[y/N]");
-    expect(firstLine(tty.out())).toBe(`DELETE · INSPECT · step 1 of 5 · session ${id}`);
+    expect(firstLine(tty.out())).toBe(`INSPECT · step 1 of 5 · session ${id}`);
     tty.type("n");
     expect(await run).toBe(3);
 
@@ -778,7 +782,7 @@ describe("every output starts with its header (IMPL §2.1)", () => {
     const broken = h.with({ tty: true });
     const again = runCommand(["delete", id], broken.deps);
     await broken.shown("[y/N]");
-    expect(firstLine(broken.out())).toBe(`DELETE · session ${id}`);
+    expect(firstLine(broken.out())).toBe(`session ${id} (it can't be read)`);
     broken.type("n");
     expect(await again).toBe(3);
   });

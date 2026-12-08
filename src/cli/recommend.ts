@@ -107,11 +107,6 @@ async function run(opened: Opened, deps: CliDeps): Promise<number> {
   }
 
   const key = apiKey(deps);
-  const open = openQuestions(session.records);
-  if (open.length > 0 && step.kind !== "regenerate")
-    await session.change((log) => {
-      for (const q of open) skipQuestion(log, { questionId: q.questionId });
-    });
   const fs = await openRepositoryFs(root);
   const rebuilt = await rebuildRun(session.records, { fs, git: openGitReader(root) });
   if (!rebuilt.ok) {
@@ -134,7 +129,13 @@ async function run(opened: Opened, deps: CliDeps): Promise<number> {
       );
   };
 
-  await session.change((log) => moveTo(log, "recommend", "running"));
+  // The questions still open are skipped in the change before the send, after every check that
+  // can refuse, so a refusal (exit 3) records nothing (IMPL §2.2, §2.7).
+  const open = step.kind === "regenerate" ? [] : openQuestions(session.records);
+  await session.change((log) => {
+    for (const q of open) skipQuestion(log, { questionId: q.questionId });
+    moveTo(log, "recommend", "running");
+  });
   try {
     if (step.kind === "regenerate")
       await regenerate(session, step, runDepsFor, rebuilt.run, deps, progress);

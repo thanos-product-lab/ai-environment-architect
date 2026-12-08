@@ -359,6 +359,25 @@ describe("review from a selections file (IMPL §2.7)", () => {
     expect(session(h).records).toHaveLength(before);
   });
 
+  it("a file step records its interval at the stage it ran at, not a fixed one (IMPL §4.6)", async () => {
+    const h = await atReview();
+    const t = h.with({});
+    await runCommand(["answer", "--template"], t.deps);
+    const file = JSON.parse(t.out());
+    const [decision] = ofType(session(h), "decision");
+    file.correction = {
+      questionId: decision?.questionId,
+      statement: "Only on main.",
+      scope: { kind: "repository" },
+      exceptions: [],
+    };
+    const path = join(h.storage, "answers.json");
+    writeFileSync(path, JSON.stringify(file));
+    expect(latestState(session(h))?.stage).toBe("review");
+    expect(await runCommand(["answer", "--answers", path], h.with({}).deps)).toBe(0);
+    expect(ofType(session(h), "effort_interval").at(-1)).toMatchObject({ stage: "review" });
+  });
+
   it("records the decisions and the proposal in one change, with a file_input interval", async () => {
     const h = await atReview();
     const path = write(h, choose(await template(h), ["accept", "reject"]));

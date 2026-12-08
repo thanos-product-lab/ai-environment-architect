@@ -18,10 +18,10 @@ import { recordFileInput } from "../core/session/calls.js";
 import type { Revised, SessionLog } from "../core/session/log.js";
 import type { RecordOf, SessionRecord } from "../core/session/records.js";
 import { regenerationDue } from "../core/session/regeneration.js";
-import { latestState, moveTo } from "../core/session/stages.js";
+import { latestState, moveTo, type Stage } from "../core/session/stages.js";
 import type { CliDeps } from "./deps.js";
 import { EXIT, fileError, refused, usageError } from "./exit.js";
-import { findingsOverview } from "./findings.js";
+import { findingsOverview, wrap } from "./findings.js";
 import { render } from "./inspect.js";
 import type { Prompter } from "./prompt.js";
 import {
@@ -159,6 +159,8 @@ async function answerFromFile(
     throw refused("The file has nothing to record: no open question and no correction.");
 
   const at = deps.clock.now().toISOString();
+  // The stage the step ran at: a correction can come at any stage from clarify on (§4.6).
+  const stage = latestState(session.records).stage;
   await session.change((log) => {
     for (const { questionId, answer } of plan.answers)
       answerQuestion(log, { questionId, ...answer, actor: ACTOR, decidedAt: at });
@@ -169,15 +171,15 @@ async function answerFromFile(
         actor: ACTOR,
         decidedAt: at,
       });
-    recordFileInput(log, "clarify", at);
+    recordFileInput(log, stage, at);
     moveOn(log);
   });
-  deps.io.out(render(fileReport(opened, plan, deps)));
+  deps.io.out(render(fileReport(opened, plan, deps, stage)));
   return EXIT.done;
 }
 
-function fileReport(opened: Opened, plan: AnswerPlan, deps: CliDeps): string[] {
-  const lines = screenStart(deps, "clarify", opened.sessionId);
+function fileReport(opened: Opened, plan: AnswerPlan, deps: CliDeps, stage: Stage): string[] {
+  const lines = screenStart(deps, stage, opened.sessionId);
   lines.push(
     `Recorded ${plan.answers.length} answer${plan.answers.length === 1 ? "" : "s"}` +
       (plan.correction === undefined ? "." : ", and the correction."),
@@ -221,10 +223,7 @@ async function answerOnTerminal(
     );
 
   terminal.out(
-    render([
-      ...screenStart(deps, "clarify", opened.sessionId),
-      ...findingsOverview(session.records),
-    ]),
+    render([...screenStart(deps, stage, opened.sessionId), ...findingsOverview(session.records)]),
   );
   const drafts = new Map<string, Draft>();
   for (const [i, question] of open.entries()) {
@@ -292,18 +291,19 @@ async function askQuestion(
 ): Promise<Draft> {
   const lines = [
     "",
-    header("clarify", opened.sessionId),
+    header(latestState(opened.session.records).stage, opened.sessionId),
     options.position,
     "",
-    question.prompt,
+    ...wrap("", question.prompt),
     "",
-    `Why we're asking: ${question.reason}`,
-    `Applies to: ${scopeText(question.scope)}`,
+    ...wrap("Why we're asking: ", question.reason),
+    ...wrap("Applies to: ", scopeText(question.scope)),
   ];
-  if (options.current !== undefined) lines.push(`Current answer: "${options.current.statement}"`);
+  if (options.current !== undefined)
+    lines.push(...wrap("Current answer: ", `"${options.current.statement}"`));
   if (question.options.length > 0) {
     lines.push("");
-    for (const [i, o] of question.options.entries()) lines.push(`  ${i + 1}  ${o.label}`);
+    for (const [i, o] of question.options.entries()) lines.push(...wrap(`  ${i + 1}  `, o.label));
   }
   lines.push(
     "",
@@ -365,15 +365,20 @@ async function summary(
   asked: readonly Question[],
   drafts: ReadonlyMap<string, Draft>,
 ): Promise<"save" | "discard" | number> {
-  const lines = ["", header("clarify", opened.sessionId), "Summary, before anything is saved", ""];
+  const lines = [
+    "",
+    header(latestState(opened.session.records).stage, opened.sessionId),
+    "Summary, before anything is saved",
+    "",
+  ];
   if (asked.length === 0) lines.push("  No question was answered.");
   asked.forEach((q, i) => {
-    lines.push(`  ${i + 1}  ${q.prompt}`);
+    lines.push(...wrap(`  ${i + 1}  `, q.prompt));
     const draft = drafts.get(q.questionId);
     if (draft?.kind === "answer") {
-      lines.push(`     "${draft.fields.statement}"`);
-      lines.push(`     Applies to: ${scopeText(draft.fields.scope)}`);
-      for (const e of draft.fields.exceptions) lines.push(`     Except: ${e}`);
+      lines.push(...wrap("     ", `"${draft.fields.statement}"`));
+      lines.push(...wrap("     Applies to: ", scopeText(draft.fields.scope)));
+      for (const e of draft.fields.exceptions) lines.push(...wrap("     Except: ", e));
     } else lines.push("     Skipped: recommendations that depend on it will be held back.");
   });
   const change = asked.length === 0 ? "" : `   [1-${asked.length}] Change an answer`;
@@ -428,14 +433,14 @@ async function chooseAnswered(opened: Opened, terminal: Terminal): Promise<Quest
   );
   if (answered.length === 0) throw refused("There is no question to answer, and none answered.");
   const lines = [
-    header("clarify", opened.sessionId),
+    header(latestState(opened.session.records).stage, opened.sessionId),
     "",
     "Every question has been answered or skipped.",
     "",
   ];
   answered.forEach((q, i) => {
     const decision = currentDecision(opened.session.records, q.questionId) as Decision;
-    lines.push(`  ${i + 1}  ${q.prompt}`, `     "${decision.statement}"`);
+    lines.push(...wrap(`  ${i + 1}  `, q.prompt), ...wrap("     ", `"${decision.statement}"`));
   });
   lines.push("", "Which answer do you want to change? A number, or q to quit.");
   terminal.out(render(lines));

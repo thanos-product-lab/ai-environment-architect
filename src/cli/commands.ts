@@ -397,12 +397,11 @@ function nextCommand(records: readonly SessionRecord[]): string | undefined {
   return hash === undefined ? NEXT_COMMAND.apply : `${CLI} apply --approve ${hash}`;
 }
 
+/** The active artifact revision's hash (DM §10): the one `apply` accepts. */
 function proposedHash(records: readonly SessionRecord[]): string | undefined {
-  const latest = records
-    .filter((r): r is RecordOf<"artifact_revision"> => r.type === "artifact_revision")
-    .at(-1);
-  return latest !== undefined && "proposedHash" in latest
-    ? (latest.proposedHash as string)
+  const active = currentState(records).activeArtifact;
+  return active !== undefined && "proposedHash" in active
+    ? (active.proposedHash as string)
     : undefined;
 }
 
@@ -450,7 +449,7 @@ async function status(args: readonly string[], deps: CliDeps) {
   const costLine = costText(cost);
   const effortLine = effortText(effort);
   const lines = [
-    `STATUS · ${header(state.stage, sessionId)}`,
+    header(state.stage, sessionId),
     "",
     `Repository  ${file.session.repository.root}`,
     `Status      ${state.status.replace("_", " ")}${state.outcome === undefined ? "" : ` · outcome ${state.outcome}`}`,
@@ -515,10 +514,8 @@ async function continueSession(args: readonly string[], deps: CliDeps, prompter:
             `  ${nextCommand(opened.session.records)}`,
         );
       default:
-        throw refused(
-          `The next step is \`${NEXT_COMMAND[step]}\`, which this build doesn't have yet. ` +
-            "Nothing was changed.",
-        );
+        // Every step `continue` runs is dispatched before the session is opened.
+        throw new Error(`continue reached the ${step} step after opening the session`);
     }
   } finally {
     await opened.release();
@@ -704,8 +701,8 @@ async function deleteSession(args: readonly string[], deps: CliDeps, prompter: P
   // The header gives the session's position; a session that fails the load checks can still be
   // deleted, under a header without it.
   const lead = await readSession(storage, sessionId).then(
-    (file) => `DELETE · ${header(latestState(file.records).stage, sessionId)}`,
-    () => `DELETE · session ${sessionId}`,
+    (file) => header(latestState(file.records).stage, sessionId),
+    () => `session ${sessionId} (it can't be read)`,
   );
   const locked = await takeLock(storage, sessionId, deps, prompter, lead);
   const release = releasedOnExit(locked, deps);

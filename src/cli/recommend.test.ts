@@ -114,9 +114,17 @@ describe("recommend: call 4 (IMPL §2.7)", () => {
     expect(first.run.err()).toContain(
       "Run `aea recommend` again to send the recommendations call once more.",
     );
+    // review can't end the session as no_change in the stage's place (IMPL §2.12).
+    const reviewed = h.with({ tty: true });
+    expect(await runCommand(["review"], reviewed.deps)).toBe(3);
+    expect(reviewed.err()).toContain("Run `aea recommend` again");
     const second = await recommend(h, [allRejected]);
     expect(second.code).toBe(1);
     expect(second.run.err()).toContain("Start a new session: `aea start");
+    const again = h.with({ tty: true });
+    expect(await runCommand(["review"], again.deps)).toBe(3);
+    expect(again.err()).toContain("failed validation twice");
+    expect(latestState(session(h))).toMatchObject({ stage: "recommend" });
     const third = await recommend(h, [recommendations()]);
     expect(third.code).toBe(1);
     expect(third.run.sent).toHaveLength(0);
@@ -139,10 +147,13 @@ describe("recommend: call 4 (IMPL §2.7)", () => {
   it("refuses with exit 3, sending nothing, when a file changed since the snapshot", async () => {
     const h = await atRecommend(harnesses);
     writeFileSync(join(h.repo, "src", "a.ts"), "export const changed = true;\n");
+    const before = session(h).records.length;
     const { code, run } = await recommend(h, [recommendations()]);
     expect(code).toBe(3);
     expect(run.err()).toContain("Files in the repository changed");
     expect(run.sent).toHaveLength(0);
+    // Nothing recorded, not even the open questions' skips (IMPL §2.2).
+    expect(session(h).records).toHaveLength(before);
   });
 
   it("is refused at stage clarify, exit 3, and continue at recommend runs it", async () => {

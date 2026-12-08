@@ -28,8 +28,10 @@ import {
 import { HeldSession, openSession } from "../core/session/store.js";
 import type { CliDeps } from "./deps.js";
 import { refused, stopped, usageError } from "./exit.js";
+import { wrap } from "./findings.js";
 import { Labels } from "./labels.js";
 import { describeLoadFailure } from "./load-failure.js";
+import { CALL_NAME } from "./model-steps.js";
 import type { Prompter } from "./prompt.js";
 
 // Opening sessions for the commands (IMPL §2.2, §2.11, §4.2, §4.7): the storage directory,
@@ -335,6 +337,11 @@ async function recover(
   lead: string,
 ): Promise<boolean> {
   let recovered = false;
+  // Read before recovery appends its own records, which are dated now.
+  const lastActive = lastActivity(session.records);
+  const calls = new Map<string, RecordOf<"model_call">>();
+  for (const r of session.records) if (r.type === "model_call") calls.set(r.modelCallId, r);
+  const interruptedCall = [...calls.values()].find((c) => c.state === "started")?.purpose;
   if (session.records.some((r) => r.type === "apply_attempt")) {
     const apply = await recoverInterruptedApply(session, await openDestination(root));
     for (const attempt of apply.attempts) {
@@ -357,11 +364,11 @@ async function recover(
     recovered = true;
     const state = latestState(session.records);
     headerFirst(deps, header(state.stage, sessionId));
+    const during = interruptedCall === undefined ? "" : ` during the ${CALL_NAME[interruptedCall]}`;
     deps.io.out(
       `Resuming ${sessionId} · stage: ${state.stage.toUpperCase()} · ` +
-        `last active ${ago(lastActivity(session.records), deps)}\n\n` +
-        "The last run was interrupted. What it had in progress was recorded as interrupted,\n" +
-        "and can be run again.\n\n",
+        `last active ${ago(lastActive, deps)}\n\n` +
+        `${wrap("", `The last run was interrupted${during}. It was recorded as interrupted and can be run again.`).join("\n")}\n\n`,
     );
   }
   return recovered;

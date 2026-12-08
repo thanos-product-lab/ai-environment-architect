@@ -49,6 +49,8 @@ export interface CliHarnessOptions {
   readonly copyOf?: string;
   /** The model ports, in place of the scripted sender. */
   readonly model?: ModelPorts;
+  /** The clock, in place of the harness's ticking one, to make time pass between runs. */
+  readonly clock?: ReturnType<typeof tickingClock>;
 }
 
 export interface CliHarness {
@@ -87,7 +89,8 @@ export function cliHarness(options: CliHarnessOptions = {}): CliHarness {
 /** IDs counting up per prefix, as long as the real ones (`ses_` and a UUID), for line widths. */
 function uuidLikeIds(): IdSource {
   const counts = countingIds();
-  return { next: (prefix) => `${counts.next(prefix)}-0000-4000-8000-000000000000` };
+  // `ses_0001` and 32 more characters: `ses_00010000-0000-4000-8000-000000000000`, 40 in all.
+  return { next: (prefix) => `${counts.next(prefix)}0000-0000-4000-8000-000000000000` };
 }
 
 function build(
@@ -125,7 +128,7 @@ function build(
       input,
       isTTY: options.tty ?? false,
     },
-    clock,
+    clock: options.clock ?? clock,
     ids,
     storage: {
       pid: 4242,

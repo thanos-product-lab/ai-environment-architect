@@ -3,7 +3,7 @@
     {
       "key": "q1",
       "prompt": "Do the tests also run in CI?",
-      "reason": "The rules say the tests run before pushing, not where else.",
+      "reason": "The rules say the tests run before pushing, not where else. A workflow file would settle it, but none is in the repository, and the README describes only the local commands, so a developer reading it can't tell whether a change that skips them is caught later.",
       "resolves": ["F-3"],
       "scope": { "kind": "repository" },
       "options": [{ "label": "Yes" }, { "label": "No" }]

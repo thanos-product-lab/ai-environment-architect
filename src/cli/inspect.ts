@@ -435,7 +435,7 @@ function stopExplanation(stop: DestinationStop): string[] {
     case "destination_too_large":
       return [
         `CLAUDE.md, with its block list, is ${grouped(stop.renderedBytes)} bytes: more than maxDestinationBytes (${grouped(stop.maxDestinationBytes)}). It is always sent whole, never cut.`,
-        "Shorten CLAUDE.md, or raise maxDestinationBytes.",
+        "Shorten CLAUDE.md. Raising maxDestinationBytes isn't in v0.1.0.",
       ];
     case "destination_secret":
       return [

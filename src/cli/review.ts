@@ -17,7 +17,7 @@ import {
   selectionsTemplate,
   serialiseSelections,
 } from "../core/session/selections-file.js";
-import { latestState, moveTo } from "../core/session/stages.js";
+import { latestState, moveTo, recommendStep } from "../core/session/stages.js";
 import type { CliDeps } from "./deps.js";
 import { EXIT, fileError, refused, usageError } from "./exit.js";
 import { wrap } from "./findings.js";
@@ -91,7 +91,7 @@ export async function review(
 
   if (values.template === true) {
     const file = await readSession(storage, sessionId);
-    refuseStage(file.records, sessionId);
+    refuseStage(file.records, sessionId, file.session.repository.root);
     deps.io.out(serialiseSelections(selectionsTemplate(sessionId, file.records)));
     return EXIT.done;
   }
@@ -113,7 +113,7 @@ export async function review(
 
   const opened = await openForChange(storage, sessionId, deps, prompter);
   try {
-    refuseStage(opened.session.records, sessionId);
+    refuseStage(opened.session.records, sessionId, opened.root);
     const step = new ReviewStep(opened, storage, deps, await readDestination(opened));
     deps.io.out(startText(deps, "review", sessionId));
     await step.writeDocument();
@@ -131,15 +131,27 @@ function problemsText(path: string, problems: readonly string[]): string {
   ].join("\n");
 }
 
-/** Once call 4 has completed, at stage `recommend`, `review` or `apply`, with no outcome. */
-function refuseStage(records: readonly SessionRecord[], sessionId: string): void {
+/**
+ * Once call 4 has completed with a result validation kept, at stage `recommend`, `review` or
+ * `apply`, with no outcome. A call 4 whose every result was rejected leaves the stage to
+ * `recommend`, so `review` can't end the session as `no_change` in its place (IMPL §2.12).
+ */
+function refuseStage(records: readonly SessionRecord[], sessionId: string, root: string): void {
   const state = latestState(records);
   if (state.outcome !== undefined)
     throw refused(`Session ${sessionId} is finished (outcome ${state.outcome}).`);
-  const callFour = records.some(
-    (r) => r.type === "model_call" && r.purpose === "recommend" && r.state === "completed",
-  );
-  if (!callFour || !["recommend", "review", "apply"].includes(state.stage))
+  const step = recommendStep(records).kind;
+  if (step === "fresh_retry")
+    throw refused(
+      "Every result of the recommendations call failed validation, so there's nothing to " +
+        `review. Run \`${CLI} recommend\` again to send it once more.`,
+    );
+  if (step === "retried")
+    throw refused(
+      "The recommendations call failed validation twice, so there's nothing to review. " +
+        `Start a new session: \`${CLI} start ${root}\`.`,
+    );
+  if (step === "recommend" || !["recommend", "review", "apply"].includes(state.stage))
     throw refused(
       `There are no recommendations to review yet. Run \`${CLI} recommend\` first` +
         (state.stage === "clarify" || state.stage === "inspect"
@@ -220,12 +232,15 @@ class ReviewStep {
     const problems = this.#setProblems(check.plan.accept);
     if (problems.length > 0) throw fileError(problemsText(path, problems));
     const at = this.#deps.clock.now().toISOString();
+    // The stage the step ran at: review also runs at recommend and apply (IMPL §2.2, §4.6).
+    const stage = latestState(this.#records).stage;
     try {
       return await this.#finish(
-        await this.#save(check.plan, (log) => recordFileInput(log, "review", at)),
+        await this.#save(check.plan, (log) => recordFileInput(log, stage, at)),
       );
     } catch (error) {
       if (error instanceof SetProblem) throw fileError(problemsText(path, [error.message]));
+      if (error instanceof StaleProblem) throw refused(error.message);
       throw error;
     }
   }
