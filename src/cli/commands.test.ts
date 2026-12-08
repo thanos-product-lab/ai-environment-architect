@@ -502,7 +502,7 @@ describe("status (IMPL §2.2)", () => {
     expect(await runCommand(["status"], h.deps)).toBe(0);
     expect(h.out()).toContain(`STATUS · INSPECT · step 1 of 5 · session ${id}`);
     expect(h.out()).toContain("Next        aea continue");
-    expect(h.out()).toContain("Cost        $0.00 (no model calls yet)");
+    expect(h.out()).toContain("Cost        $0.00\n");
     expect(h.out()).toContain("kept with the session");
     // Within 80 columns, except a line that holds a path (IMPL §2.4), with a full-length ID.
     const long = h

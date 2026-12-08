@@ -359,7 +359,7 @@ describe("answer from a file (IMPL §2.6)", () => {
 
     const status = h.with({});
     await runCommand(["status"], status.deps);
-    expect(status.out()).toContain("Effort      unknown: steps came from files");
+    expect(status.out()).toContain("Effort      not measured (answered from files)");
     const json = h.with({});
     await runCommand(["status", "--json"], json.deps);
     expect(JSON.parse(json.out()).effort).toMatchObject({ state: "unknown", reason: "file_input" });

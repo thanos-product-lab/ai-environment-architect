@@ -7,6 +7,7 @@
 
 ### Changes from v0.104
 
+- **M7 slice 6, cost and effort in words, by the developer's direction (§2.2, §2.9).** `status` and apply's DONE screen say cost as "$X", or "at least $X (N calls reported no usage)" when some is unknown; and effort as "under a minute" or "about N minutes", with "at least" for a lower bound, and "not measured (answered from files)" when a step came from a file.
 - **M7 slice 6, the acceptance test as built, by the developer's direction (§2.14).** Two passes: pass 1 from `start` to `applied`; pass 2 adds a correction after `review`, regenerates, and checks the first proposal's hash is refused. The written file is compared byte for byte with an expected file stored with the run, and the session's export must load in `live-rates` and replay cleanly in `live-replay`. The answer mapping gives an answer wider than its question's scope the question's scope.
 
 ### Changes from v0.103
@@ -1350,7 +1351,7 @@ The command is `aea`, the `bin` of the package `ai-environment-architect`. Promp
 | Command | Purpose |
 |---|---|
 | `aea start <repo> [--model <id>] [--effort <level>] [--max-cost-usd <n>]` | Start a session for the repository at `repo`: start checks, data notice, snapshot and the "What we read" summary (§2.3, §2.4). Nothing is sent |
-| `aea status` | Show stage, status, the next command, unresolved items, cost and effort so far. Takes no lock and writes nothing |
+| `aea status` | Show stage, status, the next command, unresolved items, cost and effort so far, in the words apply's DONE screen uses (§2.9): cost as "$X", or "at least $X (N calls reported no usage)"; effort as "under a minute" or "about N minutes", "at least" before a lower bound, or "not measured (answered from files)". Takes no lock and writes nothing |
 | `aea answer [--answers <file>] [--template] [--correct <question>]` | Answer the questions, or change an answer (§2.6) |
 | `aea recommend` | Run the `recommend` call, or a regeneration that is due (§2.7) |
 | `aea review [--selections <file>] [--template]` | Write the review document, take decisions on the recommendations, and propose the file (§2.7, §2.8) |
@@ -1758,8 +1759,8 @@ Content: sha256:9f2c5e…41ab
 Session outcome: applied
 
   4 changes applied · 3 recommendations rejected · 2 items unresolved
-  Cost: $0.41 (5 model calls, estimated)
-  Your time: 14 minutes waiting for you
+  Cost: $0.41
+  Your time: about 14 minutes
 
 The file has not been committed. Review it in your editor and
 commit when you're ready.

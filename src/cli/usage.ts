@@ -1,32 +1,27 @@
 import type { activeEffort, spentCost } from "../core/session/calls.js";
 
-// Cost and effort in words, as `status` and the DONE screen show them (IMPL §2.2, §2.9). Unknown
-// is never zero: a cost or effort with unknown parts says so, with what is known.
+// Cost and effort in words, the same in `status` and on apply's DONE screen (IMPL §2.2, §2.9).
+// Unknown is never zero: a cost with calls that reported no usage is a lower bound, said as
+// "at least", and a step answered from a file wasn't timed, which is said, not counted as 0.
 
 export function costText(cost: ReturnType<typeof spentCost>): string {
-  if (cost.calls === 0) return "$0.00 (no model calls yet)";
-  if (cost.state === "known")
-    return `$${cost.value.toFixed(2)} (${cost.calls} model call${cost.calls === 1 ? "" : "s"}, estimated)`;
-  return (
-    `unknown: $${cost.knownPartsSum.toFixed(2)} known, ${cost.unknownCalls} call` +
-    `${cost.unknownCalls === 1 ? "" : "s"} without a cost`
-  );
+  if (cost.state === "known") return dollars(cost.value);
+  const n = cost.unknownCalls;
+  return `at least ${dollars(cost.knownPartsSum)} (${n} call${n === 1 ? "" : "s"} reported no usage)`;
 }
 
 export function effortText(effort: ReturnType<typeof activeEffort>["measured"]): string {
-  if (effort.state === "known") return `${minutes(effort.value)} waiting for you`;
-  if (effort.state === "unknown")
-    return (
-      `unknown: steps came from files, which aren't timed (${minutes(effort.knownPartsSum)} ` +
-      "measured)"
-    );
-  return (
-    `at least ${minutes(effort.value)}: ${effort.interruptedIntervals} interrupted, ` +
-    `${effort.inProgressIntervals} in progress`
-  );
+  if (effort.state === "unknown") return "not measured (answered from files)";
+  if (effort.state === "lower_bound")
+    return effort.value < 60_000 ? "at least a few seconds" : `at least ${duration(effort.value)}`;
+  return duration(effort.value);
 }
 
-export function minutes(ms: number): string {
+/** "under a minute", or "about N minutes", rounded to the nearest minute. */
+export function duration(ms: number): string {
+  if (ms < 60_000) return "under a minute";
   const m = Math.round(ms / 60_000);
-  return `${m} minute${m === 1 ? "" : "s"}`;
+  return `about ${m} minute${m === 1 ? "" : "s"}`;
 }
+
+const dollars = (value: number) => `$${value.toFixed(2)}`;
