@@ -378,7 +378,7 @@ const modelInfo = z.object({
 
 const THINKING = new Set(["thinking", "redacted_thinking"]);
 
-function readMessage(bytes: Uint8Array): ReadMessage | undefined {
+export function readMessage(bytes: Uint8Array): ReadMessage | undefined {
   let json: unknown;
   try {
     json = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));

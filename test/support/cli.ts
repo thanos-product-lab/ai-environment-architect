@@ -1,10 +1,10 @@
 import { cpSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { PassThrough } from "node:stream";
 import type { ExitSignals, StorageOptions } from "../../src/adapters/storage/node-storage.js";
 import { runCommand } from "../../src/cli/commands.js";
-import type { CliDeps } from "../../src/cli/deps.js";
+import type { CliDeps, ModelPorts } from "../../src/cli/deps.js";
 import type { IdSource } from "../../src/core/ports.js";
 import type { ModelRequest } from "../../src/core/request.js";
 import type { CallPurpose } from "../../src/core/validation/aliases.js";
@@ -42,6 +42,13 @@ export interface CliHarnessOptions {
   readonly maxInputTokens?: number;
   /** Fixture files left out of the repository's copy, such as `CLAUDE.md`. */
   readonly without?: readonly string[];
+  /**
+   * A directory to copy instead of the end-to-end fixture, `.git` included, into a temporary
+   * directory under its own name, so the repository's name is kept. The original is only read.
+   */
+  readonly copyOf?: string;
+  /** The model ports, in place of the scripted sender. */
+  readonly model?: ModelPorts;
 }
 
 export interface CliHarness {
@@ -69,11 +76,12 @@ export interface CliHarness {
 }
 
 export function cliHarness(options: CliHarnessOptions = {}): CliHarness {
-  const repo = realpathSync(mkdtempSync(join(tmpdir(), "aea-repo-")));
-  cpSync(FIXTURE, repo, { recursive: true });
+  const parent = realpathSync(mkdtempSync(join(tmpdir(), "aea-repo-")));
+  const repo = options.copyOf === undefined ? parent : join(parent, basename(options.copyOf));
+  cpSync(options.copyOf ?? FIXTURE, repo, { recursive: true, verbatimSymlinks: true });
   for (const path of options.without ?? []) rmSync(join(repo, path));
   const storage = realpathSync(mkdtempSync(join(tmpdir(), "aea-store-")));
-  return build(repo, storage, options, uuidLikeIds(), tickingClock());
+  return build(repo, storage, options, uuidLikeIds(), tickingClock(), parent);
 }
 
 /** IDs counting up per prefix, as long as the real ones (`ses_` and a UUID), for line widths. */
@@ -88,6 +96,7 @@ function build(
   options: CliHarnessOptions,
   ids: IdSource,
   clock: ReturnType<typeof tickingClock>,
+  parent: string,
 ): CliHarness {
   let out = "";
   let cursor = 0;
@@ -124,7 +133,7 @@ function build(
       isRunning: (pid) => pid === 4242,
       ...options.storage,
     },
-    model: () => ({ sender: run.sender, counter: run.counter, models: run.models }),
+    model: () => options.model ?? { sender: run.sender, counter: run.counter, models: run.models },
     sleep: run.sleep,
     productVersion: "0.1.0",
     ...(options.signals === undefined ? {} : { signals: options.signals }),
@@ -150,9 +159,9 @@ function build(
       if (at < 0) throw new Error(`never shown: ${text}\n---\n${out.slice(cursor)}`);
       cursor = at + text.length;
     },
-    with: (more) => build(repo, storage, { ...options, ...more }, ids, clock),
+    with: (more) => build(repo, storage, { ...options, ...more }, ids, clock, parent),
     cleanup() {
-      rmSync(repo, { recursive: true, force: true });
+      rmSync(parent, { recursive: true, force: true });
       rmSync(storage, { recursive: true, force: true });
     },
   };
