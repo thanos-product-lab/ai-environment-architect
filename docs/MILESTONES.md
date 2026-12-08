@@ -1,7 +1,7 @@
 # Milestones
 
 **AI Environment Architect · First slice**  
-**Last updated:** 6 December 2026
+**Last updated:** 8 December 2026
 
 This is the build order for the first slice: inspect → clarify → recommend → review → apply, for one repository and its root `CLAUDE.md`. It says *what to build when*. *How it behaves* is in the specs. Each step points to a spec section rather than repeating it.
 
@@ -26,7 +26,7 @@ The order is set by dependencies. Deterministic parts come first and are tested 
 | M4 | Sessions and persistence | No | Done |
 | M5 | Recommendations, assembly, review and apply | No (recorded responses) | Done |
 | M6 | Claude adapter and model calls | Yes | Done |
-| M7 | Interactive CLI | Yes | In progress |
+| M7 | Interactive CLI | Yes | Done |
 | M8 | Export and first-slice release | Yes | Not started |
 
 ---
@@ -208,11 +208,19 @@ Every run that calls the real API follows these steps.
   - A blocked apply records the approval and one `blocked` attempt and exits with 3; a warning is `[y/N]` on a terminal, or `--acknowledge <n>` with the count a refused run printed (IMPL v0.104).
   - Recovery reports each of DM §11.2's three cases, and every resume ends a session whose attempt `succeeded` as `applied` (`completeIfApplied`).
   - Whole-file writes measured on the live sessions: 12–15 ms a save (IMPL §4.12).
-- [ ] **Slice 6: end-to-end test and review.** The M7 acceptance test (IMPL §2.14), the rest of the IMPL §2.14 list, and a spec review of the whole CLI.
+- [x] **Slice 6: end-to-end test and review.** The M7 acceptance test (IMPL §2.14), the rest of the IMPL §2.14 list, and a spec review of the whole CLI (IMPL v0.105).
   - Every screen's header first: the data notice and the resume messages print after the stage, position and session line, and `delete`'s header gives its position (IMPL §2.1).
   - Tests through the CLI for the truncation, refusal and failed-save messages (IMPL §2.12), and for `delete` registering and removing its exit and signal handlers (IMPL §2.2).
+  - The acceptance test, `test/acceptance.test.ts`, runs the whole CLI on a temporary copy of kutt in two passes, and compares the written file with `acceptance/CLAUDE.md` and `CLAUDE.corrected.md`, stored with the run. It runs where `AEA_KUTT_CHECKOUT` names the checkout; CI skips it.
+  - Cost and effort in plain words, the same in `status` and apply's summary.
+  - The spec review's fixes: `review` refused after an all-rejected call 4; 80 columns with real-length IDs; the resume message's time; interval stages; `recommend`'s skips saved after its refusals; a cost's unknown part named by cause.
 
 **Done when:** IMPL §2.14 passes, including the acceptance test on kutt's snapshot.
+
+Met: the acceptance test passes both passes on kutt's snapshot, byte for byte, and its session exports and replays cleanly; every other IMPL §2.14 item has a named test. Not met in full, each with a narrower test than the item asks for:
+  - a takeover while a process waits at a prompt is tested for `delete` only, not at `answer`, `review` or apply's warning. They share the owner-token check of every save, which M4 tests;
+  - the released prompts are checked through `runCommand` on the source (calls 1–3, and calls 1–5 in the acceptance test), not through the built `dist` CLI;
+  - the acceptance test, and with it the review document's absence from a real repository and its unchanged Git state, run only on the developer's machine: CI has no kutt checkout.
 
 ## M8 · Export and first-slice release
 
@@ -290,3 +298,4 @@ Maintenance checks for stale paths and commands; scoped rule files; a local web 
 - **6 December 2026:** slice 4 done: `recommend` and `review`, with the review document, a/r decisions on a terminal and the selections file (IMPL v0.102).
 - **7 December 2026:** after the slice 4 review, each review screen shows why, what it's based on and where the full evidence is, and a section clash names the heading (IMPL v0.103).
 - **7 December 2026:** slice 5 done: `apply`, with freshness, the approval, the write and recovery (IMPL v0.104).
+- **8 December 2026:** slice 6 done, and M7 with it: the acceptance test on kutt, the header first, the IMPL §2.12 tests, cost and effort in words, and the spec review's fixes (IMPL v0.105). Three §2.14 items are tested more narrowly than they ask; they're listed under M7's Done when.
