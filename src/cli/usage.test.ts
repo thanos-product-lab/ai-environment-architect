@@ -13,12 +13,36 @@ describe("costText", () => {
   });
 
   it("is a lower bound naming the calls that reported no usage", () => {
-    expect(
-      costText({ state: "unknown", knownPartsSum: 0.3, unknownCalls: 2, calls: 5 } as Cost),
-    ).toBe("at least $0.30 (2 calls reported no usage)");
-    expect(
-      costText({ state: "unknown", knownPartsSum: 0, unknownCalls: 1, calls: 1 } as Cost),
-    ).toBe("at least $0.00 (1 call reported no usage)");
+    const unknown = (noUsageCalls: number, unpricedCalls = 0, inProgressCalls = 0) =>
+      ({
+        state: "unknown",
+        knownPartsSum: 0.3,
+        unknownCalls: noUsageCalls + unpricedCalls + inProgressCalls,
+        calls: 5,
+        noUsageCalls,
+        unpricedCalls,
+        inProgressCalls,
+      }) as Cost;
+    expect(costText(unknown(2))).toBe("at least $0.30 (2 calls reported no usage)");
+    expect(costText(unknown(1))).toBe("at least $0.30 (1 call reported no usage)");
+  });
+
+  it("says why else a cost is unknown: no price, or a call still running", () => {
+    const of = (unpricedCalls: number, inProgressCalls: number) =>
+      ({
+        state: "unknown",
+        knownPartsSum: 0,
+        unknownCalls: unpricedCalls + inProgressCalls,
+        calls: 3,
+        noUsageCalls: 0,
+        unpricedCalls,
+        inProgressCalls,
+      }) as Cost;
+    expect(costText(of(3, 0))).toBe("at least $0.00 (3 calls with no price for the model)");
+    expect(costText(of(0, 1))).toBe("at least $0.00 (1 call still running)");
+    expect(costText(of(1, 1))).toBe(
+      "at least $0.00 (1 call with no price for the model; 1 call still running)",
+    );
   });
 });
 

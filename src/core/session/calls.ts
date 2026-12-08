@@ -239,6 +239,12 @@ export type SpentCost =
       readonly knownPartsSum: number;
       readonly unknownCalls: number;
       readonly calls: number;
+      /** Of `unknownCalls`: still `started`, with no response yet. */
+      readonly inProgressCalls: number;
+      /** Of `unknownCalls`: usage known, but no price for the model that was billed. */
+      readonly unpricedCalls: number;
+      /** Of `unknownCalls`: the rest, whose usage wasn't reported (or no response came). */
+      readonly noUsageCalls: number;
     };
 
 /**
@@ -248,15 +254,28 @@ export type SpentCost =
  */
 export function spentCost(records: readonly SessionRecord[]): SpentCost {
   let sum = 0;
-  let unknownCalls = 0;
+  let inProgressCalls = 0;
+  let unpricedCalls = 0;
+  let noUsageCalls = 0;
   const latest = calls(records);
   for (const call of latest) {
-    if (call.state !== "started" && call.cost.state === "known") sum += call.cost.value.amount;
-    else unknownCalls += 1;
+    if (call.state === "started") inProgressCalls += 1;
+    else if (call.cost.state === "known") sum += call.cost.value.amount;
+    else if (/^(no_price:|returned_model_unknown)/.test(call.cost.reason)) unpricedCalls += 1;
+    else noUsageCalls += 1;
   }
+  const unknownCalls = inProgressCalls + unpricedCalls + noUsageCalls;
   return unknownCalls === 0
     ? { state: "known", value: sum, calls: latest.length }
-    : { state: "unknown", knownPartsSum: sum, unknownCalls, calls: latest.length };
+    : {
+        state: "unknown",
+        knownPartsSum: sum,
+        unknownCalls,
+        calls: latest.length,
+        inProgressCalls,
+        unpricedCalls,
+        noUsageCalls,
+      };
 }
 
 function costOf(call: ModelCallRecord): number | undefined {

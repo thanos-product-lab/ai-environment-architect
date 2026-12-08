@@ -261,6 +261,27 @@ describe("the cost so far, for status (IMPL §2.2, §4.10)", () => {
       knownPartsSum: 0.25,
       unknownCalls: 1,
       calls: 2,
+      // An interrupted call got no response, so no usage was reported.
+      noUsageCalls: 1,
+      unpricedCalls: 0,
+      inProgressCalls: 0,
+    });
+  });
+
+  it("counts apart the calls with no price and those still running", () => {
+    const log = withConfig();
+    const unpriced = log.start(callDraft());
+    log.revise("model_call", unpriced.modelCallId, {
+      ...completedCall(),
+      cost: { state: "unknown", reason: "no_price:claude-missing" },
+    });
+    log.start(callDraft());
+    expect(spentCost(log.records)).toMatchObject({
+      state: "unknown",
+      unknownCalls: 2,
+      noUsageCalls: 0,
+      unpricedCalls: 1,
+      inProgressCalls: 1,
     });
   });
 

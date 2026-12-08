@@ -6,8 +6,13 @@ import type { activeEffort, spentCost } from "../core/session/calls.js";
 
 export function costText(cost: ReturnType<typeof spentCost>): string {
   if (cost.state === "known") return dollars(cost.value);
-  const n = cost.unknownCalls;
-  return `at least ${dollars(cost.knownPartsSum)} (${n} call${n === 1 ? "" : "s"} reported no usage)`;
+  const calls = (n: number) => `${n} call${n === 1 ? "" : "s"}`;
+  const why = [
+    cost.noUsageCalls > 0 ? `${calls(cost.noUsageCalls)} reported no usage` : "",
+    cost.unpricedCalls > 0 ? `${calls(cost.unpricedCalls)} with no price for the model` : "",
+    cost.inProgressCalls > 0 ? `${calls(cost.inProgressCalls)} still running` : "",
+  ].filter((part) => part !== "");
+  return `at least ${dollars(cost.knownPartsSum)} (${why.join("; ")})`;
 }
 
 export function effortText(effort: ReturnType<typeof activeEffort>["measured"]): string {
