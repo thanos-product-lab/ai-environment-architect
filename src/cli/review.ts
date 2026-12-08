@@ -44,6 +44,7 @@ import {
   readDestination,
   readSession,
   type Storage,
+  startText,
 } from "./sessions.js";
 import { Terminal } from "./terminal.js";
 
@@ -114,7 +115,7 @@ export async function review(
   try {
     refuseStage(opened.session.records, sessionId);
     const step = new ReviewStep(opened, storage, deps, await readDestination(opened));
-    deps.io.out(`${header("review", sessionId)}\n\n`);
+    deps.io.out(startText(deps, "review", sessionId));
     await step.writeDocument();
     if (fromFile?.read.ok === true) return await step.fromFile(fromFile.path, fromFile.read.file);
     return await step.onTerminal(new Terminal(opened, deps, prompter));

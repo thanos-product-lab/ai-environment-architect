@@ -415,6 +415,8 @@ describe("recovery of an interrupted apply (IMPL §2.11; DM §11.2)", () => {
     expect(run.out()).toContain(
       `The write didn't happen. To write it now: \`aea apply --approve ${hash}\``,
     );
+    // After the header, as every output starts with it (IMPL §2.1).
+    expect(run.out().split("\n")[0]).toBe(`APPLY · step 5 of 5 · session ${sessionIdOf(h)}`);
     expect(temporaryFiles(h)).toEqual([]);
     expect(attempts(h).at(-1)).toMatchObject({
       state: "failed",

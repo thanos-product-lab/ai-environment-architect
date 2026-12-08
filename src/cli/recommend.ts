@@ -32,11 +32,11 @@ import type { Prompter } from "./prompt.js";
 import {
   CLI,
   findSession,
-  header,
   type Opened,
   openForChange,
   openStorageFor,
   readDestination,
+  startText,
 } from "./sessions.js";
 
 // `recommend` (IMPL §2.7, §2.12): call 4, or the regeneration (call 5) of the correction that is
@@ -67,7 +67,7 @@ export async function recommend(
   const opened = await openForChange(storage, sessionId, deps, prompter);
   try {
     refuseStage(opened.session.records, sessionId);
-    deps.io.out(`${header("recommend", sessionId)}\n\n`);
+    deps.io.out(startText(deps, "recommend", sessionId));
     return await run(opened, deps);
   } finally {
     await opened.release();

@@ -70,6 +70,7 @@ import {
   directoryAt,
   findSession,
   header,
+  headerFirst,
   type Opened,
   openForChange,
   openStorageFor,
@@ -79,6 +80,8 @@ import {
   releasedOnExit,
   repositoryRoot,
   type Storage,
+  screenStart,
+  startText,
   takeLock,
 } from "./sessions.js";
 import { costText, effortText } from "./usage.js";
@@ -260,7 +263,9 @@ async function start(args: readonly string[], deps: CliDeps, prompter: Prompter)
   const storage = openStorageFor(deps);
   await refuseStorageInside(storage, root);
 
-  // The data notice, before anything is read (§2.3).
+  const sessionId = deps.ids.next("ses");
+
+  // The data notice, before anything is read (§2.3), under the header of the session to be.
   const notices = parseNotices(await storage.store.readNotices());
   if (needsNotice(notices, root, DATA_NOTICE_VERSION)) {
     if (!deps.io.isTTY)
@@ -268,6 +273,7 @@ async function start(args: readonly string[], deps: CliDeps, prompter: Prompter)
         "The data notice hasn't been confirmed for this repository. Run " +
           `\`${CLI} start ${root}\` in a terminal once to read and confirm it.`,
       );
+    headerFirst(deps, header("inspect", sessionId));
     deps.io.out(`Repository  ${root}\n\n${DATA_NOTICE}`);
     if ((await prompter.confirm("Continue?")) !== "yes") throw refused("Nothing was read or sent.");
     const confirmed = confirmNotice(notices, root, DATA_NOTICE_VERSION, deps.clock.now());
@@ -279,6 +285,7 @@ async function start(args: readonly string[], deps: CliDeps, prompter: Prompter)
     context: DEFAULT_CONTEXT_SETTINGS,
     tokens: DEFAULT_TOKEN_SETTINGS,
   };
+  headerFirst(deps, header("inspect", sessionId));
   deps.io.out("Listing files, hashing and selecting context…\n");
   const fs = await openRepositoryFs(root);
   const snapshot = await captureSnapshot(
@@ -296,7 +303,6 @@ async function start(args: readonly string[], deps: CliDeps, prompter: Prompter)
       s.file.session.repository.root === root && latestState(s.file.records).outcome === undefined,
   );
 
-  const sessionId = deps.ids.next("ses");
   const locked = await storage.store.lock(
     sessionId,
     { startedAt: deps.clock.now().toISOString(), productVersion: deps.productVersion },
@@ -348,8 +354,7 @@ async function start(args: readonly string[], deps: CliDeps, prompter: Prompter)
   }
 
   const lines = [
-    header("inspect", sessionId),
-    "",
+    ...screenStart(deps, "inspect", sessionId),
     `Repository  ${root}`,
     `Git         ${gitLine(snapshot)}`,
     `Model       ${model} · effort ${effort} · budget $${maxCostUsd.toFixed(2)} · ` +
@@ -495,7 +500,7 @@ async function continueSession(args: readonly string[], deps: CliDeps, prompter:
   try {
     const step = nextStep(opened.session.records);
     if (step !== "analysis")
-      deps.io.out(`${header(latestState(opened.session.records).stage, sessionId)}\n\n`);
+      deps.io.out(startText(deps, latestState(opened.session.records).stage, sessionId));
     switch (step) {
       case "analysis":
         return await analysis(opened, deps);
@@ -523,7 +528,7 @@ async function continueSession(args: readonly string[], deps: CliDeps, prompter:
 /** Analysis: `continue` at stage `inspect` (IMPL §2.4). Calls 1–3. */
 async function analysis(opened: Opened, deps: CliDeps): Promise<number> {
   const { session, root, sessionId } = opened;
-  deps.io.out(`${header("inspect", sessionId)}\n\n`);
+  deps.io.out(startText(deps, "inspect", sessionId));
   const key = apiKey(deps);
   const resume = analysisResume(session.records);
   if (resume.kind === "cannot_resume" || resume.kind === "retried")
@@ -696,10 +701,16 @@ async function deleteSession(args: readonly string[], deps: CliDeps, prompter: P
       `Deleting a session needs confirmation on a terminal. Nothing was deleted.\n` +
         `Run \`${CLI} delete ${sessionId}\` in a terminal.`,
     );
-  const locked = await takeLock(storage, sessionId, deps, prompter);
+  // The header gives the session's position; a session that fails the load checks can still be
+  // deleted, under a header without it.
+  const lead = await readSession(storage, sessionId).then(
+    (file) => `DELETE · ${header(latestState(file.records).stage, sessionId)}`,
+    () => `DELETE · session ${sessionId}`,
+  );
+  const locked = await takeLock(storage, sessionId, deps, prompter, lead);
   const release = releasedOnExit(locked, deps);
   try {
-    deps.io.out(`DELETE · session ${sessionId}\n\n`);
+    headerFirst(deps, lead);
     const answer = await prompter.confirm(
       `Delete session ${sessionId}, with the requests and responses kept with it?`,
     );

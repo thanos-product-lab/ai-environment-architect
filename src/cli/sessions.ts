@@ -51,6 +51,32 @@ export const STEP_NUMBER: Readonly<Record<Stage, number>> = {
 export const header = (stage: Stage, sessionId: string) =>
   `${stage.toUpperCase()} · step ${STEP_NUMBER[stage]} of 5 · session ${sessionId}`;
 
+// A message printed before a command's own screen, such as a takeover or a recovery, prints the
+// header first, so every output starts with it (IMPL §2.1); the screen then leaves out a header
+// already shown. Keyed by the run's output streams: one entry per command run.
+const shownFirst = new WeakMap<object, string>();
+
+/** Prints `line`, a header, before an early message, unless this run already printed it. */
+export function headerFirst(deps: Pick<CliDeps, "io">, line: string): void {
+  if (shownFirst.get(deps.io) === line) return;
+  shownFirst.set(deps.io, line);
+  deps.io.out(`${line}\n\n`);
+}
+
+/** A screen's opening lines: its header and a blank line, or none if they were just shown. */
+export function screenStart(deps: Pick<CliDeps, "io">, stage: Stage, sessionId: string): string[] {
+  const line = header(stage, sessionId);
+  if (shownFirst.get(deps.io) !== line) return [line, ""];
+  shownFirst.delete(deps.io);
+  return [];
+}
+
+/** {@link screenStart} as text to print: the header and a blank line, or nothing. */
+export const startText = (deps: Pick<CliDeps, "io">, stage: Stage, sessionId: string) =>
+  screenStart(deps, stage, sessionId)
+    .map((line) => `${line}\n`)
+    .join("");
+
 export interface Storage {
   readonly path: string;
   readonly store: NodeStorage;
@@ -177,6 +203,8 @@ export async function takeLock(
   sessionId: string,
   deps: CliDeps,
   prompter: Prompter,
+  /** The header to print before a takeover question, which is the run's first output. */
+  lead: string,
 ): Promise<LockedSession> {
   for (let attempt = 0; attempt < 2; attempt++) {
     const result = await storage.store.lock(sessionId, LOCK_INFO(deps));
@@ -195,6 +223,7 @@ export async function takeLock(
         `${staleText(sessionId, owner, result.staleBecause, deps)}\n` +
           `Run the command in a terminal to take it over, or remove ${lockPath} by hand.`,
       );
+    headerFirst(deps, lead);
     deps.io.out(`${staleText(sessionId, owner, result.staleBecause, deps)}\n\n`);
     const answer = await prompter.confirm(
       "Take over the session? Work the other process had in progress will be\n" +
@@ -275,7 +304,8 @@ export async function openForChange(
     throw error;
   });
 
-  const locked = await takeLock(storage, sessionId, deps, prompter);
+  const lead = header(latestState(before.records).stage, sessionId);
+  const locked = await takeLock(storage, sessionId, deps, prompter, lead);
   const release = releasedOnExit(locked, deps);
   try {
     const loaded = await openSession(locked);
@@ -289,7 +319,7 @@ export async function openForChange(
       { ...header, writtenBy: deps.productVersion },
       new SessionLog(deps, records),
     );
-    const recovered = await recover(session, sessionId, root, deps);
+    const recovered = await recover(session, sessionId, root, deps, lead);
     return { sessionId, session, locked, root, recovered, release };
   } catch (error) {
     await release();
@@ -302,16 +332,20 @@ async function recover(
   sessionId: string,
   root: string,
   deps: CliDeps,
+  lead: string,
 ): Promise<boolean> {
   let recovered = false;
   if (session.records.some((r) => r.type === "apply_attempt")) {
     const apply = await recoverInterruptedApply(session, await openDestination(root));
     for (const attempt of apply.attempts) {
       recovered = true;
+      headerFirst(deps, lead);
       deps.io.out(`${recoveredApply(attempt)}\n`);
     }
-    for (const name of apply.temporaryFilesLeft)
+    for (const name of apply.temporaryFilesLeft) {
+      headerFirst(deps, lead);
       deps.io.out(`A temporary file couldn't be removed: ${join(root, name)}. Delete it.\n`);
+    }
     // A succeeded attempt ends the session, also when the stop came between the two saves.
     if (appliedWithoutOutcome(session.records)) {
       await session.change((log) => completeIfApplied(log));
@@ -322,6 +356,7 @@ async function recover(
     await session.change((log) => recoverInterruptedWork(log));
     recovered = true;
     const state = latestState(session.records);
+    headerFirst(deps, header(state.stage, sessionId));
     deps.io.out(
       `Resuming ${sessionId} · stage: ${state.stage.toUpperCase()} · ` +
         `last active ${ago(lastActivity(session.records), deps)}\n\n` +

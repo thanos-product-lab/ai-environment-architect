@@ -21,10 +21,10 @@ import type { Prompter } from "./prompt.js";
 import {
   CLI,
   findSession,
-  header,
   type Opened,
   openForChange,
   openStorageFor,
+  screenStart,
 } from "./sessions.js";
 import { Terminal } from "./terminal.js";
 import { costText, effortText } from "./usage.js";
@@ -156,8 +156,7 @@ class ApplyStep {
       const paths = freshness.changedPaths;
       this.#deps.io.out(
         render([
-          header("apply", this.#opened.sessionId),
-          "",
+          ...screenStart(this.#deps, "apply", this.#opened.sessionId),
           "Some files changed since inspection. None of them support this proposal.",
           "",
           ...paths.map((p) => `  ${p}`),
@@ -248,8 +247,7 @@ class ApplyStep {
     const blockers = freshness.state === "blocked" ? freshness.blockers : [];
     this.#deps.io.out(
       render([
-        header("apply", this.#opened.sessionId),
-        "",
+        ...screenStart(this.#deps, "apply", this.#opened.sessionId),
         "Can't write: the repository changed in ways that affect this proposal.",
         "",
         ...blockers.flatMap((b) => wrap("  • ", blockerText(b))),

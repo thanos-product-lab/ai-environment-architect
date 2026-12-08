@@ -8,6 +8,7 @@ import {
   cliHarness,
   recorded,
 } from "../../test/support/cli.js";
+import { response } from "../../test/support/run-harness.js";
 import { loadReleasedPrompts } from "../adapters/prompts/released.js";
 import { openStorage } from "../adapters/storage/node-storage.js";
 import type { ModelRequest } from "../core/request.js";
@@ -713,5 +714,186 @@ describe("delete (IMPL §2.2)", () => {
   it("a session with no directory is exit 3", async () => {
     const h = setup({ tty: true });
     expect(await runCommand(["delete", "ses_missing"], h.deps)).toBe(3);
+  });
+});
+
+describe("every output starts with its header (IMPL §2.1)", () => {
+  const firstLine = (text: string) => text.split("\n")[0];
+  const count = (text: string, line: string) => text.split("\n").filter((l) => l === line).length;
+
+  it("start: the header comes before the data notice and the progress lines, once", async () => {
+    const h = setup({ tty: true });
+    const run = runCommand(["start", h.repo], h.deps);
+    await h.shown("Continue? [y/N]");
+    h.type("y");
+    expect(await run).toBe(0);
+    const line = `INSPECT · step 1 of 5 · session ${only(h)}`;
+    expect(firstLine(h.out())).toBe(line);
+    expect(h.out().indexOf("Before we start")).toBeGreaterThan(0);
+    expect(count(h.out(), line)).toBe(1);
+    // With the notice confirmed, before the progress lines.
+    const again = h.with({});
+    expect(await runCommand(["start", h.repo], again.deps)).toBe(0);
+    expect(firstLine(again.out())).toMatch(/^INSPECT · step 1 of 5 · session ses_/);
+    expect(again.out().indexOf("Listing files")).toBeGreaterThan(0);
+  });
+
+  it("a takeover and the resume message come after the header, which isn't repeated", async () => {
+    const h = await confirmed({ storage: { isRunning: (pid) => pid === 4242 } });
+    const other = await openStorage(h.storage, { pid: 9999, hostname: "devbox" }).lock(only(h), {
+      startedAt: "2026-11-01T10:15:00.000Z",
+      productVersion: "0.1.0",
+    });
+    if (other.state !== "acquired") throw new Error("expected the lock");
+    const loaded = await openSession(other.session);
+    if (!loaded.ok) throw new Error("expected the session to load");
+    const { records, ...header } = loaded.file;
+    await new HeldSession(other.session, header, new SessionLog(h.deps, records)).change((log) =>
+      moveTo(log, "inspect", "running"),
+    );
+
+    const tty = h.with({ tty: true, script: CALLS_1_TO_3 });
+    const run = runCommand(["continue"], tty.deps);
+    await tty.shown("Take over the session?");
+    tty.type("y");
+    expect(await run).toBe(0);
+    const line = `INSPECT · step 1 of 5 · session ${only(h)}`;
+    expect(firstLine(tty.out())).toBe(line);
+    expect(tty.out().indexOf("is locked by process 9999")).toBeGreaterThan(0);
+    expect(tty.out().indexOf("Resuming")).toBeGreaterThan(tty.out().indexOf("Take over"));
+    expect(count(tty.out(), line)).toBe(1);
+  });
+
+  it("delete's header gives the session's position, or only its ID if it can't be read", async () => {
+    const h = await confirmed();
+    const id = only(h);
+    const tty = h.with({ tty: true });
+    const run = runCommand(["delete", id], tty.deps);
+    await tty.shown("[y/N]");
+    expect(firstLine(tty.out())).toBe(`DELETE · INSPECT · step 1 of 5 · session ${id}`);
+    tty.type("n");
+    expect(await run).toBe(3);
+
+    writeFileSync(join(h.storage, "sessions", id, "session.json"), "{");
+    const broken = h.with({ tty: true });
+    const again = runCommand(["delete", id], broken.deps);
+    await broken.shown("[y/N]");
+    expect(firstLine(broken.out())).toBe(`DELETE · session ${id}`);
+    broken.type("n");
+    expect(await again).toBe(3);
+  });
+});
+
+describe("delete's exit and signal handlers (IMPL §2.2)", () => {
+  type Listener = (arg: unknown) => void;
+  function fakeProcess() {
+    const listeners = new Map<string, Set<Listener>>();
+    const killed: [number, string][] = [];
+    return {
+      killed,
+      registered: () => [...listeners].filter(([, set]) => set.size > 0).map(([event]) => event),
+      fire: (event: string, arg: unknown) => {
+        for (const listener of [...(listeners.get(event) ?? [])]) listener(arg);
+      },
+      signals: {
+        pid: 4321,
+        on(event: string, listener: Listener) {
+          listeners.set(event, (listeners.get(event) ?? new Set()).add(listener));
+        },
+        off(event: string, listener: Listener) {
+          listeners.get(event)?.delete(listener);
+        },
+        kill(pid: number, signal: string) {
+          killed.push([pid, signal]);
+        },
+      },
+    };
+  }
+
+  it("registers them while it holds the lock, and removes them when it ends", async () => {
+    const h = await confirmed();
+    const proc = fakeProcess();
+    const tty = h.with({ tty: true, signals: proc.signals });
+    const run = runCommand(["delete", only(h)], tty.deps);
+    await tty.shown("[y/N]");
+    expect(proc.registered().sort()).toEqual(["SIGINT", "SIGTERM", "exit"]);
+    tty.type("n");
+    expect(await run).toBe(3);
+    expect(proc.registered()).toEqual([]);
+    expect(existsSync(join(h.storage, "sessions", only(h), "session.lock"))).toBe(false);
+  });
+
+  it("on SIGINT at the prompt, removes the lock and raises the signal again", async () => {
+    const h = await confirmed();
+    const id = only(h);
+    const proc = fakeProcess();
+    const tty = h.with({ tty: true, signals: proc.signals });
+    const run = runCommand(["delete", id], tty.deps);
+    await tty.shown("[y/N]");
+    expect(existsSync(join(h.storage, "sessions", id, "session.lock"))).toBe(true);
+    proc.fire("SIGINT", "SIGINT");
+    expect(existsSync(join(h.storage, "sessions", id, "session.lock"))).toBe(false);
+    expect(proc.killed).toEqual([[4321, "SIGINT"]]);
+    expect(proc.registered()).toEqual([]);
+    // The real process would end here; the test answers the prompt to finish the run.
+    tty.type("n");
+    await run;
+    expect(sessionIds(h)).toEqual([id]);
+  });
+});
+
+describe("errors and limits (IMPL §2.12)", () => {
+  const withStop = (stopReason: string, refusalCategory?: string) => (request: ModelRequest) => {
+    const sent = response(request, "{}");
+    if (sent.kind !== "response" || sent.message === undefined) throw new Error("expected one");
+    return {
+      ...sent,
+      message: {
+        ...sent.message,
+        stopReason,
+        ...(refusalCategory === undefined ? {} : { refusalCategory }),
+      },
+    };
+  };
+
+  it("a response cut off at its limit: says nothing was used, names the limit, exit 1", async () => {
+    const h = await confirmed();
+    const run = h.with({ script: [withStop("max_tokens")] });
+    expect(await runCommand(["continue"], run.deps)).toBe(1);
+    const said = run.out() + run.err();
+    expect(said).toContain("reached its output limit, so nothing from it was used");
+    expect(said).toContain("reservedOutputTokens: 16000");
+    // Not retried automatically.
+    expect(run.sent).toHaveLength(1);
+  });
+
+  it("a declined request: says so with the category, after the one retry, exit 1", async () => {
+    const h = await confirmed();
+    const run = h.with({ script: [withStop("refusal", "cyber"), withStop("refusal", "cyber")] });
+    expect(await runCommand(["continue"], run.deps)).toBe(1);
+    const said = run.out() + run.err();
+    expect(said).toContain("The model declined the");
+    expect(said).toContain("cyber");
+    expect(run.sent).toHaveLength(2);
+  });
+
+  it("a change that can't be saved: says so and why, keeps the last save, exit 1", async () => {
+    const h = await confirmed();
+    const file = join(h.storage, "sessions", only(h), "session.json");
+    const before = readFileSync(file);
+    const full = h.with({
+      script: CALLS_1_TO_3,
+      storage: {
+        faultPoint: (point, path) => {
+          if (point === "written" && path.includes("session.json"))
+            throw Object.assign(new Error("no space left on device"), { code: "ENOSPC" });
+        },
+      },
+    });
+    expect(await runCommand(["continue"], full.deps)).toBe(1);
+    expect(full.err()).toContain("The last change wasn't saved: no space left on device.");
+    expect(full.err()).toContain("The session stays as it was last saved");
+    expect(full.err()).not.toContain("    at ");
+    expect(readFileSync(file)).toEqual(before);
   });
 });

@@ -7,6 +7,7 @@
 
 ### Changes from v0.104
 
+- **M7 slice 6, the header first (§2.1).** The data notice, a takeover's question and the recovery messages print after the stage, position and session line, which the command's screen then leaves out; `start` prints it before its progress lines, and `delete`'s header gives the session's position.
 - **M7 slice 6, cost and effort in words, by the developer's direction (§2.2, §2.9).** `status` and apply's DONE screen say cost as "$X", or "at least $X (N calls reported no usage)" when some is unknown; and effort as "under a minute" or "about N minutes", with "at least" for a lower bound, and "not measured (answered from files)" when a step came from a file.
 - **M7 slice 6, the acceptance test as built, by the developer's direction (§2.14).** Two passes: pass 1 from `start` to `applied`; pass 2 adds a correction after `review`, regenerates, and checks the first proposal's hash is refused. The written file is compared byte for byte with an expected file stored with the run, and the session's export must load in `live-rates` and replay cleanly in `live-replay`. The answer mapping gives an answer wider than its question's scope the question's scope.
 
@@ -1338,7 +1339,7 @@ All defaults are starting points. They are calibrated on the product-development
 
 - **One step per command.** Each command runs one step of the workflow on one session, saves it and exits. `continue` runs whichever step the session's stage needs next. There is no long-running interactive program, so quitting between steps never loses anything.
 - **Every interactive step also accepts a file.** A step that asks the developer something (answering questions, deciding on recommendations) asks on a terminal, or reads the same input from a file (§2.6, §2.7). Without a file and without a TTY, the command fails with a clear message and never guesses an answer.
-- **Always oriented.** Every command's output starts with the stage, its position in the workflow, and the session ID.
+- **Always oriented.** Every command's output starts with the stage, its position in the workflow, and the session ID. A message printed before the command's own screen (the data notice, a lock takeover, a recovery) comes after that line, and the screen then doesn't repeat it. `status` and `delete` prefix it with their name (`DELETE · INSPECT · step 1 of 5 · session …`); a session that fails its load checks can still be deleted, under `DELETE · session …`.
 - **Nothing is written to the repository without approval of the exact content.** Deciding on recommendations never writes. The only write is `apply`, given the exact content hash that `review` printed (§2.8). There is no `--yes` flag.
 - **Save and quit anywhere.** Every prompt accepts `q`. Progress up to the last completed action is kept, and the next command continues from that point.
 - **Readable without colour.** Status is always shown with a text label or symbol as well as colour. `NO_COLOR` and non-TTY output are respected.

@@ -32,6 +32,7 @@ import {
   openForChange,
   openStorageFor,
   readSession,
+  screenStart,
 } from "./sessions.js";
 import { Terminal } from "./terminal.js";
 
@@ -171,12 +172,12 @@ async function answerFromFile(
     recordFileInput(log, "clarify", at);
     moveOn(log);
   });
-  deps.io.out(render(fileReport(opened, plan)));
+  deps.io.out(render(fileReport(opened, plan, deps)));
   return EXIT.done;
 }
 
-function fileReport(opened: Opened, plan: AnswerPlan): string[] {
-  const lines = [`${header("clarify", opened.sessionId)}`, ""];
+function fileReport(opened: Opened, plan: AnswerPlan, deps: CliDeps): string[] {
+  const lines = screenStart(deps, "clarify", opened.sessionId);
   lines.push(
     `Recorded ${plan.answers.length} answer${plan.answers.length === 1 ? "" : "s"}` +
       (plan.correction === undefined ? "." : ", and the correction."),
@@ -220,7 +221,10 @@ async function answerOnTerminal(
     );
 
   terminal.out(
-    render([header("clarify", opened.sessionId), "", ...findingsOverview(session.records)]),
+    render([
+      ...screenStart(deps, "clarify", opened.sessionId),
+      ...findingsOverview(session.records),
+    ]),
   );
   const drafts = new Map<string, Draft>();
   for (const [i, question] of open.entries()) {
