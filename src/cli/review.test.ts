@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { type CliHarness, recommendations } from "../../test/support/cli.js";
@@ -135,6 +135,9 @@ describe("review on a terminal (IMPL §2.7)", () => {
     expect(document).toContain("No proposal yet: decide on the recommendations first");
     expect(document).toContain("## 1. add · policy · new section Testing · undecided");
     expect(document).not.toContain("## Diff");
+    // Only in the session directory, never in the repository (IMPL §2.8).
+    const inRepo = readdirSync(h.repo, { recursive: true }).map(String);
+    expect(inRepo.filter((p) => p.endsWith("review.md"))).toEqual([]);
     tty.type("q");
     expect(await run).toBe(3);
   });

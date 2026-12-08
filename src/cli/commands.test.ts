@@ -583,6 +583,17 @@ describe("the lock (IMPL §2.11)", () => {
     expect(existsSync(join(h.storage, "sessions", only(h), "session.lock"))).toBe(true);
   });
 
+  it("q at the takeover question keeps the lock and exits 3", async () => {
+    const h = await confirmed({ storage: { isRunning: (pid) => pid === 4242 } });
+    await heldBy(h, 9999);
+    const tty = h.with({ tty: true });
+    const run = runCommand(["continue"], tty.deps);
+    await tty.shown("Take over the session?");
+    tty.type("q");
+    expect(await run).toBe(3);
+    expect(existsSync(join(h.storage, "sessions", only(h), "session.lock"))).toBe(true);
+  });
+
   it("taking over a stale lock records the other process's work as interrupted", async () => {
     const h = await confirmed({ storage: { isRunning: (pid) => pid === 4242 } });
     // The other process was running a step when it died.
@@ -658,6 +669,16 @@ describe("delete (IMPL §2.2)", () => {
     expect(sessionIds(h)).toHaveLength(1);
   });
 
+  it("q at the confirmation deletes nothing, exit 3", async () => {
+    const h = await confirmed();
+    const tty = h.with({ tty: true });
+    const run = runCommand(["delete", only(h)], tty.deps);
+    await tty.shown("[y/N]");
+    tty.type("q");
+    expect(await run).toBe(3);
+    expect(sessionIds(h)).toHaveLength(1);
+  });
+
   it("on yes removes the whole session directory, even one that fails its load checks", async () => {
     const h = await confirmed();
     const id = only(h);
@@ -721,6 +742,14 @@ describe("delete (IMPL §2.2)", () => {
 describe("every output starts with its header (IMPL §2.1)", () => {
   const firstLine = (text: string) => text.split("\n")[0];
   const count = (text: string, line: string) => text.split("\n").filter((l) => l === line).length;
+
+  it("prints no colour codes, so nothing is told by colour alone (IMPL §2.1)", async () => {
+    const h = await confirmed({ script: CALLS_1_TO_3 });
+    const run = h.with({});
+    expect(await runCommand(["continue"], run.deps)).toBe(0);
+    expect(await runCommand(["status"], run.deps)).toBe(0);
+    expect(run.out() + run.err()).not.toContain(`${String.fromCharCode(27)}[`);
+  });
 
   it("start: the header comes before the data notice and the progress lines, once", async () => {
     const h = setup({ tty: true });
