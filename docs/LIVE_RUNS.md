@@ -489,6 +489,8 @@ Prompt items:
 
 Released for items 1 and 2: `analyse` 1.0.1 and `analyse_expansion` 1.0.1 (IMPL v0.106): statement tokens in the cited lines unless they are paths in the tree, a file named by citing it, and `replace` rather than `withdraw` in call 2. Items 3 and 4 wait for `recommend` and `regenerate_recommendations` 1.0.3. Since `validate/0.34.0` (IMPL v0.106) a `revise` may keep its block's tokens undeclared; until 1.0.3 is released those calls stay at 1.0.2.
 
+When reading round 2's rates: `REV-002` rejections may come from `analyse_expansion` 1.0.1's `replace` example, "a gap the new content fills". Call 2's input doesn't show which gaps code produced, and `REV-002` refuses to revise those. The new finding still stands.
+
 Caching, deferred past v0.1.0: analyse and expansion send mostly the same context: 79k and 91k input tokens in kutt, 131k and 141k in claude-code-action. But a cache covers a request's prefix in order, tools, then the system prompt, then the messages, and our requests send no tools, so that context comes after the two calls' different system prompts. Covering it means restructuring every prompt (IMPL §3.9). Estimates ran 1.6 to 2.1 times the actual cost.
 
 The `effort` comparison is deferred past v0.1.0 too; `medium` stays the default.
