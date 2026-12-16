@@ -32,8 +32,8 @@ export const RELEASED_PROMPTS: Readonly<Record<CallPurpose, string>> = {
   analyse: "1.0.1",
   analyse_expansion: "1.0.1",
   generate_questions: "1.0.0",
-  recommend: "1.0.2",
-  regenerate_recommendations: "1.0.2",
+  recommend: "1.0.3",
+  regenerate_recommendations: "1.0.3",
 };
 
 const COLLECTION_LIMITS: Readonly<Record<CallPurpose, Readonly<Record<string, number>>>> = {
