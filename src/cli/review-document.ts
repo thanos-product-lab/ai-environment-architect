@@ -1,5 +1,6 @@
 import { createTwoFilesPatch, structuredPatch } from "diff";
 import { currentState, type UnresolvedItem, unresolvedItems } from "../core/session/current.js";
+import { keptReferences, snapshotNames } from "../core/session/kept-references.js";
 import type { Revised } from "../core/session/log.js";
 import type { RecordOf, SessionRecord } from "../core/session/records.js";
 import { recommendationsInOrder } from "../core/session/selections-file.js";
@@ -96,8 +97,18 @@ function recommendation(
   lines.push(`**Rationale:** ${withLabels(r.rationale, input.records)}`, "", "**Support:**", "");
   for (const s of r.support) lines.push(...supportLines(s, input.records, state));
   lines.push("", "**References:**", "");
-  if (r.references.length === 0) lines.push("None.");
+  const kept =
+    r.target.kind === "block"
+      ? keptReferences(r, keptNames(input.records), labels.text(r.target.blockId))
+      : [];
+  if (r.references.length === 0 && kept.length === 0) lines.push("None.");
   for (const ref of r.references) lines.push(`- ${referenceLine(ref, input.records)}`);
+  // A revise's tokens kept from its block carry no reference (DM §9.1), so they are listed apart,
+  // found as apply finds them (IMPL §2.8).
+  if (kept.length > 0) {
+    if (r.references.length > 0) lines.push("");
+    lines.push("Kept from the existing block:", "", ...kept.map((d) => `- ${keptLine(d)}`));
+  }
   return lines;
 }
 
@@ -169,6 +180,19 @@ function supportLines(
     else lines.push(`  - No file matches \`${ev.pathGlob}\`.`);
   }
   return lines;
+}
+
+/** A kept token with its verification label (IMPL §2.7): it has no fact or decision to name. */
+function keptLine(d: { readonly kind: "path" | "command"; readonly match: string }): string {
+  return d.kind === "path"
+    ? `path \`${d.match}\`: exists`
+    : `command \`${d.match}\`: found, not run`;
+}
+
+/** The latest snapshot's names, as `review` proposes against it (IMPL §2.8). */
+function keptNames(records: readonly SessionRecord[]): ReadonlySet<string> {
+  const snapshot = records.filter((r): r is RecordOf<"snapshot"> => r.type === "snapshot").at(-1);
+  return snapshotNames(snapshot?.files ?? []);
 }
 
 function referenceLine(

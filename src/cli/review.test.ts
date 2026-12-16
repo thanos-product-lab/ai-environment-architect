@@ -1,5 +1,15 @@
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  cpSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { type CliHarness, recommendations } from "../../test/support/cli.js";
 import {
@@ -60,6 +70,51 @@ const longLines = (h: CliHarness, out: string) =>
     .filter((line) => line.length > 80 && !line.includes(h.storage) && !line.includes("sha256:"));
 
 const claudeMd = (h: CliHarness) => readFileSync(join(h.repo, "CLAUDE.md"), "utf8");
+
+describe("the review document's references (IMPL §2.8)", () => {
+  it("lists the paths and commands a revise keeps from its block, instead of None.", async () => {
+    // The end-to-end fixture with a third block holding a path and a command; the lines call 1
+    // quotes stay where they were.
+    const dir = mkdtempSync(join(tmpdir(), "aea-kept-"));
+    const repo = join(dir, "end-to-end");
+    cpSync(fileURLToPath(new URL("../../test/fixtures/repos/end-to-end/", import.meta.url)), repo, {
+      recursive: true,
+    });
+    appendFileSync(
+      join(repo, "CLAUDE.md"),
+      "- Sources live in `src/a.ts`; `npm test` runs them.\n",
+    );
+    try {
+      const h = await atRecommend(harnesses, { copyOf: repo });
+      const kept = {
+        key: "r7",
+        kind: "fact",
+        operation: "revise",
+        target: { kind: "block", block: "B-3" },
+        rationale: "The developer said the tests also run in CI.",
+        support: ["D-1"],
+        references: [],
+        scope: { kind: "repository" },
+        content: "- Sources live in `src/a.ts`; `npm test` runs them, in CI as well.",
+      };
+      const run = h.with({ script: [recommendations(["r1"], [kept])] });
+      if ((await runCommand(["recommend"], run.deps)) !== 0) throw new Error(run.err());
+      const { code } = await review(h, [[DECIDE, "q"]]);
+      expect(code).not.toBe(2);
+      const document = documentOf(h);
+      const section = document.slice(document.indexOf("## 2. revise"));
+      expect(section).toContain(
+        "**References:**\n\nKept from the existing block:\n\n- path `src/a.ts`: exists\n- command `npm test`: found, not run\n",
+      );
+      expect(section.slice(0, section.indexOf("## Held back"))).not.toContain("None.");
+      // An add with no references still says None.
+      const first = document.slice(document.indexOf("## 1. add"), document.indexOf("## 2. revise"));
+      expect(first).toContain("**References:**\n\nNone.");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
 
 describe("review on a terminal (IMPL §2.7)", () => {
   it("asks a or r for each in turn, then proposes the file and prints its hash and the apply line", async () => {

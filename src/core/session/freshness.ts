@@ -3,8 +3,8 @@ import type { Hash } from "../hash.js";
 import { comparePaths, normalisePath } from "../paths.js";
 import { DESTINATION_PATH, type Snapshot, type SnapshotFile } from "../snapshot/snapshot.js";
 import { globMatches } from "../validation/coverage.js";
-import { detectReferences } from "../validation/references.js";
 import { anchorablePaths } from "../validation/support.js";
+import { keptReferences, snapshotNames } from "./kept-references.js";
 import { isFailed, lineageOf, type Revised } from "./log.js";
 import type { RecordOf, SessionRecord } from "./records.js";
 
@@ -138,32 +138,17 @@ export function checkFreshness(
   return { state: "blocked", blockers: sortBlockers(blockers), changedPaths };
 }
 
-/** The snapshot's entries and the directories that hold them, as validation detected with. */
-function snapshotNames(files: readonly SnapshotFile[]): ReadonlySet<string> {
-  const names = new Set<string>();
-  for (const { path } of files) {
-    const segments = path.split("/");
-    for (let end = 1; end <= segments.length; end++) names.add(segments.slice(0, end).join("/"));
-  }
-  return names;
-}
-
 /**
- * A revision's path references, then, for a `revise`, the paths its content holds undeclared:
- * validation let them stay undeclared only because the target block holds them (IMPL §3.3.5,
- * `validate/0.34.0`), so they must still exist (DM §11.1). Each value once, in that order.
+ * A revision's path references, then the paths a `revise` kept undeclared from its block: they
+ * must still exist too (DM §11.1). Each value once, in that order.
  */
 function pathValues(
   revision: Revised<"recommendation_revision">,
   names: ReadonlySet<string>,
 ): string[] {
   const values = revision.references.filter((r) => r.kind === "path").map((r) => r.value);
-  if (revision.operation === "revise" && revision.content !== undefined) {
-    const declared = new Set(revision.references.map((r) => r.value));
-    for (const d of detectReferences(revision.content, { names }).references)
-      if (d.kind === "path" && !declared.has(d.match) && !values.includes(d.match))
-        values.push(d.match);
-  }
+  for (const d of keptReferences(revision, names))
+    if (d.kind === "path" && !values.includes(d.match)) values.push(d.match);
   return values;
 }
 
