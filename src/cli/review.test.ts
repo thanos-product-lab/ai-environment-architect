@@ -226,7 +226,8 @@ describe("review on a terminal (IMPL §2.7)", () => {
     );
   });
 
-  it("notes an addition whose anchor is removed, and a section left with only its heading", async () => {
+  // Each of the two cases builds a whole session, so they are two tests, each within the timeout.
+  it("notes an addition whose anchor is removed", async () => {
     const h = await atReview(["r3", "r4"]);
     const { code, tty } = await review(h, [
       [DECIDE, "a"],
@@ -239,7 +240,9 @@ describe("review on a terminal (IMPL §2.7)", () => {
         "text goes where that block was.",
     );
     expect(documentOf(h)).toContain("which recommendation 1 removes");
+  });
 
+  it("notes a section left with only its heading", async () => {
     const other = await atReview(["r1", "r3"]);
     const second = await review(other, [
       [DECIDE, "r"],
