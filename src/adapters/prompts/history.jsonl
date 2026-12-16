@@ -7,3 +7,5 @@
 {"call":"regenerate_recommendations","version":"1.0.1","template":"sha256:f668f76da09808dd583618b17bfa8458193b74f7c46af4cbeac79ddb8d54ed70","rendered":"sha256:c5b971d2c84fdc8a7f51feac0549341ff472c829846f38e6fa65486703acd1d6"}
 {"call":"recommend","version":"1.0.2","template":"sha256:5c27ad42de7b8ea432bcf2b0e3830c930f0e77bec2ea02ccac0e6fb7d5a0a8c4","rendered":"sha256:5fc81fa95602188a5dc9ed679190419ff8f9de16113848434bde6a8af01d54a5"}
 {"call":"regenerate_recommendations","version":"1.0.2","template":"sha256:7fa1b223da4b7b3f6d21b0592ed976a4bd840cd2230f2e60bf6ae27e6d488830","rendered":"sha256:bc5075055757a25e7f8d533bbe8194648a390ceecdcd8eaa5ce3bd4a87b79687"}
+{"call":"analyse","version":"1.0.1","template":"sha256:23240a90eecc5c583fbe79144dfb2670943a32a80f0dee3b61bdbf21b866bd4c","rendered":"sha256:ca4a1e15a9d35e931fffd64d53ca7420de389e4f1079c992d497ed6847c84ae6"}
+{"call":"analyse_expansion","version":"1.0.1","template":"sha256:b72cab43991c413ddc5aaaaf46c5352f9f38a30c58d512ea80e5e7df62ee4c4c","rendered":"sha256:f603b2bdd6ab78ad454507ac4ade32e1c7806aa8caee20fb70aadf8d33960885"}

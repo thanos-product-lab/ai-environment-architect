@@ -9,6 +9,7 @@
 
 - **`answer --template` checks the stage (§2.6).** It is refused, exit 3, before analysis and for a finished session, and prints no file. `review --template` already checked its stage. Noted in the M7 spec review.
 - **Prompt caching and the `effort` comparison deferred past v0.1.0, by the developer's direction (§1.2, §3.9).** Caching can't cover the context calls 1 and 2 share: a cache covers a request's prefix in order, tools, then the system prompt, then the messages, and our requests send no tools, so the shared context comes after each call's own system prompt. Covering it means restructuring every prompt. Comparing `effort` settings needs further paid live runs; `medium` stays the default. Neither is part of calibration round 2.
+- **Prompts `analyse` 1.0.1 and `analyse_expansion` 1.0.1, calibration round 2, by the developer's direction (§3.7).** Every inline code token in a statement is in the lines cited for it, unless it is a path in the tree, and a statement about a file cites that file after round 1, `SUP-001` rejected 29 of the 124 items proposed in calls 1–2. `analyse_expansion` 1.0.1 also asks for `replace`, not `withdraw`, when a new finding takes a record's place, so `REV-001` keeps the record if the finding fails (ofetch `ses_dd088742`, `F-21`). The validator, schemas and detector don't change. `recommend` and `regenerate_recommendations` wait for the decision on tokens a `revise` keeps from its block (§3.9).
 
 ### Changes from v0.104
 

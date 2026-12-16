@@ -29,8 +29,8 @@ import type { PromptSet } from "./prompts.js";
 
 /** The prompt version each call is sent with: `prompts/<call>/<version>.md`. */
 export const RELEASED_PROMPTS: Readonly<Record<CallPurpose, string>> = {
-  analyse: "1.0.0",
-  analyse_expansion: "1.0.0",
+  analyse: "1.0.1",
+  analyse_expansion: "1.0.1",
   generate_questions: "1.0.0",
   recommend: "1.0.2",
   regenerate_recommendations: "1.0.2",

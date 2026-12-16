@@ -68,7 +68,7 @@ Calibration candidates, to weigh once all three development repositories have ru
 
 ## Prompt versions for the next runs
 
-`recommend` 1.0.1 adds one thing to 1.0.0: a command reference may name a `D` alias when that decision's statement contains the command in inline code (`REF-003`, IMPL v0.70). `recommend` 1.0.2 adds to 1.0.1 that the command must be in the decision's statement, not its exceptions; 1.0.1 was released but never sent. `regenerate_recommendations` 1.0.1 adds the same route to 1.0.0, worded as in `recommend` 1.0.2. The analyse and question prompts stay at 1.0.0. The ofetch run above used `recommend` 1.0.0 and `regenerate_recommendations` 1.0.0; the kutt and claude-code-action runs use `recommend` 1.0.2 and `regenerate_recommendations` 1.0.1, so their recommendation rates aren't directly comparable with ofetch's on that point.
+`recommend` 1.0.1 adds one thing to 1.0.0: a command reference may name a `D` alias when that decision's statement contains the command in inline code (`REF-003`, IMPL v0.70). `recommend` 1.0.2 adds to 1.0.1 that the command must be in the decision's statement, not its exceptions; 1.0.1 was released but never sent. `regenerate_recommendations` 1.0.1 adds the same route to 1.0.0, worded as in `recommend` 1.0.2. Those runs used the analyse and question prompts at 1.0.0. The ofetch run above used `recommend` 1.0.0 and `regenerate_recommendations` 1.0.0; the kutt and claude-code-action runs use `recommend` 1.0.2 and `regenerate_recommendations` 1.0.1, so their recommendation rates aren't directly comparable with ofetch's on that point.
 
 Caveat for those runs:
 
@@ -486,6 +486,8 @@ Prompt items:
 2. **`replace` rather than `withdraw`.** Use `replace` when a new finding takes a withdrawn record's place, so `REV-001` keeps the original if the new one fails. This affects ofetch `F-21` (the `.editorconfig` gap was lost while `f1` failed) and kutt.
 3. **Prefer `revise`.** When new guidance elaborates or corrects an existing block, revise it rather than add a new paragraph. In claude-code-action, all five accepted recommendations were additions, and `r2` added the egress rules after B-31 though its rationale names B-28.
 4. **Cite the script fact for a command.** A command's reference names the known fact for that script, not a finding that mentions it. kutt `r1` cited `F-10` for `npm start` instead of `F-2`.
+
+Released for items 1 and 2: `analyse` 1.0.1 and `analyse_expansion` 1.0.1 (IMPL v0.106): statement tokens in the cited lines unless they are paths in the tree, a file named by citing it, and `replace` rather than `withdraw` in call 2. Items 3 and 4 wait for `recommend` and `regenerate_recommendations` 1.0.3, held until a `revise` may keep its block's tokens (IMPL §3.9); until then those calls stay at 1.0.2.
 
 Caching, deferred past v0.1.0: analyse and expansion send mostly the same context: 79k and 91k input tokens in kutt, 131k and 141k in claude-code-action. But a cache covers a request's prefix in order, tools, then the system prompt, then the messages, and our requests send no tools, so that context comes after the two calls' different system prompts. Covering it means restructuring every prompt (IMPL §3.9). Estimates ran 1.6 to 2.1 times the actual cost.
 
