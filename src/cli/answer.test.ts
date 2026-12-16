@@ -304,6 +304,33 @@ describe("answer on a terminal (IMPL §2.6)", () => {
     expect(await runCommand(["answer"], tty.deps)).toBe(3);
     expect(tty.err()).toContain("aea continue");
   });
+
+  it("--template is refused at stage inspect and for a finished session, exit 3, printing no file", async () => {
+    const early = await started();
+    harnesses.push(early);
+    const before = session(early).records.length;
+    expect(await runCommand(["answer", "--template"], early.deps)).toBe(3);
+    expect(early.err()).toContain("aea continue");
+    // One message to standard error, with no header (IMPL §2.1).
+    expect(early.err().trim().split("\n")).toHaveLength(1);
+    expect(early.out()).toBe("");
+    expect(session(early).records).toHaveLength(before);
+
+    const done = await atClarify();
+    await edit(done, (log) =>
+      log.revise("session_state", "session_state", {
+        stage: "complete",
+        status: "completed",
+        outcome: "no_change",
+      }),
+    );
+    const after = session(done).records.length;
+    expect(await runCommand(["answer", "--template"], done.deps)).toBe(3);
+    expect(done.err()).toContain("is finished");
+    expect(done.err().trim().split("\n")).toHaveLength(1);
+    expect(done.out()).toBe("");
+    expect(session(done).records).toHaveLength(after);
+  });
 });
 
 describe("answer from a file (IMPL §2.6)", () => {

@@ -85,6 +85,7 @@ export async function answer(
 
   if (values.template === true) {
     const file = await readSession(storage, sessionId);
+    refuseStage(file.records, sessionId);
     deps.io.out(serialiseAnswers(answersTemplate(sessionId, file.records)));
     return EXIT.done;
   }
@@ -105,7 +106,7 @@ export async function answer(
 
   const opened = await openForChange(storage, sessionId, deps, prompter);
   try {
-    refuseStage(opened);
+    refuseStage(opened.session.records, opened.sessionId);
     if (fromFile?.ok === true)
       return await answerFromFile(opened, fromFile.file, values.answers as string, deps);
     return await answerOnTerminal(opened, deps, prompter, values.correct);
@@ -122,10 +123,10 @@ function problemsText(path: string, problems: readonly string[]): string {
 }
 
 /** `answer` needs analysis to have run, and no outcome (IMPL §2.6). */
-function refuseStage(opened: Opened): void {
-  const state = latestState(opened.session.records);
+function refuseStage(records: readonly SessionRecord[], sessionId: string): void {
+  const state = latestState(records);
   if (state.outcome !== undefined)
-    throw refused(`Session ${opened.sessionId} is finished (outcome ${state.outcome}).`);
+    throw refused(`Session ${sessionId} is finished (outcome ${state.outcome}).`);
   if (state.stage === "inspect")
     throw refused(`The session hasn't been analysed yet. Run \`${CLI} continue\` first.`);
 }

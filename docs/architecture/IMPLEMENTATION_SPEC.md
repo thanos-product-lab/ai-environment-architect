@@ -1,9 +1,13 @@
 # Implementation Specification
 
 **AI Environment Architect · AI Product Studio**  
-**Date:** 8 December 2026  
-**Version:** 0.105  
+**Date:** 16 December 2026  
+**Version:** 0.106  
 **Status:** Proposed specification. Sections 1–4 are proposed.
+
+### Changes from v0.105
+
+- **`answer --template` checks the stage (§2.6).** It is refused, exit 3, before analysis and for a finished session, and prints no file. `review --template` already checked its stage. Noted in the M7 spec review.
 
 ### Changes from v0.104
 
@@ -1549,7 +1553,7 @@ Summary, before anything is saved
 
 **Corrections.** `answer --correct <question>` changes an earlier answer: `<question>` is the question's ID, or its number in the order the questions were asked. On a terminal it shows the question and the current decision, then asks as above, with the current decision's scope as the default, and shows a one-entry summary before saving. From a file, the correction is the file's `correction` (below). The question must have a current decision. A correction is recorded through `correctDecision`, as a superseding decision, and moves the session to stage `recommend` (`ready`) unless it is there already. Once call 4 has completed, `recommend` runs the regeneration it makes due (§2.7, §3.3.6); `status` names `aea recommend` as the next command. While a correction is due, another is refused (exit 3).
 
-**From a file.** `answer --answers <file>` reads the answers format, which was the live-run format and is now public. `answer --template` prints a file with every open question and an empty answer, takes no lock and records nothing.
+**From a file.** `answer --answers <file>` reads the answers format, which was the live-run format and is now public. `answer --template` prints a file with every open question and an empty answer, takes no lock and records nothing. It is refused, exit 3, before analysis and for a finished session, and prints no file.
 
 ```json
 {
