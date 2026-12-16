@@ -107,13 +107,21 @@ function finding(f: Fixture, paths: readonly string[], scope: Scope = { kind: "r
   }).findingId;
 }
 
-function recommendation(f: Fixture, support: Support, references: Reference[] = []) {
+function recommendation(
+  f: Fixture,
+  support: Support,
+  references: Reference[] = [],
+  shape: { operation: "add" | "revise"; content: string } = { operation: "add", content: "Text." },
+) {
   return f.log.start({
     type: "recommendation_revision",
     kind: "fact",
-    operation: "add",
-    target: { kind: "newSection", heading: "New" },
-    content: "Text.",
+    operation: shape.operation,
+    target:
+      shape.operation === "add"
+        ? { kind: "newSection", heading: "New" }
+        : { kind: "block", blockId: "paragraph-1", blockHash: DEST },
+    content: shape.content,
     rationale: "Helps.",
     support,
     references,
@@ -367,6 +375,64 @@ describe("tiered freshness (DM §11.1)", () => {
         state: "blocked",
         blockers: [{ rule: "missing_reference", value: "src/lib/util.ts", revisionId: r }],
         changedPaths: [],
+      });
+    });
+
+    it("a path a revise kept undeclared from its block is gone (validate/0.34.0)", () => {
+      const f = fixture([...BASE, file("src/lib/util.ts")]);
+      const id = finding(f, ["docs/guide.md"], { kind: "paths", paths: ["docs"] });
+      const r = recommendation(f, [{ kind: "finding", findingId: id }], [], {
+        operation: "revise",
+        content: "Helpers live in `src/lib/util.ts`, and `docs` explains them.",
+      });
+      expect(check(f, [r], rescan([...BASE, file("src/lib/util.ts")]))).toEqual({ state: "fresh" });
+      expect(check(f, [r], rescan(BASE))).toEqual({
+        state: "blocked",
+        blockers: [{ rule: "missing_reference", value: "src/lib/util.ts", revisionId: r }],
+        changedPaths: [],
+      });
+    });
+
+    it("a kept folder found only through the snapshot's names is gone", () => {
+      const f = fixture();
+      const id = finding(f, ["src/api/client.ts"], { kind: "paths", paths: ["src/api"] });
+      const r = recommendation(f, [{ kind: "finding", findingId: id }], [], {
+        operation: "revise",
+        content: "Guides live in `docs`.",
+      });
+      expect(check(f, [r], rescan(without(BASE, "docs/guide.md")))).toMatchObject({
+        state: "blocked",
+        blockers: [{ rule: "missing_reference", value: "docs", revisionId: r }],
+      });
+    });
+
+    it("a kept path a revise also declares is named once", () => {
+      const f = fixture([...BASE, file("src/lib/util.ts")]);
+      const id = finding(f, ["docs/guide.md"], { kind: "paths", paths: ["docs"] });
+      const r = recommendation(
+        f,
+        [{ kind: "finding", findingId: id }],
+        [pathRef(id, "src/lib/util.ts")],
+        {
+          operation: "revise",
+          content: "Helpers live in `src/lib/util.ts`.",
+        },
+      );
+      expect(check(f, [r], rescan(BASE))).toMatchObject({
+        blockers: [{ rule: "missing_reference", value: "src/lib/util.ts", revisionId: r }],
+      });
+    });
+
+    it("an add's content is read only through its references", () => {
+      const f = fixture([...BASE, file("src/lib/util.ts")]);
+      const id = finding(f, ["docs/guide.md"], { kind: "paths", paths: ["docs"] });
+      const r = recommendation(f, [{ kind: "finding", findingId: id }], [], {
+        operation: "add",
+        content: "Helpers live in `src/lib/util.ts`.",
+      });
+      expect(check(f, [r], rescan(BASE))).toEqual({
+        state: "warn",
+        changedPaths: ["src/lib/util.ts"],
       });
     });
 

@@ -1,0 +1,84 @@
+{
+  "description": "Context: as for the REF-002 case. A revise action on R-4 that still keeps `pnpm install` from B-4 undeclared, citing only D-5, and an addition that revises B-5 keeping `pnpm lint` the same way: both accepted.",
+  "section": "IMPL §3.3.6 (keep, revise), §3.3.5 step 7 (tokens a revise keeps, validate/0.34.0)",
+  "context": "context-kept-tokens.json",
+  "nearMissOf": "ref002-keep-kept-path-not-listed.json",
+  "response": {
+    "actions": [
+      {
+        "target": "R-1",
+        "action": "drop",
+        "reason": "Its support changed."
+      },
+      {
+        "target": "R-2",
+        "action": "drop",
+        "reason": "Its support changed."
+      },
+      {
+        "target": "R-3",
+        "action": "drop",
+        "reason": "Its support changed."
+      },
+      {
+        "target": "R-4",
+        "action": "revise",
+        "reason": "Say drafts are linted too.",
+        "revision": {
+          "kind": "fact",
+          "operation": "revise",
+          "target": {
+            "kind": "block",
+            "block": "B-4"
+          },
+          "content": "- Install with `pnpm install`; lint runs on every branch, draft branches too.",
+          "rationale": "The developer decided lint runs on every branch.",
+          "support": [
+            "D-5"
+          ],
+          "references": [],
+          "scope": {
+            "kind": "repository"
+          }
+        }
+      }
+    ],
+    "additions": [
+      {
+        "key": "r1",
+        "kind": "fact",
+        "operation": "revise",
+        "target": {
+          "kind": "block",
+          "block": "B-5"
+        },
+        "content": "- `pnpm lint` runs on every branch, drafts included.",
+        "rationale": "The developer decided lint runs on every branch.",
+        "support": [
+          "D-5"
+        ],
+        "references": [],
+        "scope": {
+          "kind": "repository"
+        }
+      }
+    ],
+    "heldBack": []
+  },
+  "expect": {
+    "status": "validated",
+    "events": [],
+    "accepted": {
+      "actions": [
+        "actions/0",
+        "actions/1",
+        "actions/2",
+        "actions/3"
+      ],
+      "additions": [
+        "r1"
+      ],
+      "heldBack": []
+    }
+  }
+}

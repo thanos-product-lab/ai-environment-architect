@@ -653,48 +653,97 @@ describe("recommend validation (IMPL §3.3.5)", () => {
     const withRefs = (content: string, references: Rec[], support = ["F-1", "F-6"]) =>
       base({ content, references, support });
 
-    describe("a revise that keeps its block's tokens and cites only a decision (calibration round 2)", () => {
+    describe("tokens a revise keeps from its block (validate/0.34.0)", () => {
       const EGRESS = ".github/egress-firewall.yaml";
+      const GONE = "docs/old-egress.md";
+      const KEPT = `Egress rules live in \`${EGRESS}\`, with \`mode: enforce\`; \`pnpm lint\` checks them`;
       const egress = context(
         presentDestination(
           [
             "# Project", // B-1
             "",
-            `Egress rules live in \`${EGRESS}\`, with \`mode: enforce\`.`, // B-2
+            `${KEPT}, as \`${GONE}\` described.`, // B-2
             "",
           ].join("\n"),
         ),
         [...PATHS, EGRESS],
       );
-      const revise = (references: Rec[]) =>
+      const revise = (content: string, references: Rec[] = []) =>
         base({
           operation: "revise",
           target: { kind: "block", block: "B-2" },
-          content: `Egress rules live in \`${EGRESS}\`, with \`mode: enforce\`, and self-hosted runners use them too.`,
+          content,
           support: ["D-7"],
           references,
         });
+      const elaborated = `${KEPT}, and self-hosted runners use them too.`;
 
-      // Today the block's own text counts for nothing: the kept path must be declared with a
-      // finding, which a decision can't replace (REF-004), and undeclared it fails REF-001.
-      it("is rejected today, with the path undeclared (REF-001) or supported by the decision (REF-004)", () => {
-        expect(one(revise([]), egress)).toEqual(["r1:REF-001"]);
-        expect(one(revise([path(EGRESS, "D-7")]), egress)).toEqual(["r1:REF-004"]);
+      it("accepts a revise that keeps its block's path, identifier and command undeclared, citing only a decision", () => {
+        expect(one(revise(elaborated), egress)).toEqual([]);
       });
 
-      it("near miss: accepted once a finding holds the path and the identifier", () => {
-        const rec = { ...revise([path(EGRESS, "F-18")]), support: ["F-18", "D-7"] };
+      it("checks a kept token the model declares as any reference (REF-004)", () => {
+        expect(one(revise(elaborated, [path(EGRESS, "D-7")]), egress)).toEqual(["r1:REF-004"]);
+      });
+
+      it("near miss: a declared kept path is accepted with a finding that holds it", () => {
+        const rec = { ...revise(elaborated, [path(EGRESS, "F-18")]), support: ["F-18", "D-7"] };
         expect(one(rec, egress)).toEqual([]);
       });
 
-      it("and the kept identifier alone is rejected by REF-005", () => {
-        const rec = base({
-          operation: "revise",
-          target: { kind: "block", block: "B-2" },
-          content: "Egress rules use `mode: enforce`, and self-hosted runners use them too.",
-          support: ["D-7"],
-        });
-        expect(one(rec, egress)).toEqual(["r1:REF-005"]);
+      it("rejects a token the target block doesn't hold (REF-001, REF-005)", () => {
+        expect(one(revise(`${KEPT}, and \`src/a.ts\` reads them.`), egress)).toEqual([
+          "r1:REF-001",
+        ]);
+        expect(one(revise(`${KEPT}, or \`mode: audit\` on forks.`), egress)).toEqual([
+          "r1:REF-005",
+        ]);
+      });
+
+      it("gives an add after the block no exemption (REF-001)", () => {
+        const rec = {
+          ...revise(elaborated),
+          operation: "add",
+          target: { kind: "after", block: "B-2" },
+        };
+        expect(one(rec, egress)).toEqual(["r1:REF-001"]);
+      });
+
+      it("keeps a command undeclared without a reference, unchecked by REF-003", () => {
+        const outcome = run([revise(elaborated)], {}, egress);
+        expect(events(outcome)).toEqual([]);
+        expect(accepted(outcome)[0]?.value.resolvedReferences).toEqual([]);
+      });
+
+      it("near miss: part of a block's token isn't kept (REF-005, REF-001)", () => {
+        expect(one(revise("Egress rules set `mode` too."), egress)).toEqual(["r1:REF-005"]);
+        expect(one(revise("Egress rules live under `.github`."), egress)).toEqual(["r1:REF-001"]);
+        const e2e = context(
+          presentDestination(
+            ["# Project", "", "End-to-end tests run with `pnpm test:e2e`.", ""].join("\n"),
+          ),
+        );
+        expect(one(revise("End-to-end tests run with `pnpm test`.", []), e2e)).toEqual([
+          "r1:REF-001",
+        ]);
+      });
+
+      it("still applies REC-004 to a revise supported by existing guidance alone", () => {
+        expect(one({ ...revise(elaborated), support: ["F-3"] }, egress)).toEqual(["r1:REC-004"]);
+      });
+
+      it("rejects a kept path the secret scan withheld (REF-002)", () => {
+        const withheld = context(
+          presentDestination(["# Project", "", `Keys live in \`${WITHHELD}\`.`, ""].join("\n")),
+        );
+        const rec = revise(`Keys live in \`${WITHHELD}\`, outside the egress rules.`);
+        expect(one(rec, withheld)).toEqual(["r1:REF-002"]);
+      });
+
+      it("rejects a kept path the snapshot doesn't list (REF-002)", () => {
+        expect(one(revise(`Egress rules were described in \`${GONE}\`.`), egress)).toEqual([
+          "r1:REF-002",
+        ]);
       });
     });
 

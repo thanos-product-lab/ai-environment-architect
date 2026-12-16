@@ -1,8 +1,8 @@
 # Domain Model
 
 **AI Environment Architect · AI Product Studio**  
-**Date:** 6 December 2026  
-**Version:** 0.41 — consolidated specification  
+**Date:** 16 December 2026  
+**Version:** 0.42 — consolidated specification  
 **Status:** Proposed specification for the first implementation slice. Not implemented code.
 
 **Supersedes:** the earlier Data Model and Review Decisions v0.1 and Domain Model v0.2 design drafts, which are not kept in this repository. This is the single authoritative domain model.
@@ -10,6 +10,10 @@
 **Authorities:** [Product Thesis](../product/PRODUCT_THESIS.md) v0.1, [Product Evaluation Requirements](../product/EVALUATION_REQUIREMENTS.md) (5 October 2026), [ADR 0001: Standalone TypeScript CLI](../decisions/0001-standalone-typescript-cli.md) (5 October 2026). The evaluation requirements are a product-facing document outside the frozen evaluation materials; their export requirements are adopted directly in §14.
 
 **Companion:** [Implementation Specification](IMPLEMENTATION_SPEC.md).
+
+### Changes from v0.41
+
+- **Tokens a `revise` keeps (§9.1, §11.1).** In a `revise`, a path, command or identifier the target block's own text holds as a token may stay undeclared, and then carries no reference in v0.1.0. A kept path must still exist in the snapshot, and apply's freshness check finds the kept paths again in the content, so a kept path that no longer exists still blocks ([`IMPLEMENTATION_SPEC.md`](IMPLEMENTATION_SPEC.md) §3.3.5, v0.106).
 
 ### Changes from v0.40
 
@@ -535,7 +539,7 @@ Deterministic validation runs on every revision:
 
 - every path reference exists in the snapshot;
 - every command reference resolves to a manifest script or a documented command in evidence;
-- every reference value actually appears in `content`, and no path- or command-like token in `content` is missing from `references`;
+- every reference value actually appears in `content`, and no path- or command-like token in `content` is missing from `references`, except one a `revise` keeps from its target block (below);
 - the support satisfies the evidence rules;
 - the target block exists and its hash matches.
 
@@ -544,6 +548,8 @@ Deterministic validation runs on every revision:
 A revision that fails validation is not shown for selection. It is recorded with status `failed_validation`, its text as written and the rule that rejected it ([`IMPLEMENTATION_SPEC.md`](IMPLEMENTATION_SPEC.md) §4.4.3).
 
 These references are also the basis for later maintenance checks: stale paths and commands are detected by comparing stored references with a new snapshot.
+
+**Tokens a `revise` keeps.** In v0.1.0, a path, command or identifier that a `revise` keeps from its target block, a token the block's own text holds with the same kind and matching form, may stay undeclared, and then carries no reference: what the block already says needs no new evidence, and existing guidance may support preserving content (§6.4). A kept path must still exist in the snapshot, and apply checks it again (§11.1). A kept command has no verification. Without a reference, the maintenance checks above, which are out of scope for v0.1.0, won't see a kept token; declaring it, with the block as its support, is an open point ([`IMPLEMENTATION_SPEC.md`](IMPLEMENTATION_SPEC.md) §3.3.5, §3.9).
 
 **No dependencies between recommendations.** If two changes only make sense together, they are one recommendation. Two `revise` or `remove` recommendations that target the same block are mutually exclusive, and so are a `remove` of a heading and any `revise` or `remove` of a block in its section, the heading included: accepting one blocks accepting the other, and the reason is shown. Additions are never exclusive: an addition anchored to removed content goes where that content was (§9.3). The system never selects or deselects a recommendation for the developer.
 
@@ -634,7 +640,7 @@ Before any write, rescan the file list and hashes under the snapshot's scope. Co
 
 - the destination changed, including absent → present or present → absent;
 - a file cited by evidence supporting any selected revision, or its findings, changed or was removed;
-- a path reference in a selected revision no longer exists;
+- a path reference in a selected revision no longer exists, or a path a selected `revise`'s content holds undeclared, such as one kept from its block (§9.1), which code finds again in that content;
 - files were added or removed within the scope of a finding that supports a selected revision (a repository-wide finding means anywhere in scope).
 
 **Warn** (explicit acknowledgement required) if any other file in scope changed. The acknowledgement lists the changed paths and is recorded on the apply attempt.

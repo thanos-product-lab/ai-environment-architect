@@ -262,6 +262,8 @@ Added on 16 December 2026, from calibration round 2 (IMPL §3.9):
 
 - Prompt caching. A cache covers a request's prefix in order, tools, then the system prompt, then the messages, and our requests send no tools. Calls 1 and 2 have different system prompts, so it can't cover the context they share without restructuring every prompt.
 - Comparing `effort` settings. Each comparison is a further paid live run; `medium` stays the default.
+- Declaring the tokens a `revise` keeps from its block, with the block as support (IMPL §3.9). In v0.1.0 they stay undeclared and carry no reference: apply still checks kept paths, but a kept command has no verification.
+- Checking a new claim a `revise` makes about a token it keeps (IMPL §3.9). No rule checks it, as none checks claims spread across citations.
 
 ## Later (not scheduled)
 

@@ -32,6 +32,7 @@ import {
   validateResponse,
 } from "./pipeline.js";
 import {
+  type DetectedIdentifier,
   type DetectedReference,
   detectWithSources,
   inlineCodeSpans,
@@ -673,6 +674,35 @@ function detailValue(value: string): string {
 /** A reference as a REF-001 detail names it: its kind and its value. */
 const named = (kind: string, value: string) => `${kind} ${detailValue(value)}`;
 
+const blockText = new TextDecoder("utf-8", { ignoreBOM: true });
+
+/** A detected token as kept-token matching compares it: its kind and its matching form. */
+const tokenKey = (kind: string, match: string) => `${kind}\u0000${match}`;
+
+/**
+ * The tokens of the target block's own text, for a `revise`: a token the detector finds there,
+ * with the same kind and matching form, may stay undeclared (REF-001) and needs no supporting
+ * excerpt (REF-005), though a kept path must be listed (REF-002). Nothing for an `add` or a
+ * `remove` (§3.3.5 step 7, `validate/0.34.0`).
+ */
+function keptTokens(
+  value: RecommendationItem,
+  context: RecommendContext,
+): ReadonlySet<string> | undefined {
+  const target = value.resolvedTarget;
+  if (value.operation !== "revise" || target?.kind !== "block") return undefined;
+  const destination = context.destination;
+  const located = locateRef(target, destination);
+  if (located === undefined || destination.state !== "present") return undefined;
+  const { start, end } = located.block.sourceSpan;
+  const text = blockText.decode(destination.bytes.subarray(start, end));
+  const found = detectWithSources(text, { names: listedNames(context) });
+  return new Set([
+    ...found.references.map((r) => tokenKey(r.kind, r.match)),
+    ...found.identifiers.map((i) => tokenKey("identifier", i.match)),
+  ]);
+}
+
 const referenceCheck: Check = (value, context) => {
   const detection = detectWithSources(value.content ?? "", { names: listedNames(context) });
   const detected = detection.references;
@@ -685,8 +715,11 @@ const referenceCheck: Check = (value, context) => {
   // may be left undeclared; it is then an identifier, for REF-005.
   const scripts = commandNames(context);
   const either = (d: DetectedReference) => detection.namedPaths.has(d) && scripts.has(d.match);
+  const keptSet = keptTokens(value, context);
+  const kept = (token: DetectedReference | DetectedIdentifier) =>
+    keptSet?.has(tokenKey("kind" in token ? token.kind : "identifier", token.match)) === true;
   const undeclared = detected.filter((d) => !declared.some((r) => same(d, r)));
-  const missing = undeclared.find((d) => !either(d));
+  const missing = undeclared.find((d) => !either(d) && !kept(d));
   if (missing !== undefined)
     return reject(
       "REF-001",
@@ -702,6 +735,9 @@ const referenceCheck: Check = (value, context) => {
   // REF-002: paths are listed and not withheld, after normalisation (§1.11).
   for (const r of declared)
     if (r.kind === "path" && !isListed(r.value, context))
+      return reject("REF-002", "a path not in the file list");
+  for (const d of undeclared)
+    if (d.kind === "path" && kept(d) && !isListed(d.match, context))
       return reject("REF-002", "a path not in the file list");
 
   // REF-003: commands are known commands of their fact, in an excerpt as written, or stated in
@@ -766,7 +802,7 @@ const referenceCheck: Check = (value, context) => {
     return excerpts(context.input.findings.get(alias));
   });
   for (const identifier of [...detection.identifiers, ...undeclared])
-    if (!texts.some((text) => text.includes(identifier.match)))
+    if (!kept(identifier) && !texts.some((text) => text.includes(identifier.match)))
       return reject("REF-005", "an identifier not in the support");
 
   return accept({ ...value, resolvedReferences });

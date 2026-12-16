@@ -1,0 +1,39 @@
+{
+  "description": "A revise of B-4 keeps its command `pnpm install` undeclared, verbatim from the target block's own text, and adds what decision D-5 says, citing only D-5: accepted.",
+  "section": "IMPL §3.3.5 step 7 (REF-001, tokens a revise keeps, validate/0.34.0), DM §9.1",
+  "nearMissOf": "ref001-add-after-block-keeps-no-tokens.json",
+  "response": {
+    "recommendations": [
+      {
+        "key": "r1",
+        "kind": "fact",
+        "operation": "revise",
+        "target": {
+          "kind": "block",
+          "block": "B-4"
+        },
+        "content": "- Install with `pnpm install`; lint runs on every branch, drafts included.",
+        "rationale": "The developer decided lint runs on every branch.",
+        "support": [
+          "D-5"
+        ],
+        "references": [],
+        "scope": {
+          "kind": "repository"
+        }
+      }
+    ],
+    "heldBack": []
+  },
+  "expect": {
+    "status": "validated",
+    "events": [],
+    "accepted": {
+      "recommendations": [
+        "r1"
+      ],
+      "heldBack": [],
+      "noChangeReason": []
+    }
+  }
+}
