@@ -496,3 +496,91 @@ Caching, deferred past v0.1.0: analyse and expansion send mostly the same contex
 The `effort` comparison is deferred past v0.1.0 too; `medium` stays the default.
 
 Console: the claude-code-action discrepancy is resolved. The Console showed 1.82 USD against a priced 1.73. Its per-day view showed that this included the kutt regenerate re-run's 0.07, so the run is recorded as 1.75 USD (see that run's observations).
+
+## Round 2 runbook
+
+One repository per run, kutt in the examples. For ofetch or claude-code-action, change `REPO` and `PIN` to their row in [`DEVELOPMENT_REPOSITORIES.md`](DEVELOPMENT_REPOSITORIES.md). Type every block in the same terminal, which starts in the product repository. Before the first run, set the live-run workspace's spend limit in the Claude Console and note the amount and date here (M6 protocol, step 2).
+
+### 1. Build the product, and copy the repository at its pin
+
+```sh
+cd ~/dev/ai-environment-architect
+git status --short                       # prints nothing
+corepack pnpm install --frozen-lockfile
+corepack pnpm build
+grep -A5 RELEASED_PROMPTS src/core/run/prompt-template.ts   # round 2's versions: analyse 1.0.1, recommend 1.0.3
+
+REPO=kutt
+PIN=279b491b53bbd01fbae70f603222526962772061
+RUN=~/aea-scratch/$REPO-round2
+test ! -e "$RUN" && mkdir -p ~/aea-scratch && cp -R ~/dev/dev-repos/$REPO "$RUN"
+git -C "$RUN" checkout --quiet --detach $PIN
+git -C "$RUN" rev-parse HEAD             # prints $PIN
+git -C "$RUN" status --porcelain         # prints nothing
+```
+
+`cp -R` copies the checkout and its `.git` folder, so git commands in `$RUN` touch only the copy; the real checkout and its `.git` are only read. If `test ! -e` fails, an earlier copy is still there: remove it with `rm -rf "$RUN"` first.
+
+### 2. The key, for this terminal only
+
+```sh
+read -rs ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY   # paste the key, then Enter; nothing echoes
+```
+
+`read -s` keeps the key out of the screen and the shell history. When the session's last model call is done (after step 3), remove it:
+
+```sh
+unset ANTHROPIC_API_KEY
+```
+
+### 3. The session, with `aea` run from the product repository
+
+```sh
+aea() { node ~/dev/ai-environment-architect/dist/cli/main.js "$@"; }
+
+aea start "$RUN" --max-cost-usd 5        # confirm the data notice; note the session ID it prints
+SES=ses_…                                # that ID
+
+aea continue --session $SES              # analysis: calls 1–3
+aea answer --session $SES                # the questions, on the terminal
+aea recommend --session $SES             # call 4
+aea review --session $SES                # a or r for each; prints the proposed file's hash
+
+# To run call 5 as well: correct an answer, regenerate, and review again.
+aea answer --session $SES --correct 1
+aea recommend --session $SES             # call 5
+aea review --session $SES
+
+aea apply --session $SES --approve sha256:…   # the hash the last review printed
+aea status --session $SES                # cost and effort, at any point
+```
+
+The product repository isn't inside `$RUN`, so every command names the session with `--session`. Answer on the terminal, not from a file: a file-driven step records its effort as unknown (IMPL §2.13). `apply` writes `CLAUDE.md` into `$RUN` only. Then `unset ANTHROPIC_API_KEY`.
+
+### 4. Export, rates and replay
+
+The session lives in `~/.local/share/ai-environment-architect/sessions/$SES/` (or under `$XDG_DATA_HOME` or `$AI_ENVIRONMENT_ARCHITECT_HOME` when set): `session.json`, the retained requests and responses, the content files and the review document. Export it into the live-run layout, which needs no key and sends nothing:
+
+```sh
+corepack pnpm live-run export --repo $REPO --root "$RUN" --run $SES
+corepack pnpm live-rates test/fixtures/live/$REPO/$SES
+corepack pnpm live-replay test/fixtures/live/$REPO/$SES
+```
+
+The export goes to `test/fixtures/live/$REPO/$SES/`. A CLI session has no `setup.json`: each call records its own versions and settings. The export writes an empty `answers.json`, which a CLI run doesn't use. `live-replay` should print `outcome changes: none` for every call, since the run was recorded under the current validator.
+
+### 5. Into this file
+
+`pnpm live-rates` appends the run's section at the end of this file, after this runbook, under its ID, date and repository, with the Console fields empty. Then:
+
+1. Fill in the Console spend for the live-run workspace and compare it with the estimate (M6 protocol, step 7).
+2. Under Observations, for each round 2 item: the `SUP-001` rate of the items proposed in calls 1–2, whether call 2 used `replace` where a finding took a record's place (and any `REV-002`), whether a recommendation revised a block where it elaborated one, and each command reference's support.
+3. Commit the run, then remove the copy:
+
+```sh
+git add test/fixtures/live/$REPO/$SES docs/LIVE_RUNS.md
+git commit -m "add the round 2 $REPO run (M8)"
+rm -rf "$RUN"
+```
+
+After all three runs, total `SUP-001` across them against target 1 and the stopping rule above. Adding the runs to the replay contract test (`test/live-replay.test.ts`) is a separate change.
