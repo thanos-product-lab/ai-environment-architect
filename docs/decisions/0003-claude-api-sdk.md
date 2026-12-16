@@ -94,7 +94,7 @@ Fake time stays on for that whole file, because undici keeps one shared timer fo
 
 ## Not decided here
 
-- **Which model and effort are best.** IMPL §3.7 sets the defaults, `claude-opus-5-5` at `medium` effort. Effort is provisional and calibrated in M6 (IMPL §3.9).
+- **Which model and effort are best.** IMPL §3.7 sets the defaults, `claude-opus-5-5` at `medium` effort. Effort is provisional (IMPL §3.9); comparing settings is deferred past v0.1.0.
 - **Other platforms.** Bedrock, Vertex and Foundry need their own packages and aren't in the first slice.
 
 ## Sources
@@ -117,3 +117,4 @@ Checked on 9 November 2026:
 - **10 November 2026:** correction to the entry on the environment above. The headers the adapter supplies are fixed values, not copies of the SDK's: `accept`, `content-type`, `anthropic-version: 2026-10-21`, the key and `x-stainless-timeout`, because the SDK merges `ANTHROPIC_CUSTOM_HEADERS` over its own. The HTTP client adds its own headers on the wire, such as `user-agent` and `accept-encoding`, which carry nothing of ours.
 - **10 November 2026:** `undici` 8.12.3 added as the HTTP agent, with header and body timeouts equal to the send's timeout, because Node's built-in `fetch` stops waiting for headers after 300 seconds and would cut a raised output limit short at 5 minutes. Installed outside the sandbox with the developer's approval; the tests run inside it.
 - **15 November 2026:** the IMPL §3.6 retry loop is in core, not the adapter, because it writes a model call for every send; it sends through the adapter, which adds `requestBytes` so the request can be retained before it is sent.
+- **16 December 2026:** comparing `effort` settings is deferred past v0.1.0, by the developer's direction; `medium` stays the default (IMPL v0.106).

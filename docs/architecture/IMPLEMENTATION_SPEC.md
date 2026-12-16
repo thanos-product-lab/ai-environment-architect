@@ -8,6 +8,7 @@
 ### Changes from v0.105
 
 - **`answer --template` checks the stage (§2.6).** It is refused, exit 3, before analysis and for a finished session, and prints no file. `review --template` already checked its stage. Noted in the M7 spec review.
+- **Prompt caching and the `effort` comparison deferred past v0.1.0, by the developer's direction (§1.2, §3.9).** Caching can't cover the context calls 1 and 2 share: a cache covers a request's prefix in order, tools, then the system prompt, then the messages, and our requests send no tools, so the shared context comes after each call's own system prompt. Covering it means restructuring every prompt. Comparing `effort` settings needs further paid live runs; `medium` stays the default. Neither is part of calibration round 2.
 
 ### Changes from v0.104
 
@@ -679,7 +680,7 @@ Rules:
 - Deterministic validation ([`DOMAIN_MODEL.md`](DOMAIN_MODEL.md) §6.2, §9.1, and §1.11 below) runs after every call. Calls 2–5 receive **only validated material**. Rejected output is recorded on the model call and never passed forward.
 - Calls 3, 4 and 5 do not receive the raw initial context. Their source content is limited to excerpts cited by validated evidence, plus the destination blocks.
 - Every call passes through the secret scan (§1.7) and the token check (§1.10) before it is sent.
-- Requests set no cache breakpoint or lifetime, so prompt caching is off (provisional, §3.9). Each call has its own system prompt and schema, so only repeated sends of one call could share a prefix; calls 3–5 send the sections that change least first (§3.2.6), so that stays possible.
+- Requests set no cache breakpoint or lifetime, so prompt caching is off (deferred past v0.1.0, §3.9). Each call has its own system prompt and schema, so only repeated sends of one call could share a prefix; calls 3–5 send the sections that change least first (§3.2.6), so that stays possible.
 
 ### 1.3 Construction order and determinism
 
@@ -2813,16 +2814,16 @@ A summary adds up the events by rule and outcome across all the runs and calls g
 
 ### 3.9 Open points for this section
 
-**Provisional values.** This is the single list of values marked provisional anywhere in this specification or the domain model. Each is calibrated against real responses from the development repositories (calibration round 2, M8).
+**Provisional values.** This is the single list of values marked provisional anywhere in this specification or the domain model. Each is calibrated against real responses from the development repositories (calibration round 2, M8), except `effort` and prompt caching, which are deferred past v0.1.0.
 
 - Leaving `Cf`, `Mn` and `Me` characters out of `CIT-007`'s length and punctuation tests (§3.2.2).
 - `CIT-010`'s limit of 40 lines for a cited range (§3.2.2, DM §6.2).
 - `SUP-002`'s spelled-number and quantity word lists, and leaving out *one* (§3.2.3).
 - `knownFactsBytes` of 10,000 for the known-facts section (§3.2.5, §1.14).
 - `reservedOutputTokens` per call (§1.10, §1.14), against the truncation rate per call recorded in the live runs.
-- `effort` of `medium` (§3.7), which calibration round 2 (M8) compares with `high` on one development repository.
+- `effort` of `medium` (§3.7). Comparing it with `high` is deferred past v0.1.0 (16 December 2026): each comparison is a further paid live run. `medium` stays the default.
 - The retry backoff of 1, 2 and 4 seconds, and the 5-minute limit on a `retry-after` wait (§3.6).
-- Prompt caching off for every call (§1.2, §4.6). Revisit with the share of sessions in which call 2 ran, which the live-run rates record (calibration round 2, M8).
+- Prompt caching off for every call (§1.2, §4.6). Deferred past v0.1.0 (16 December 2026): a cache covers a request's prefix in order, tools, then the system prompt, then the messages, and our requests send no tools, so the context calls 1 and 2 share comes after their different system prompts. Covering it means restructuring every prompt. The live-run rates still record the share of sessions in which call 2 ran.
 
 **Other open points.**
 

@@ -475,9 +475,11 @@ The 29 `SUP-001` rejections left, by why `SUP-R01` didn't apply (approximate, in
 
 The model names things it didn't cite. That is round 2's first item.
 
-## Round 2 · prompts and caching (to do)
+## Round 2 · prompts only (to do)
 
-Round 2 makes new prompt versions plus a caching setting, then does one live re-run of each of the three repositories. Target 1 carries over: `SUP-001` rejects at most 10% of proposed items. Targets 2 and 3 still hold. No prompt text has been drafted yet.
+Round 2 makes new prompt versions, then does one live re-run of each of the three repositories through the CLI. Target 1 carries over: `SUP-001` rejects at most 10% of proposed items. Targets 2 and 3 still hold.
+
+**Stopping rule, set before the runs (16 December 2026).** There is one round. If `SUP-001` still rejects more than 10% of the items proposed in calls 1–2 across the three re-runs, the rate and its causes are recorded as a known limitation in the README, and the prompts are not revised again before v0.1.0.
 
 Prompt items:
 1. **`SUP-001` tokens beyond the cited lines.** A statement names only what its quotes hold, or the cited file's own path or name. Otherwise it must cite the line that holds the token. This covers 29 of 124 items, mainly call 1 findings.
@@ -485,6 +487,8 @@ Prompt items:
 3. **Prefer `revise`.** When new guidance elaborates or corrects an existing block, revise it rather than add a new paragraph. In claude-code-action, all five accepted recommendations were additions, and `r2` added the egress rules after B-31 though its rationale names B-28.
 4. **Cite the script fact for a command.** A command's reference names the known fact for that script, not a finding that mentions it. kutt `r1` cited `F-10` for `npm start` instead of `F-2`.
 
-Caching: analyse and expansion send mostly the same prefix: 79k and 91k input tokens in kutt, 131k and 141k in claude-code-action. Caching it is a setting whose effect only a live run shows. Estimates ran 1.6 to 2.1 times the actual cost.
+Caching, deferred past v0.1.0: analyse and expansion send mostly the same context: 79k and 91k input tokens in kutt, 131k and 141k in claude-code-action. But a cache covers a request's prefix in order, tools, then the system prompt, then the messages, and our requests send no tools, so that context comes after the two calls' different system prompts. Covering it means restructuring every prompt (IMPL §3.9). Estimates ran 1.6 to 2.1 times the actual cost.
+
+The `effort` comparison is deferred past v0.1.0 too; `medium` stays the default.
 
 Console: the claude-code-action discrepancy is resolved. The Console showed 1.82 USD against a priced 1.73. Its per-day view showed that this included the kutt regenerate re-run's 0.07, so the run is recorded as 1.75 USD (see that run's observations).
