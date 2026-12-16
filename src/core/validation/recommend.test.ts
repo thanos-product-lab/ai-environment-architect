@@ -145,6 +145,12 @@ const FINDINGS: Record<string, RecommendFinding> = {
   "F-13": claim("descriptive", ["code_observation"], "all:\n\tgo build ./...", "Makefile", {
     command: { file: "Makefile", name: "all" },
   }),
+  "F-18": claim(
+    "descriptive",
+    ["code_observation"],
+    "mode: enforce",
+    ".github/egress-firewall.yaml",
+  ),
 };
 
 const DECISIONS: Record<string, RecommendDecision> = {
@@ -158,6 +164,11 @@ const DECISIONS: Record<string, RecommendDecision> = {
   },
   "D-5": { current: true, statement: "Type-check with pnpm tsc --noEmit.", exceptions: [] },
   "D-6": { current: false, statement: "Type-check with `pnpm tsc`.", exceptions: [] },
+  "D-7": {
+    current: true,
+    statement: "Self-hosted runners use the egress rules too.",
+    exceptions: [],
+  },
 };
 
 const CONFLICTS = {
@@ -176,9 +187,12 @@ function presentDestination(text: string): AssemblyDestination {
   return { state: "present", bytes, parsed: parseGuidanceBlocks(bytes) };
 }
 
-function context(destination: AssemblyDestination = presentDestination(DESTINATION)) {
+function context(
+  destination: AssemblyDestination = presentDestination(DESTINATION),
+  paths: readonly string[] = PATHS,
+) {
   const blocks = destination.state === "present" ? destination.parsed.blocks : [];
-  const files = PATHS.map(
+  const files = paths.map(
     (path) => ({ path, status: "read", size: 1, hash: sha256(new Uint8Array()) }) as SnapshotFile,
   );
   const value: RecommendContext = {
@@ -197,7 +211,7 @@ function context(destination: AssemblyDestination = presentDestination(DESTINATI
       },
       [],
     ),
-    anchorable: anchorablePaths(PATHS),
+    anchorable: anchorablePaths(paths),
     destination,
     input: {
       findings: new Map(Object.entries(FINDINGS)),
@@ -638,6 +652,51 @@ describe("recommend validation (IMPL §3.3.5)", () => {
     const command = (value: string, support = "F-6") => ({ kind: "command", value, support });
     const withRefs = (content: string, references: Rec[], support = ["F-1", "F-6"]) =>
       base({ content, references, support });
+
+    describe("a revise that keeps its block's tokens and cites only a decision (calibration round 2)", () => {
+      const EGRESS = ".github/egress-firewall.yaml";
+      const egress = context(
+        presentDestination(
+          [
+            "# Project", // B-1
+            "",
+            `Egress rules live in \`${EGRESS}\`, with \`mode: enforce\`.`, // B-2
+            "",
+          ].join("\n"),
+        ),
+        [...PATHS, EGRESS],
+      );
+      const revise = (references: Rec[]) =>
+        base({
+          operation: "revise",
+          target: { kind: "block", block: "B-2" },
+          content: `Egress rules live in \`${EGRESS}\`, with \`mode: enforce\`, and self-hosted runners use them too.`,
+          support: ["D-7"],
+          references,
+        });
+
+      // Today the block's own text counts for nothing: the kept path must be declared with a
+      // finding, which a decision can't replace (REF-004), and undeclared it fails REF-001.
+      it("is rejected today, with the path undeclared (REF-001) or supported by the decision (REF-004)", () => {
+        expect(one(revise([]), egress)).toEqual(["r1:REF-001"]);
+        expect(one(revise([path(EGRESS, "D-7")]), egress)).toEqual(["r1:REF-004"]);
+      });
+
+      it("near miss: accepted once a finding holds the path and the identifier", () => {
+        const rec = { ...revise([path(EGRESS, "F-18")]), support: ["F-18", "D-7"] };
+        expect(one(rec, egress)).toEqual([]);
+      });
+
+      it("and the kept identifier alone is rejected by REF-005", () => {
+        const rec = base({
+          operation: "revise",
+          target: { kind: "block", block: "B-2" },
+          content: "Egress rules use `mode: enforce`, and self-hosted runners use them too.",
+          support: ["D-7"],
+        });
+        expect(one(rec, egress)).toEqual(["r1:REF-005"]);
+      });
+    });
 
     it("REF-001 rejects an undeclared reference and a declared one missing from the content", () => {
       expect(one(withRefs("Code is in `src/a.ts`.", []))).toEqual(["r1:REF-001"]);
