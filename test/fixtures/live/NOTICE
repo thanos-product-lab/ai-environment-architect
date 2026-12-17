@@ -21,7 +21,8 @@ claude-code-action
   MIT License. Copyright (c) 2025 Anthropic, PBC
 
 If a repository's pinned commit changes, check its licence again and update
-this file in the same commit.
+this file in the same commit. THIRD_PARTY_NOTICES.md, beside this file, gives
+each repository's full licence text as it stands at its pinned commit.
 
 The MIT License's permission notice, which applies to each repository above:
 
