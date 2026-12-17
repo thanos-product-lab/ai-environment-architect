@@ -40,6 +40,14 @@ import type { Prompter } from "./prompt.js";
 
 export const CLI = "aea";
 
+/**
+ * A session's command as a message prints it (IMPL §2.1): always with `--session <id>`, so it
+ * works from any directory. `aea apply --session ses_… --approve sha256:…`.
+ */
+export function sessionCommand(sessionId: string, command: string, rest = ""): string {
+  return `${CLI} ${command} --session ${sessionId}${rest === "" ? "" : ` ${rest}`}`;
+}
+
 export const STEP_NUMBER: Readonly<Record<Stage, number>> = {
   inspect: 1,
   clarify: 2,
@@ -347,7 +355,7 @@ async function recover(
     for (const attempt of apply.attempts) {
       recovered = true;
       headerFirst(deps, lead);
-      deps.io.out(`${recoveredApply(attempt)}\n`);
+      deps.io.out(`${recoveredApply(attempt, sessionId)}\n`);
     }
     for (const name of apply.temporaryFilesLeft) {
       headerFirst(deps, lead);
@@ -375,13 +383,13 @@ async function recover(
 }
 
 /** What recovery found an interrupted apply had done (IMPL §2.11; DM §11.2). */
-function recoveredApply(attempt: RecordOf<"apply_attempt">): string {
+function recoveredApply(attempt: RecordOf<"apply_attempt">, sessionId: string): string {
   const lead = "The last apply was interrupted.";
   if (attempt.state === "succeeded") return `${lead} The write had completed. Nothing more to do.`;
   if (attempt.state === "failed")
     return (
       `${lead} The write didn't happen. To write it now: ` +
-      `\`${CLI} apply --approve ${attempt.intendedHash}\``
+      `\`${sessionCommand(sessionId, "apply", `--approve ${attempt.intendedHash}`)}\``
     );
   return `${lead} CLAUDE.md now contains something else. Review it before continuing.`;
 }

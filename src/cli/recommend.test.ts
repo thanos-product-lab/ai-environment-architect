@@ -1,7 +1,12 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { type CliHarness, recommendations, recorded } from "../../test/support/cli.js";
+import {
+  type CliHarness,
+  FIRST_SESSION,
+  recommendations,
+  recorded,
+} from "../../test/support/cli.js";
 import {
   atClarify,
   atRecommend,
@@ -16,6 +21,8 @@ import {
 import type { Answer } from "../../test/support/run-harness.js";
 import type { ModelRequest } from "../core/request.js";
 import { runCommand } from "./commands.js";
+
+const ID = FIRST_SESSION;
 
 // `recommend` (IMPL §2.7, §2.12): call 4, the regeneration that is due, the overview, and what
 // a stop says will work next.
@@ -100,7 +107,9 @@ describe("recommend: call 4 (IMPL §2.7)", () => {
     const first = await recommend(h, FAILS);
     expect(first.code).toBe(1);
     expect(first.run.err()).toContain("The recommendations call failed after its retries");
-    expect(first.run.err()).toContain("Run `aea recommend` again to send it again.");
+    expect(first.run.err()).toContain(
+      `Run \`aea recommend --session ${ID}\` again to send it again.`,
+    );
     expect(latestState(session(h))).toMatchObject({ stage: "recommend", status: "awaiting_user" });
     const second = await recommend(h, [recommendations()]);
     expect(second.code).toBe(0);
@@ -112,12 +121,12 @@ describe("recommend: call 4 (IMPL §2.7)", () => {
     expect(first.code).toBe(1);
     expect(first.run.err()).toContain("Every result of the recommendations call failed validation");
     expect(first.run.err()).toContain(
-      "Run `aea recommend` again to send the recommendations call once more.",
+      `Run \`aea recommend --session ${ID}\` again to send the recommendations call once more.`,
     );
     // review can't end the session as no_change in the stage's place (IMPL §2.12).
     const reviewed = h.with({ tty: true });
     expect(await runCommand(["review"], reviewed.deps)).toBe(3);
-    expect(reviewed.err()).toContain("Run `aea recommend` again");
+    expect(reviewed.err()).toContain(`Run \`aea recommend --session ${ID}\` again`);
     const second = await recommend(h, [allRejected]);
     expect(second.code).toBe(1);
     expect(second.run.err()).toContain("Start a new session: `aea start");
@@ -214,7 +223,9 @@ describe("recommend: a correction's regeneration (IMPL §2.7, §3.3.6)", () => {
     const h = await corrected();
     const failed = await recommend(h, FAILS);
     expect(failed.code).toBe(1);
-    expect(failed.run.err()).toContain("Run `aea recommend` again to retry the regeneration.");
+    expect(failed.run.err()).toContain(
+      `Run \`aea recommend --session ${ID}\` again to retry the regeneration.`,
+    );
     const tty = h.with({ tty: true });
     expect(await runCommand(["answer", "--correct", "1"], tty.deps)).toBe(3);
     expect(tty.err()).toContain("A correction is already due");

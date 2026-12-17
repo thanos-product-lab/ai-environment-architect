@@ -14,12 +14,16 @@ const BASIS_WORDS: Readonly<Record<string, string>> = {
   existing_guidance: "existing guidance",
 };
 
-/** Wraps `text` after `lead`, within `width`, indenting the lines after the first. */
+/**
+ * Wraps `text` after `lead`, within `width`, indenting the lines after the first. A span in
+ * backticks, such as a printed command, is never broken, so it can be copied as printed.
+ */
 export function wrap(lead: string, text: string, width = WIDTH): string[] {
   const indent = " ".repeat(lead.length);
   const lines: string[] = [];
   let line = lead;
-  for (const word of text.split(/\s+/).filter((w) => w !== "")) {
+  const words = (text.match(/(?:`[^`]*`|\S)+/g) ?? []).map((w) => w.replace(/\s+/g, " "));
+  for (const word of words) {
     const start = line === lead || line === indent;
     const next = start ? `${line}${word}` : `${line} ${word}`;
     if (next.length > width && !start) {

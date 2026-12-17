@@ -25,6 +25,7 @@ import {
   openForChange,
   openStorageFor,
   screenStart,
+  sessionCommand,
 } from "./sessions.js";
 import { Terminal } from "./terminal.js";
 import { costText, effortText } from "./usage.js";
@@ -96,13 +97,13 @@ function proposal(opened: Opened, hash: string): RecordOf<"artifact_revision"> {
   const artifact = currentState(records).activeArtifact;
   if (state.stage !== "apply" || artifact === undefined)
     throw refused(
-      `There's no proposed file to apply. Run \`${CLI} review\` to decide on the ` +
+      `There's no proposed file to apply. Run \`${sessionCommand(opened.sessionId, "review")}\` to decide on the ` +
         "recommendations and propose one.",
     );
   if (hash !== artifact.proposedHash)
     throw refused(
       "This isn't the hash of the proposed file. The proposal is " +
-        `${artifact.proposedHash}; run \`${CLI} review\` to see it.`,
+        `${artifact.proposedHash}; run \`${sessionCommand(opened.sessionId, "review")}\` to see it.`,
     );
   return artifact;
 }
@@ -176,7 +177,7 @@ class ApplyStep {
           throw refused(
             (acknowledge === undefined ? "" : `--acknowledge ${acknowledge} doesn't match. `) +
               `${count}. To write anyway: ` +
-              `\`${CLI} apply --approve ${this.#artifact.proposedHash} --acknowledge ${paths.length}\``,
+              `\`${sessionCommand(this.#opened.sessionId, "apply", `--approve ${this.#artifact.proposedHash} --acknowledge ${paths.length}`)}\``,
           );
         const at = this.#deps.clock.now().toISOString();
         effort = (log) => recordFileInput(log, "apply", at);
@@ -227,7 +228,7 @@ class ApplyStep {
         throw refused(
           outcome.reason === "interrupted_attempt"
             ? "An earlier apply is still marked as started. Nothing was written."
-            : `The approval isn't usable. Run \`${CLI} review\` to propose the file again.`,
+            : `The approval isn't usable. Run \`${sessionCommand(this.#opened.sessionId, "review")}\` to propose the file again.`,
         );
       case "failed": {
         const left =

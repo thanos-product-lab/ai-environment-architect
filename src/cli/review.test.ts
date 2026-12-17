@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { type CliHarness, recommendations } from "../../test/support/cli.js";
+import { type CliHarness, FIRST_SESSION, recommendations } from "../../test/support/cli.js";
 import {
   atRecommend,
   latestState,
@@ -25,6 +25,8 @@ import type { SelectionsFile } from "../core/session/selections-file.js";
 import { recommendationsInOrder } from "../core/session/selections-file.js";
 import { runCommand } from "./commands.js";
 import { basedOn } from "./review-document.js";
+
+const ID = FIRST_SESSION;
 
 // `review` (IMPL §2.7, §2.8, §2.10): the review document, decisions on a terminal or from a
 // selections file, the set checks, the proposal with its hash, and the session without changes.
@@ -156,7 +158,7 @@ describe("review on a terminal (IMPL §2.7)", () => {
     const hash = artifact?.proposedHash as string;
     expect(out).toContain("Proposed CLAUDE.md · 1 accepted · 1 rejected · +");
     expect(out).toContain(`Content: ${hash}`);
-    expect(out).toContain(`  aea apply --approve ${hash}`);
+    expect(out).toContain(`  aea apply --session ${ID} --approve ${hash}`);
     expect(longLines(h, out)).toEqual([]);
 
     const selections = ofType(file, "selection");
@@ -367,7 +369,7 @@ describe("review on a terminal (IMPL §2.7)", () => {
     const run = h.with({});
     expect(await runCommand(["review"], run.deps)).toBe(2);
     expect(run.err()).toContain("`review` needs a terminal, or the decisions in a file");
-    expect(run.err()).toContain("aea review --template");
+    expect(run.err()).toContain(`aea review --session ${ID} --template`);
   });
 
   it("is refused before call 4, exit 3, and continue at review runs it", async () => {
@@ -455,7 +457,7 @@ describe("review from a selections file (IMPL §2.7)", () => {
       "session_state",
     ]);
     expect(added[1]).toMatchObject({ leftAt: { state: "unknown", reason: "file_input" } });
-    expect(run.out()).toContain("aea apply --approve sha256:");
+    expect(run.out()).toContain(`aea apply --session ${ID} --approve sha256:`);
   });
 
   it("continue at review takes --template and --selections, as review does (IMPL §2.2)", async () => {
@@ -552,7 +554,7 @@ describe("review after a correction that wasn't regenerated (IMPL §2.7)", () =>
     const out = tty.out().replace(/\n/g, " ");
     expect(out).toContain(
       "This relies on a decision or finding that has changed since it was written. Run " +
-        "`aea recommend` to regenerate it, or reject it.",
+        `\`aea recommend --session ${ID}\` to regenerate it, or reject it.`,
     );
     expect(out).toContain("Recommendation 1 can't be accepted: it relies on");
     expect(documentOf(h)).toContain("This relies on a decision or finding that has changed");
@@ -586,7 +588,9 @@ describe("review after a correction that wasn't regenerated (IMPL §2.7)", () =>
     const regen = h.with({ script: [rejectedAll] });
     expect(await runCommand(["recommend"], regen.deps)).toBe(1);
     expect(regen.err()).toContain("were withdrawn");
-    expect(regen.err()).toContain("Run `aea review` to decide on the recommendations as they are.");
+    expect(regen.err()).toContain(
+      `Run \`aea review --session ${ID}\` to decide on the recommendations as they are.`,
+    );
     const tty = h.with({ tty: true });
     expect(await runCommand(["review"], tty.deps)).toBe(0);
     expect(tty.out()).toContain("0 changes · 0 recommendations rejected");

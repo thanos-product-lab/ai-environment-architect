@@ -106,7 +106,9 @@ describe("start (IMPL §2.3, §2.4)", () => {
     const id = only(h);
     expect(h.out()).toMatch(new RegExp(`INSPECT · step 1 of 5 · session ${id}`));
     expect(h.out()).toContain("What will be sent for analysis");
-    expect(h.out()).toContain("Nothing has been sent. To send it for analysis: aea continue");
+    expect(h.out()).toContain(
+      `Nothing has been sent. To send it for analysis:\n  aea continue --session ${only(h)}\n`,
+    );
     expect(h.sent).toEqual([]);
     const types = sessionFile(h, id).records.map((r) => r.type);
     expect(types).toEqual(["session_state", "generation_config", "snapshot"]);
@@ -265,7 +267,7 @@ describe("continue at inspect: analysis (IMPL §2.4)", () => {
   it("a failed call 1 exits 1, and running it again retries from call 1", async () => {
     const h = await confirmed({ script: FAILS });
     expect(await runCommand(["continue"], h.deps)).toBe(1);
-    expect(h.err()).toContain("Run `aea continue` again");
+    expect(h.err()).toContain(`Run \`aea continue --session ${only(h)}\` again`);
     const states = sessionFile(h, only(h)).records.filter((r) => r.type === "session_state");
     expect(states.at(-1)).toMatchObject({ stage: "inspect", status: "awaiting_user" });
     const afterFailure = deterministic(h).length;
@@ -299,7 +301,7 @@ describe("continue at inspect: analysis (IMPL §2.4)", () => {
   it("a failed call 3 resumes at call 3, sending calls 1 and 2 only once", async () => {
     const h = await confirmed({ script: [...CALLS_1_TO_3.slice(0, 2), ...FAILS] });
     expect(await runCommand(["continue"], h.deps)).toBe(1);
-    expect(h.err()).toContain("Run `aea continue` again");
+    expect(h.err()).toContain(`Run \`aea continue --session ${only(h)}\` again`);
     const again = h.with({ script: CALLS_1_TO_3.slice(2) });
     expect(await runCommand(["continue"], again.deps)).toBe(0);
     expect(again.sent).toHaveLength(1);
@@ -336,7 +338,9 @@ describe("continue at inspect: analysis (IMPL §2.4)", () => {
     const h = await confirmed({ script: [bogus] });
     expect(await runCommand(["continue"], h.deps)).toBe(1);
     expect(h.err()).toContain("failed validation");
-    expect(h.err()).toContain("Run `aea continue` to send the analysis call (1 of 3) once more.");
+    expect(h.err()).toContain(
+      `Run \`aea continue --session ${only(h)}\` to send the analysis call (1 of 3) once more.`,
+    );
 
     const again = h.with({ script: CALLS_1_TO_3 });
     expect(await runCommand(["continue"], again.deps)).toBe(0);
@@ -396,7 +400,9 @@ describe("continue at inspect: analysis (IMPL §2.4)", () => {
     });
     const h = await confirmed({ script: [...CALLS_1_TO_3.slice(0, 2), rejected] });
     expect(await runCommand(["continue"], h.deps)).toBe(1);
-    expect(h.err()).toContain("Run `aea continue` to send the questions call (3 of 3) once more.");
+    expect(h.err()).toContain(
+      `Run \`aea continue --session ${only(h)}\` to send the questions call (3 of 3) once more.`,
+    );
     const again = h.with({ script: CALLS_1_TO_3.slice(2) });
     expect(await runCommand(["continue"], again.deps)).toBe(0);
     expect(again.sent).toEqual([h.sent[2]]);
@@ -429,7 +435,7 @@ describe("continue at later stages (IMPL §2.2)", () => {
     await edit(h, (log) => moveTo(log, "apply", "awaiting_user"));
     expect(await runCommand(["continue"], h.deps)).toBe(3);
     expect(h.out()).toContain(`APPLY · step 5 of 5 · session ${only(h)}`);
-    expect(h.err()).toContain("aea apply --approve");
+    expect(h.err()).toContain(`aea apply --session ${only(h)} --approve <hash>`);
   });
 
   it("refuses a session with an outcome, exit 3", async () => {
@@ -532,7 +538,7 @@ describe("status (IMPL §2.2)", () => {
     expect(JSON.parse(h.out().slice(h.out().indexOf("{")))).toMatchObject({
       sessionId: only(h),
       stage: "inspect",
-      next: "aea continue",
+      next: `aea continue --session ${only(h)}`,
     });
   });
 

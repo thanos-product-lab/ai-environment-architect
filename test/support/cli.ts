@@ -86,6 +86,9 @@ export function cliHarness(options: CliHarnessOptions = {}): CliHarness {
   return build(repo, storage, options, uuidLikeIds(), tickingClock(), parent);
 }
 
+/** The first session a harness starts. */
+export const FIRST_SESSION = "ses_00010000-0000-4000-8000-000000000000";
+
 /** IDs counting up per prefix, as long as the real ones (`ses_` and a UUID), for line widths. */
 function uuidLikeIds(): IdSource {
   const counts = countingIds();

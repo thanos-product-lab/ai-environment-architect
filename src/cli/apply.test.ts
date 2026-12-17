@@ -13,6 +13,7 @@ import {
   CALLS_1_TO_3,
   type CliHarness,
   type CliHarnessOptions,
+  FIRST_SESSION,
   recommendations,
   started,
   TWO_QUESTIONS,
@@ -32,6 +33,8 @@ import { recordReview } from "../core/session/artifacts.js";
 import { currentState } from "../core/session/current.js";
 import { blockerText } from "./apply.js";
 import { runCommand } from "./commands.js";
+
+const ID = FIRST_SESSION;
 
 // `apply --approve <hash>` (IMPL §2.9, §2.11; DM §11): the hash check, freshness with its blocked
 // and warning tiers, the approval and the attempt, the write, and recovery of an interrupted one.
@@ -132,6 +135,7 @@ describe("apply (IMPL §2.9; DM §11.2)", () => {
     const { code, err } = await apply(h, wrong);
     expect(code).toBe(3);
     expect(err).toContain(`This isn't the hash of the proposed file. The proposal is ${hash}`);
+    expect(err).toContain(`run \`aea review --session ${ID}\` to see it.`);
     expect((await apply(h, hash.slice(0, 20))).code).toBe(3);
     expect(session(h).records).toHaveLength(before);
     expect(readFileSync(claudeMd(h), "utf8")).toBe(original);
@@ -330,7 +334,7 @@ describe("apply when the repository changed (DM §11.1)", () => {
     expect(unasked.code).toBe(3);
     expect(unasked.out).toContain("  src/a.ts\n");
     expect(unasked.err).toContain(
-      `1 changed file. To write anyway: \`aea apply --approve ${hash} --acknowledge 1\``,
+      `1 changed file. To write anyway: \`aea apply --session ${ID} --approve ${hash} --acknowledge 1\``,
     );
     const wrong = await apply(h, hash, "--acknowledge", "2");
     expect(wrong.code).toBe(3);
@@ -413,7 +417,7 @@ describe("recovery of an interrupted apply (IMPL §2.11; DM §11.2)", () => {
     const run = h.with({});
     expect(await runCommand(["apply", "--approve", `sha256:${"0".repeat(64)}`], run.deps)).toBe(3);
     expect(run.out()).toContain(
-      `The write didn't happen. To write it now: \`aea apply --approve ${hash}\``,
+      `The write didn't happen. To write it now: \`aea apply --session ${ID} --approve ${hash}\``,
     );
     // After the header, as every output starts with it (IMPL §2.1).
     expect(run.out().split("\n")[0]).toBe(`APPLY · step 5 of 5 · session ${sessionIdOf(h)}`);

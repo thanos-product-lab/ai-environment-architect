@@ -1,9 +1,13 @@
 # Implementation Specification
 
 **AI Environment Architect · AI Product Studio**  
-**Date:** 16 December 2026  
-**Version:** 0.106  
+**Date:** 17 December 2026  
+**Version:** 0.107  
 **Status:** Proposed specification. Sections 1–4 are proposed.
+
+### Changes from v0.106
+
+- **Printed commands name the session (§2.1), by the developer's direction.** Every command a message prints for a session, hints, next commands and `status --json`'s `next` included, carries `--session <id>`, so it works from any directory; round 2's run on kutt ran `aea` from the product repository, where a bare `aea recommend` finds no session. `start`'s "To send it for analysis:" puts its command on a line of its own, to stay within 80 columns, and `answer`'s closing lines, with questions left open, now read "`recommend` records them as skipped. To answer them first:" with the command on its own line. Wrapping never breaks a command in backticks across lines. Recovery's "To write it now" line after an interrupted apply carries the flag too. The `inspect <repo> --list` hint is kept: the command exists, and a test runs the hint as printed.
 
 ### Changes from v0.105
 
@@ -1354,6 +1358,7 @@ All defaults are starting points. They are calibrated on the product-development
 - **Save and quit anywhere.** Every prompt accepts `q`. Progress up to the last completed action is kept, and the next command continues from that point.
 - **Readable without colour.** Status is always shown with a text label or symbol as well as colour. `NO_COLOR` and non-TTY output are respected.
 - **Plain language.** Basis labels, statuses and errors use the words in this section. Internal record names appear only in IDs.
+- **Commands name their session.** Every command a message prints for a session, a next step, a hint or `status --json`'s `next`, carries `--session <id>`, so it can be run as printed from any directory: `aea apply --session ses_01J… --approve sha256:…`. `start <repo>` and `delete <session-id>` need no flag. The usage text and the mock-ups' prose name commands without it. A wrapped message never breaks a command in backticks across lines.
 
 The command is `aea`, the `bin` of the package `ai-environment-architect`. Prompts use `node:readline/promises`, with no prompt library (ADR 0002). Input and output streams and the TTY test are injected, so tests drive both the terminal and the file paths.
 
@@ -1454,7 +1459,8 @@ What will be sent for analysis  (231 KB of 310 KB)
   Not sent: node_modules (not entered), 3 lockfiles, 1 file blocked (secret pattern)
   Ignored by .gitignore: 6 entries   logs/ (not entered), server/config.js, …
 
-Nothing has been sent. To send it for analysis: aea continue
+Nothing has been sent. To send it for analysis:
+  aea continue --session ses_01J…
 To see every file and the reason for each: aea inspect <repo> --list
 ```
 
@@ -1582,7 +1588,7 @@ Summary, before anything is saved
 - `correction`, when set, is `{ "questionId": …, "statement": …, "scope": …, "exceptions": [] }`: a new answer to a question answered before this command ran, recorded as on a terminal.
 - The whole file is checked before anything is written: its shape (strict, as for model output), the session, every question ID known and listed once, every open question listed, each scope inside its question's scope, and the correction's question answered and no correction already due. Any failure exits with 2, records nothing, and names every problem, each with its entry. Then the answers and the correction are recorded in one change, with one effort interval whose `leftAt` is unknown with the reason `file_input` (§2.13), and the session moves to stage `recommend` as on a terminal.
 
-**Without a terminal and without `--answers`,** `answer` exits with 2: "`answer` needs a terminal, or the answers in a file: `aea answer --answers <file>`. `aea answer --template` prints one to fill in."
+**Without a terminal and without `--answers`,** `answer` exits with 2: "`answer` needs a terminal, or the answers in a file: `aea answer --session <id> --answers <file>`. `aea answer --session <id> --template` prints one to fill in."
 
 The questions beyond the budget are already `unreached` (§3.3.4).
 
@@ -1613,10 +1619,11 @@ Some results couldn't be verified against your repository and were left out: 1.
 1 held back:
   Which HTTP client new code should use (waits on a skipped question)
 
-Next: aea review
+Next: aea review --session ses_01J…
 ```
 
 A recommendation is grouped under the section of its target: the target block's section, the section it adds to, or, for a new section, the new heading with "(new section)". A block is named by its section path and its place among the section's blocks of its type: `Rules › item 1`, `Setup › paragraph 2`, `Setup › code block 1`; a heading by its section path, `Rules (heading)`; a block before the first heading by its place alone, grouped under "Before the first heading". When there are none, the overview says "No recommendations for CLAUDE.md.", then the call's no-change reason when it gave one, and the next command is still `aea review`, which ends the session without changes (§2.10).
+
 
 When a regeneration part returns `emptied`, because the complete-request scan invalidated every recommendation it would have sent (§1.7), the output says that those recommendations were removed because they matched the secret scan, names the rules this run matched but never the matched text, and says that no call was needed for them. It is said once, however many parts were emptied.
 
@@ -1655,7 +1662,7 @@ Full evidence: review.md, recommendation 1
 
 - An `add` shows its place (`after Rules › item 1`, `at the end of Rules`, `new section Testing`) and its content; a `revise` the block as it is, then "becomes", then the content; a `remove` the block, or, for a heading, "Removes the section Testing (6 blocks)." Under it: "Why:" and the rationale, record IDs replaced by labels (§2.8) and cut with "…" to one line of 80 columns; "Based on:" with one item per source, in support order without repeats, wrapped at 80 columns: "your answer to '<question>'" for a decision that answered a question ("your decision on '<conflict>'" for one that resolved a conflict, "your decision '<statement>'" otherwise), and for each piece of a finding's evidence its basis and path, "documented · <path>", "observed · <path>" or "existing guidance · <path>", with "(added by code)" on a citation code added (`SUP-R01`) and "observed · no file matches <glob>" for an absence; a source no longer current, as on a recommendation without current support, reads "a decision that is no longer current" or "a finding that is no longer current"; then "Full evidence: review.md, recommendation N".
 - **A clash.** Accepting one that excludes a recommendation already accepted (DM §9.1) is refused at once, and the prompt asks again: "Recommendation 2 changes Rules › item 1, which recommendation 1 also changes, and 1 is accepted. Reject this one, or quit (q) and review again to reject 1 instead." With a section, when the accepted one removes it: "Recommendation 1 removes the section 'Rules', which contains the block this one changes. To keep this one, quit (q), review again, and reject 1." When this one removes the section that holds the accepted one's block: "This one removes the section 'Rules', which contains the block recommendation 1 changes. To keep this one, quit (q), review again, and reject 1." Both are always named, the one at the prompt as "this one" under its numbered header; the CLI never picks one. From a selections file, the same clash names both numbers (§2.7, "From a file").
-- **No current support.** A recommendation whose support changed after a correction and couldn't be regenerated (§2.7 above; DM §9.4, §12) is marked before its prompt: "This relies on a decision or finding that has changed since it was written. Run `aea recommend` to regenerate it, or reject it." Accepting it is refused, naming it; it can be rejected.
+- **No current support.** A recommendation whose support changed after a correction and couldn't be regenerated (§2.7 above; DM §9.4, §12) is marked before its prompt: "This relies on a decision or finding that has changed since it was written. Run `aea recommend --session <id>` to regenerate it, or reject it." Accepting it is refused, naming it; it can be rejected.
 - After the last one, a summary: "Accept 1 · reject 2?  [y/N]". No keeps nothing, and `review` can be run again. `q` at any prompt quits without saving a decision; the effort interval is closed.
 - `review` is timed as one effort interval, as `answer` is (§4.6): opened, in its own save, as its first prompt is shown, and closed when the decisions are saved or the developer quits.
 
@@ -1680,7 +1687,7 @@ Either way, the decisions are checked as a set before any is kept. The selection
 - If two accepted recommendations exclude each other (DM §9.1), `review` names both, as above. On a terminal this can't happen, since the prompt refuses it; from a file it exits with 2. A `remove` of a heading counts as removing its whole section, and a `revise` or `remove` inside it, or a `revise` of its heading, excludes it. Additions inside a removed section are not affected: they go where the section was.
 - If the accepted recommendations can't be combined into one file (DM §9.3), it names them in the same way, and says which to reject: "Recommendations 2 and 4 can't both be accepted: together, 4's text would merge into 2's. Reject one of them." On a terminal it asks for the decisions again; from a file it exits with 2.
 - If a refresh or a hand edit left two current accepted selections clashing (DM §9.2), `review` names the pair, and asks for decisions again; assembly is never run on a clashing set.
-- If `proposeArtifact` returns `stale`, `review` says: "These accepted recommendations rely on findings or decisions that have changed, and couldn't be regenerated: <numbers>. Reject them, or run `aea recommend` to try regenerating again." It exits with 3, keeping nothing.
+- If `proposeArtifact` returns `stale`, `review` says: "These accepted recommendations rely on findings or decisions that have changed, and couldn't be regenerated: <numbers>. Reject them, or run `aea recommend --session <id>` to try regenerating again." It exits with 3, keeping nothing.
 
 Then the selections are recorded. With at least one accepted, the file is assembled and the artifact revision recorded, and the session moves to stage `apply` (`awaiting_user`). `review` rewrites the review document with the decisions and the diff, and ends:
 
@@ -1689,7 +1696,7 @@ Proposed CLAUDE.md · 1 accepted · 1 rejected · +2 −0 lines
 Content: sha256:9f2c5e…41ab
 
 The review document now has the full diff. To write this file:
-  aea apply --approve sha256:9f2c5e…41ab
+  aea apply --session ses_01J… --approve sha256:9f2c5e…41ab
 ```
 
 The hash is printed in full, here shortened. Before the diff, the screen and the review document note two outcomes of assembly the developer might not expect:
@@ -1721,7 +1728,7 @@ The terminal output says where the document is and asks only for decisions by nu
 
 ### 2.9 Apply
 
-`apply --approve <hash>` writes the proposed file. The hash is the full `sha256:<hex>` that `review` printed. Anything other than the active artifact revision's `proposedHash` is refused with exit 3: "This isn't the hash of the proposed file. The proposal is sha256:…; run `aea review` to see it." A hash from an earlier revision is never accepted, because an approval never transfers to a new revision (DM §10).
+`apply --approve <hash>` writes the proposed file. The hash is the full `sha256:<hex>` that `review` printed. Anything other than the active artifact revision's `proposedHash` is refused with exit 3: "This isn't the hash of the proposed file. The proposal is sha256:…; run `aea review --session <id>` to see it." A hash from an earlier revision is never accepted, because an approval never transfers to a new revision (DM §10).
 
 With the right hash, `apply` follows DM §11.2's order. It checks the destination first: a symbolic link, a directory or anything else that isn't a regular file at the root's `CLAUDE.md` is refused with exit 3. No attempt is still `started` by then: resuming the session runs apply recovery first (§2.11), and `applyArtifact` refuses one anyway. It then rescans the repository with the snapshot's settings and runs the freshness checks ([`DOMAIN_MODEL.md`](DOMAIN_MODEL.md) §11.1). After that it records the approving review, unless a usable approval with that hash already exists, and then the attempt through `applyArtifact`, which checks freshness again on its own rescan.
 
@@ -1756,7 +1763,7 @@ Some files changed since inspection. None of them support this proposal.
 Write CLAUDE.md anyway?  [y/N]
 ```
 
-`y` or `yes`, in either case, writes; anything else, `q` included, writes and records nothing but the prompt's effort interval (§2.13), and exits with 3. Without a TTY, `--acknowledge <n>` stands for the answer, and must equal the number of paths listed; on a terminal it is refused with exit 2, so a timed session is answered at the prompt. A run without it, or with another number, lists the paths and ends with "2 changed files. To write anyway: `aea apply --approve <hash> --acknowledge 2`", exit 3, nothing recorded. The count shows that a script read a refused run's list; it doesn't prove which paths it read, so if the changes differ between the two runs and their number doesn't, the paths the second run found are the ones recorded as acknowledged. With the right number, the step records one effort interval with the reason `file_input`. The cost and time lines on the success screen read as `status` shows them (§2.2). The acknowledgement and the listed paths are recorded on the apply attempt. If `applyArtifact`'s own rescan finds other changes than the ones acknowledged, nothing is written, and the command exits with 3 asking to run it again.
+`y` or `yes`, in either case, writes; anything else, `q` included, writes and records nothing but the prompt's effort interval (§2.13), and exits with 3. Without a TTY, `--acknowledge <n>` stands for the answer, and must equal the number of paths listed; on a terminal it is refused with exit 2, so a timed session is answered at the prompt. A run without it, or with another number, lists the paths and ends with "2 changed files. To write anyway: `aea apply --session <id> --approve <hash> --acknowledge 2`", exit 3, nothing recorded. The count shows that a script read a refused run's list; it doesn't prove which paths it read, so if the changes differ between the two runs and their number doesn't, the paths the second run found are the ones recorded as acknowledged. With the right number, the step records one effort interval with the reason `file_input`. The cost and time lines on the success screen read as `status` shows them (§2.2). The acknowledgement and the listed paths are recorded on the apply attempt. If `applyArtifact`'s own rescan finds other changes than the ones acknowledged, nothing is written, and the command exits with 3 asking to run it again.
 
 **When the write fails** (exit 1), the attempt is recorded `failed` and the message says what happened to `CLAUDE.md`: a write that couldn't happen ("The proposed file couldn't be written (permission denied). CLAUDE.md wasn't changed."); a destination that changed before the rename ("…something else edited it. Nothing of the proposal was written."); or a rename after which the file holds something else ("CLAUDE.md was replaced, but it now holds something other than the proposed file…"). A temporary file apply couldn't remove is named.
 
@@ -1804,7 +1811,7 @@ The last run was interrupted during the recommend call. It was recorded
 as interrupted and can be run again.
 ```
 
-- **Interrupted apply:** the destination is checked against the recovery table ([`DOMAIN_MODEL.md`](DOMAIN_MODEL.md) §11.2). The CLI reports "The last apply was interrupted." and one of: "The write had completed. Nothing more to do." / "The write didn't happen. To write it now: `aea apply --approve <hash>`", which retries under the existing approval after the freshness checks run again / "CLAUDE.md now contains something else. Review it before continuing."
+- **Interrupted apply:** the destination is checked against the recovery table ([`DOMAIN_MODEL.md`](DOMAIN_MODEL.md) §11.2). The CLI reports "The last apply was interrupted." and one of: "The write had completed. Nothing more to do." / "The write didn't happen. To write it now: `aea apply --session <id> --approve <hash>`", which retries under the existing approval after the freshness checks run again / "CLAUDE.md now contains something else. Review it before continuing."
 - `status` takes no lock and writes nothing. It shows a `started` call or an `open` interval as in progress while a live process holds the session, and as interrupted otherwise (`unfinishedWork`, §4.6).
 
 **The lock.** A command that changes a session creates `session.lock` (§4.7). If the lock exists, the command reads it:
@@ -1852,7 +1859,7 @@ For a lock from another host, the first paragraph reads: "Session ses_01J… is 
 | Session saved in an older format | Before v0.1.0, says older sessions aren't converted and tells the developer to start a new one with `start` (§4.9). Exit 1. |
 | A relative `$AI_ENVIRONMENT_ARCHITECT_HOME` | Says it must be an absolute path. Exit 3 (§4.2). |
 | The storage directory's file system refuses hard links | `LockUnsupportedError`'s message, naming the storage directory. Exit 1 (§4.7). |
-| An interactive step with no file and no TTY | Names the step and the file option to use, for example: "`answer` needs a terminal, or the answers in a file: `aea answer --answers <file>`. `aea answer --template` prints one to fill in." Exit 2. |
+| An interactive step with no file and no TTY | Names the step and the file option to use, for example: "`answer` needs a terminal, or the answers in a file: `aea answer --session <id> --answers <file>`. `aea answer --session <id> --template` prints one to fill in." Exit 2. |
 
 Messages state what happened, what was kept, and what the developer can do. They never print stack traces by default; `--debug` adds them.
 

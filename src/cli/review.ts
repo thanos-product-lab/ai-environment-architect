@@ -30,7 +30,7 @@ import {
   diffCounts,
   type Proposal,
   reviewDocument,
-  STALE_NOTE,
+  staleNote,
   withLabels,
 } from "./review-document.js";
 import {
@@ -44,6 +44,7 @@ import {
   readDestination,
   readSession,
   type Storage,
+  sessionCommand,
   startText,
 } from "./sessions.js";
 import { Terminal } from "./terminal.js";
@@ -57,9 +58,10 @@ type Recommendation = Revised<"recommendation_revision">;
 
 const ACTOR = "developer";
 
-const NO_TTY =
-  `\`review\` needs a terminal, or the decisions in a file: \`${CLI} review --selections <file>\`. ` +
-  `\`${CLI} review --template\` prints one to fill in.`;
+const noTty = (sessionId: string) =>
+  `\`review\` needs a terminal, or the decisions in a file: ` +
+  `\`${sessionCommand(sessionId, "review", "--selections <file>")}\`. ` +
+  `\`${sessionCommand(sessionId, "review", "--template")}\` prints one to fill in.`;
 
 export async function review(
   args: readonly string[],
@@ -109,7 +111,7 @@ export async function review(
     }
     fromFile = { path, read: readSelections(text) };
     if (!fromFile.read.ok) throw fileError(problemsText(path, fromFile.read.problems));
-  } else if (!deps.io.isTTY) throw usageError(NO_TTY);
+  } else if (!deps.io.isTTY) throw usageError(noTty(sessionId));
 
   const opened = await openForChange(storage, sessionId, deps, prompter);
   try {
@@ -144,7 +146,7 @@ function refuseStage(records: readonly SessionRecord[], sessionId: string, root:
   if (step === "fresh_retry")
     throw refused(
       "Every result of the recommendations call failed validation, so there's nothing to " +
-        `review. Run \`${CLI} recommend\` again to send it once more.`,
+        `review. Run \`${sessionCommand(sessionId, "recommend")}\` again to send it once more.`,
     );
   if (step === "retried")
     throw refused(
@@ -153,9 +155,9 @@ function refuseStage(records: readonly SessionRecord[], sessionId: string, root:
     );
   if (step === "recommend" || !["recommend", "review", "apply"].includes(state.stage))
     throw refused(
-      `There are no recommendations to review yet. Run \`${CLI} recommend\` first` +
+      `There are no recommendations to review yet. Run \`${sessionCommand(sessionId, "recommend")}\` first` +
         (state.stage === "clarify" || state.stage === "inspect"
-          ? `, after \`${CLI} continue\`.`
+          ? `, after \`${sessionCommand(sessionId, "continue")}\`.`
           : "."),
     );
 }
@@ -191,6 +193,11 @@ class ReviewStep {
 
   get #records(): readonly SessionRecord[] {
     return this.#opened.session.records;
+  }
+
+  /** A command for this session, as a message prints it (IMPL §2.1). */
+  #command(command: string, rest?: string): string {
+    return sessionCommand(this.#opened.sessionId, command, rest);
   }
 
   get #labels(): Labels {
@@ -255,7 +262,7 @@ class ReviewStep {
       if (stale.has(choice.recommendationId))
         problems.push(
           `Recommendation ${choice.number} relies on a decision or finding that has changed ` +
-            `since it was written: run \`${CLI} recommend\` to regenerate it, or reject it.`,
+            `since it was written: run \`${this.#command("recommend")}\` to regenerate it, or reject it.`,
         );
       for (const e of exclusions(this.#records, this.#destination.bytes, choice.recommendationId))
         if (
@@ -320,7 +327,7 @@ class ReviewStep {
       );
       if (line?.toLowerCase() !== "y" && line?.toLowerCase() !== "yes")
         return terminal.refuseKeepingEffort(
-          `Nothing was saved. Run \`${CLI} review\` to decide again.`,
+          `Nothing was saved. Run \`${this.#command("review")}\` to decide again.`,
         );
       try {
         return await this.#finish(await this.#save(plan, (log) => terminal.closeEffort(log)));
@@ -346,7 +353,7 @@ class ReviewStep {
         const line = await terminal.ask("> ");
         if (line === undefined || line === "q")
           return terminal.refuseKeepingEffort(
-            `No decision was saved. Run \`${CLI} review\` to decide again.`,
+            `No decision was saved. Run \`${this.#command("review")}\` to decide again.`,
           );
         const choice = { recommendationId: r.recommendationId, revisionId: r.id, number };
         if (line === "r") {
@@ -361,7 +368,7 @@ class ReviewStep {
           this.#deps.io.out(
             `${wrapped(
               `Recommendation ${number} can't be accepted: it relies on a decision or finding ` +
-                `that has changed. Run \`${CLI} recommend\` to regenerate it, or reject it.`,
+                `that has changed. Run \`${this.#command("recommend")}\` to regenerate it, or reject it.`,
             )}\n`,
           );
           continue;
@@ -439,7 +446,8 @@ class ReviewStep {
     for (const [i, item] of basedOn(r, this.#records).entries())
       lines.push(...wrap(i === 0 ? "Based on: " : "          ", item));
     lines.push(`Full evidence: review.md, recommendation ${number}`);
-    if (stale.has(r.recommendationId)) lines.push("", ...wrap("", STALE_NOTE));
+    if (stale.has(r.recommendationId))
+      lines.push("", ...wrap("", staleNote(this.#opened.sessionId)));
     lines.push("", "  [a] Accept   [r] Reject   [q] Quit without saving");
     return lines;
   }
@@ -509,7 +517,7 @@ class ReviewStep {
           throw new StaleProblem(
             "These accepted recommendations rely on findings or decisions that have changed, and " +
               `couldn't be regenerated: ${proposed.recommendationIds.map((id) => numbers.get(id)).join(", ")}. ` +
-              `Reject them, or run \`${CLI} recommend\` to try regenerating again.`,
+              `Reject them, or run \`${this.#command("recommend")}\` to try regenerating again.`,
           );
         }
         case "assembly_failed": {
@@ -553,7 +561,7 @@ class ReviewStep {
         ...(proposal.notes.length === 0 ? [] : ["", ...proposal.notes.flatMap((n) => wrap("", n))]),
         "",
         "The review document now has the full diff. To write this file:",
-        `  ${CLI} apply --approve ${proposal.hash}`,
+        `  ${this.#command("apply", `--approve ${proposal.hash}`)}`,
       ]),
     );
     return EXIT.done;

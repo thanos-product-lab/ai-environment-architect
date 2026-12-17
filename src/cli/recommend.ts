@@ -36,6 +36,7 @@ import {
   openForChange,
   openStorageFor,
   readDestination,
+  sessionCommand,
   startText,
 } from "./sessions.js";
 
@@ -85,9 +86,14 @@ export function refuseStage(records: readonly SessionRecord[], sessionId: string
   if (state.stage === "recommend" || (callFour && ["review", "apply"].includes(state.stage)))
     return;
   if (state.stage === "inspect")
-    throw refused(`The session hasn't been analysed yet. Run \`${CLI} continue\` first.`);
+    throw refused(
+      `The session hasn't been analysed yet. Run \`${sessionCommand(sessionId, "continue")}\` first.`,
+    );
   if (state.stage === "clarify")
-    throw refused(`Answer the questions first: \`${CLI} answer\`, or \`${CLI} continue\`.`);
+    throw refused(
+      `Answer the questions first: \`${sessionCommand(sessionId, "answer")}\`, or ` +
+        `\`${sessionCommand(sessionId, "continue")}\`.`,
+    );
   throw refused(`Recommendations come after the questions; the session is at ${state.stage}.`);
 }
 
@@ -102,7 +108,14 @@ async function run(opened: Opened, deps: CliDeps): Promise<number> {
   if (step.kind === "nothing_due") {
     await session.change((log) => moveTo(log, "review", "ready"));
     deps.io.out("Nothing is due: no call was needed.\n");
-    deps.io.out(render(["", ...(await overview(opened)), "", `Next: ${CLI} review`]));
+    deps.io.out(
+      render([
+        "",
+        ...(await overview(opened)),
+        "",
+        `Next: ${sessionCommand(opened.sessionId, "review")}`,
+      ]),
+    );
     return EXIT.done;
   }
 
@@ -138,7 +151,7 @@ async function run(opened: Opened, deps: CliDeps): Promise<number> {
   });
   try {
     if (step.kind === "regenerate")
-      await regenerate(session, step, runDepsFor, rebuilt.run, deps, progress);
+      await regenerate(session, step, runDepsFor, rebuilt.run, deps, progress, opened.sessionId);
     else {
       deps.io.out(`Sending the ${CALL_NAME.recommend}…\n`);
       const fresh = step.kind === "fresh_retry" ? { freshRetryOf: step.modelCallId } : {};
@@ -159,13 +172,20 @@ async function run(opened: Opened, deps: CliDeps): Promise<number> {
         `${error.message}\nWhat was recorded is saved. ` +
           (error.final
             ? `Start a new session: \`${CLI} start ${root}\`.`
-            : nextAction(session.records, root)),
+            : nextAction(session.records, root, opened.sessionId)),
       );
     throw error;
   }
 
   await session.change((log) => moveTo(log, "review", "ready"));
-  deps.io.out(render(["", ...(await overview(opened)), "", `Next: ${CLI} review`]));
+  deps.io.out(
+    render([
+      "",
+      ...(await overview(opened)),
+      "",
+      `Next: ${sessionCommand(opened.sessionId, "review")}`,
+    ]),
+  );
   return EXIT.done;
 }
 
@@ -176,6 +196,7 @@ async function regenerate(
   run: Parameters<typeof runRegeneration>[2],
   deps: CliDeps,
   progress: (line: string) => void,
+  sessionId: string,
 ): Promise<void> {
   deps.io.out(`Sending the ${CALL_NAME.regenerate_recommendations}…\n`);
   const before = session.records.length;
@@ -207,7 +228,8 @@ async function regenerate(
       throw new StepStop(
         `${allRejectedStop("regenerate_recommendations")} The recommendations it was sent ` +
           "relied on your earlier answer, and were withdrawn. Running `recommend` again " +
-          `would send nothing; \`${CLI} answer --correct <question>\` makes a new ` +
+          `would send nothing; \`${sessionCommand(sessionId, "answer", "--correct <question>")}\` ` +
+          "makes a new " +
           "regeneration due.",
       );
     progress(`The ${CALL_NAME.regenerate_recommendations} finished.`);
@@ -237,19 +259,20 @@ function emptiedLine(records: readonly SessionRecord[]): string {
 }
 
 /** What running `recommend` again will do (IMPL §2.7, §2.12). */
-function nextAction(records: readonly SessionRecord[], root: string): string {
+function nextAction(records: readonly SessionRecord[], root: string, sessionId: string): string {
   const step = recommendStep(records);
+  const recommend = sessionCommand(sessionId, "recommend");
   switch (step.kind) {
     case "recommend":
-      return `Run \`${CLI} recommend\` again to send it again.`;
+      return `Run \`${recommend}\` again to send it again.`;
     case "fresh_retry":
-      return `Run \`${CLI} recommend\` again to send the ${CALL_NAME.recommend} once more.`;
+      return `Run \`${recommend}\` again to send the ${CALL_NAME.recommend} once more.`;
     case "regenerate":
-      return `Run \`${CLI} recommend\` again to retry the regeneration.`;
+      return `Run \`${recommend}\` again to retry the regeneration.`;
     case "retried":
       return `Skipping a stage isn't in v0.1.0. Start a new session: \`${CLI} start ${root}\`.`;
     case "nothing_due":
-      return `Run \`${CLI} review\` to decide on the recommendations as they are.`;
+      return `Run \`${sessionCommand(sessionId, "review")}\` to decide on the recommendations as they are.`;
   }
 }
 

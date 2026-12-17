@@ -81,6 +81,7 @@ import {
   repositoryRoot,
   type Storage,
   screenStart,
+  sessionCommand,
   startText,
   takeLock,
 } from "./sessions.js";
@@ -361,7 +362,8 @@ async function start(args: readonly string[], deps: CliDeps, prompter: Prompter)
       `up to ${START_DEFAULTS.questionBudget} questions`,
     "",
     ...summary(snapshot, context, settings, "What will be sent for analysis", [
-      `Nothing has been sent. To send it for analysis: ${CLI} continue`,
+      "Nothing has been sent. To send it for analysis:",
+      `  ${sessionCommand(sessionId, "continue")}`,
       `To see every file and the reason for each: ${CLI} inspect ${root} --list`,
     ]),
   ];
@@ -369,7 +371,7 @@ async function start(args: readonly string[], deps: CliDeps, prompter: Prompter)
     lines.push(
       "",
       "Another session for this repository has no outcome yet. To resume it instead:",
-      `  ${CLI} continue --session ${other.sessionId}`,
+      `  ${sessionCommand(other.sessionId, "continue")}`,
     );
   deps.io.out(render(lines));
   return EXIT.done;
@@ -382,19 +384,21 @@ function basename(path: string): string {
 // --- status -----------------------------------------------------------------------------------
 
 const NEXT_COMMAND: Readonly<Record<Step, string | undefined>> = {
-  analysis: `${CLI} continue`,
-  answer: `${CLI} answer`,
-  recommend: `${CLI} recommend`,
-  review: `${CLI} review`,
-  apply: `${CLI} apply --approve <hash>`,
+  analysis: "continue",
+  answer: "answer",
+  recommend: "recommend",
+  review: "review",
+  apply: "apply",
   none: undefined,
 };
 
-function nextCommand(records: readonly SessionRecord[]): string | undefined {
+/** The next command, with `--session` (IMPL §2.1), and apply's with the proposal's hash. */
+function nextCommand(records: readonly SessionRecord[], sessionId: string): string | undefined {
   const step = nextStep(records);
-  if (step !== "apply") return NEXT_COMMAND[step];
-  const hash = proposedHash(records);
-  return hash === undefined ? NEXT_COMMAND.apply : `${CLI} apply --approve ${hash}`;
+  const command = NEXT_COMMAND[step];
+  if (command === undefined) return undefined;
+  if (step !== "apply") return sessionCommand(sessionId, command);
+  return sessionCommand(sessionId, command, `--approve ${proposedHash(records) ?? "<hash>"}`);
 }
 
 /** The active artifact revision's hash (DM §10): the one `apply` accepts. */
@@ -418,7 +422,7 @@ async function status(args: readonly string[], deps: CliDeps) {
   const peek = await storage.store.peekLock(sessionId);
   const lockedByLiveProcess = peek.state === "held" && !peek.stale;
   const state = latestState(records);
-  const next = nextCommand(records);
+  const next = nextCommand(records, sessionId);
   const cost = spentCost(records);
   const effort = activeEffort(records, { lockedByLiveProcess }).measured;
   const unresolved = unresolvedItems(records);
@@ -506,12 +510,12 @@ async function continueSession(args: readonly string[], deps: CliDeps, prompter:
       case "none":
         throw refused(
           `Session ${sessionId} is finished (outcome ${latestState(opened.session.records).outcome}). ` +
-            `\`${CLI} status --session ${sessionId}\` shows it.`,
+            `\`${sessionCommand(sessionId, "status")}\` shows it.`,
         );
       case "apply":
         throw refused(
           "`continue` never approves a write. To approve and write the proposed file:\n" +
-            `  ${nextCommand(opened.session.records)}`,
+            `  ${nextCommand(opened.session.records, sessionId)}`,
         );
       default:
         // Every step `continue` runs is dispatched before the session is opened.
@@ -529,7 +533,7 @@ async function analysis(opened: Opened, deps: CliDeps): Promise<number> {
   const key = apiKey(deps);
   const resume = analysisResume(session.records);
   if (resume.kind === "cannot_resume" || resume.kind === "retried")
-    throw stopped(nextAction(session.records, root));
+    throw stopped(nextAction(session.records, root, sessionId));
 
   const config = activeConfig(session.records);
   // As parsed, an absent optional field is typed as possibly undefined.
@@ -619,7 +623,7 @@ async function analysis(opened: Opened, deps: CliDeps): Promise<number> {
         `${error.message}\nWhat was recorded is saved. ` +
           (error.final
             ? `Start a new session: \`${CLI} start ${root}\`.`
-            : nextAction(session.records, root)),
+            : nextAction(session.records, root, sessionId)),
       );
     throw error;
   }
@@ -636,7 +640,7 @@ async function analysis(opened: Opened, deps: CliDeps): Promise<number> {
       "",
       `Analysis finished, with ${open.length} question${open.length === 1 ? "" : "s"} for you.`,
       "",
-      `Next: ${open.length > 0 ? `${CLI} answer` : `${CLI} recommend`}`,
+      `Next: ${sessionCommand(sessionId, open.length > 0 ? "answer" : "recommend")}`,
     ]),
   );
   return EXIT.done;
@@ -656,12 +660,13 @@ function questionsOutcome(
 }
 
 /** What running `continue` again will do, from the records as they are now (IMPL §2.4, §2.12). */
-function nextAction(records: readonly SessionRecord[], root: string): string {
+function nextAction(records: readonly SessionRecord[], root: string, sessionId: string): string {
   const startAgain = `Start a new session: \`${CLI} start ${root}\`.`;
+  const again = sessionCommand(sessionId, "continue");
   const resume = analysisResume(records);
   switch (resume.kind) {
     case "fresh_retry":
-      return `Run \`${CLI} continue\` to send the ${CALL_NAME[resume.purpose]} once more.`;
+      return `Run \`${again}\` to send the ${CALL_NAME[resume.purpose]} once more.`;
     case "retried":
       return (
         `The ${CALL_NAME[resume.purpose]}'s results failed validation again, and skipping ` +
@@ -670,7 +675,7 @@ function nextAction(records: readonly SessionRecord[], root: string): string {
     case "cannot_resume":
       return `v0.1.0 can't resume an analysis that stopped after its first call. ${startAgain}`;
     default:
-      return `Run \`${CLI} continue\` again to retry.`;
+      return `Run \`${again}\` again to retry.`;
   }
 }
 

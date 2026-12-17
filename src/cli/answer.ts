@@ -25,7 +25,6 @@ import { findingsOverview, wrap } from "./findings.js";
 import { render } from "./inspect.js";
 import type { Prompter } from "./prompt.js";
 import {
-  CLI,
   findSession,
   header,
   type Opened,
@@ -33,6 +32,7 @@ import {
   openStorageFor,
   readSession,
   screenStart,
+  sessionCommand,
 } from "./sessions.js";
 import { Terminal } from "./terminal.js";
 
@@ -47,9 +47,10 @@ const ACTOR = "developer";
 
 const HELD_BACK = "Recommendations that depend on this will be held back.";
 
-const NO_TTY =
-  `\`answer\` needs a terminal, or the answers in a file: \`${CLI} answer --answers <file>\`. ` +
-  `\`${CLI} answer --template\` prints one to fill in.`;
+const noTty = (sessionId: string) =>
+  `\`answer\` needs a terminal, or the answers in a file: ` +
+  `\`${sessionCommand(sessionId, "answer", "--answers <file>")}\`. ` +
+  `\`${sessionCommand(sessionId, "answer", "--template")}\` prints one to fill in.`;
 
 export async function answer(
   args: readonly string[],
@@ -102,7 +103,7 @@ export async function answer(
     }
     fromFile = readAnswers(text);
     if (!fromFile.ok) throw fileError(problemsText(path, fromFile.problems));
-  } else if (!deps.io.isTTY) throw usageError(NO_TTY);
+  } else if (!deps.io.isTTY) throw usageError(noTty(sessionId));
 
   const opened = await openForChange(storage, sessionId, deps, prompter);
   try {
@@ -128,7 +129,9 @@ function refuseStage(records: readonly SessionRecord[], sessionId: string): void
   if (state.outcome !== undefined)
     throw refused(`Session ${sessionId} is finished (outcome ${state.outcome}).`);
   if (state.stage === "inspect")
-    throw refused(`The session hasn't been analysed yet. Run \`${CLI} continue\` first.`);
+    throw refused(
+      `The session hasn't been analysed yet. Run \`${sessionCommand(sessionId, "continue")}\` first.`,
+    );
 }
 
 /** Moves the session to `recommend` (`ready`), unless it is there already. */
@@ -188,7 +191,7 @@ function fileReport(opened: Opened, plan: AnswerPlan, deps: CliDeps, stage: Stag
   for (const id of plan.leftOpen) lines.push(`Left open: ${id}. ${HELD_BACK}`);
   for (const id of plan.alreadyRecorded)
     lines.push(`Already recorded, not applied: ${id}. Change it with \`correction\`.`);
-  lines.push("", `Next: ${CLI} recommend`);
+  lines.push("", `Next: ${sessionCommand(opened.sessionId, "recommend")}`);
   return lines;
 }
 
@@ -212,7 +215,7 @@ async function answerOnTerminal(
     return correction(opened, terminal, pickQuestion(session.records, correct));
   const open = openQuestions(session.records);
   if (open.length === 0) {
-    refuseDue(session.records);
+    refuseDue(session.records, opened.sessionId);
     return correction(opened, terminal, await chooseAnswered(opened, terminal));
   }
   // An open question is answered at clarify, or at recommend before call 4 (IMPL §2.2, §2.6).
@@ -220,7 +223,7 @@ async function answerOnTerminal(
   if (!(stage === "clarify" || (stage === "recommend" && !recommendCompleted(session.records))))
     throw refused(
       `Questions are answered before recommendations are made; at stage ${stage}, ` +
-        `\`${CLI} answer --correct <question>\` changes an answer.`,
+        `\`${sessionCommand(opened.sessionId, "answer", "--correct <question>")}\` changes an answer.`,
     );
 
   terminal.out(
@@ -273,11 +276,12 @@ async function answerOnTerminal(
       ...(left === 0
         ? []
         : [
-            `\`${CLI} answer\` can still answer ${left === 1 ? "it" : "them"}; ` +
-              `\`${CLI} recommend\` records ${left === 1 ? "it" : "them"} as skipped.`,
+            `\`recommend\` records ${left === 1 ? "it" : "them"} as skipped. To answer ` +
+              `${left === 1 ? "it" : "them"} first:`,
+            `  ${sessionCommand(opened.sessionId, "answer")}`,
           ]),
       "",
-      `Next: ${CLI} recommend`,
+      `Next: ${sessionCommand(opened.sessionId, "recommend")}`,
     ]),
   );
   return EXIT.done;
@@ -410,9 +414,12 @@ function recommendCompleted(records: readonly SessionRecord[]): boolean {
 }
 
 /** A correction waits until the one already due has been regenerated (IMPL §2.7). */
-function refuseDue(records: readonly SessionRecord[]): void {
+function refuseDue(records: readonly SessionRecord[], sessionId: string): void {
   if (regenerationDue(records) !== undefined)
-    throw refused(`A correction is already due. Run \`${CLI} recommend\` to regenerate first.`);
+    throw refused(
+      `A correction is already due. Run \`${sessionCommand(sessionId, "recommend")}\` to ` +
+        "regenerate first.",
+    );
 }
 
 // --- corrections ------------------------------------------------------------------------------
@@ -461,7 +468,7 @@ async function correction(opened: Opened, terminal: Terminal, question: Question
     throw refused(
       `Question ${question.questionId} hasn't been answered, so there is nothing to correct.`,
     );
-  refuseDue(session.records);
+  refuseDue(session.records, opened.sessionId);
 
   let draft: Draft = { kind: "quit" };
   for (;;) {
@@ -486,6 +493,13 @@ async function correction(opened: Opened, terminal: Terminal, question: Question
     correctDecision(log, { supersedes: current.id, ...fields, actor: ACTOR, decidedAt });
     moveOn(log);
   });
-  terminal.out(render(["", "The correction was saved.", "", `Next: ${CLI} recommend`]));
+  terminal.out(
+    render([
+      "",
+      "The correction was saved.",
+      "",
+      `Next: ${sessionCommand(opened.sessionId, "recommend")}`,
+    ]),
+  );
   return EXIT.done;
 }

@@ -1,7 +1,12 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { type CliHarness, type CliHarnessOptions, started } from "../../test/support/cli.js";
+import {
+  type CliHarness,
+  type CliHarnessOptions,
+  FIRST_SESSION,
+  started,
+} from "../../test/support/cli.js";
 import {
   atClarify as atClarifyIn,
   decisions,
@@ -16,6 +21,8 @@ import {
 import type { AnswersFile } from "../core/session/answers-file.js";
 import type { RecordOf, SessionFile } from "../core/session/records.js";
 import { runCommand } from "./commands.js";
+
+const ID = FIRST_SESSION;
 
 // `answer` (IMPL §2.6): on a terminal, from a file, and corrections.
 
@@ -293,7 +300,7 @@ describe("answer on a terminal (IMPL §2.6)", () => {
     const before = session(h).records.length;
     expect(await runCommand(["answer"], h.deps)).toBe(2);
     expect(h.err()).toContain("`answer` needs a terminal, or the answers in a file");
-    expect(h.err()).toContain("aea answer --template");
+    expect(h.err()).toContain(`aea answer --session ${ID} --template`);
     expect(session(h).records).toHaveLength(before);
   });
 

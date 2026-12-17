@@ -6,6 +6,7 @@ import type { RecordOf, SessionRecord } from "../core/session/records.js";
 import { recommendationsInOrder } from "../core/session/selections-file.js";
 import { gitLine } from "./inspect.js";
 import type { Labels } from "./labels.js";
+import { sessionCommand } from "./sessions.js";
 
 // The review document (IMPL §2.8): `review.md` in the session directory, derived from the
 // records and written whole each time `review` runs. Markdown, plain enough to read as text.
@@ -38,9 +39,9 @@ const BASIS_WORDS: Readonly<Record<string, string>> = {
   existing_guidance: "existing guidance",
 };
 
-export const STALE_NOTE =
+export const staleNote = (sessionId: string) =>
   "This relies on a decision or finding that has changed since it was written. Run " +
-  "`aea recommend` to regenerate it, or reject it.";
+  `\`${sessionCommand(sessionId, "recommend")}\` to regenerate it, or reject it.`;
 
 const decoder = new TextDecoder();
 
@@ -91,7 +92,7 @@ function recommendation(
     `ID ${r.recommendationId} · revision ${r.revision}`,
     "",
   ];
-  if (input.stale.has(r.recommendationId)) lines.push(`**${STALE_NOTE}**`, "");
+  if (input.stale.has(r.recommendationId)) lines.push(`**${staleNote(input.sessionId)}**`, "");
   lines.push(...operation(r, labels), "");
   if (r.content !== undefined) lines.push("**Proposed content:**", "", ...fenced(r.content), "");
   lines.push(`**Rationale:** ${withLabels(r.rationale, input.records)}`, "", "**Support:**", "");
