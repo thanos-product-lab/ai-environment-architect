@@ -583,7 +583,7 @@ async function analysis(opened: Opened, deps: CliDeps): Promise<number> {
       deps.io.out(`Sending the ${CALL_NAME.analyse}…\n`);
       const one = await runAnalyse(session, run, { context, inspection, destination }, fresh);
       if (one.kind === "stopped") throw tokenStop("analyse", one.stop);
-      if (one.kind !== "completed") throw new StepStop(callStop("analyse", one, session));
+      if (one.kind !== "completed") throw new StepStop(await callStop("analyse", one, session));
       if (one.allRejected) throw new StepStop(allRejectedStop("analyse"));
       progress(`The ${CALL_NAME.analyse} finished.`);
 
@@ -596,7 +596,7 @@ async function analysis(opened: Opened, deps: CliDeps): Promise<number> {
         );
       else if (two.kind === "stopped") throw tokenStop("analyse_expansion", two.stop);
       else if (two.kind === "failed" || two.kind === "not_sent")
-        throw new StepStop(callStop("analyse_expansion", two, session));
+        throw new StepStop(await callStop("analyse_expansion", two, session));
       else if (two.kind === "completed") progress(`The ${CALL_NAME.analyse_expansion} finished.`);
 
       deps.io.out(`Sending the ${CALL_NAME.generate_questions}…\n`);
@@ -605,13 +605,13 @@ async function analysis(opened: Opened, deps: CliDeps): Promise<number> {
         inspection,
         destination,
       });
-      questionsOutcome(three, session);
+      await questionsOutcome(three, session);
     } else {
       const rebuilt = await rebuildRun(session.records, readDeps);
       if (!rebuilt.ok) throw new StepStop(`The analysis can't be resumed: ${rebuilt.reason}.`);
       const fresh = resume.kind === "fresh_retry" ? { freshRetryOf: resume.modelCallId } : {};
       deps.io.out(`Sending the ${CALL_NAME.generate_questions}…\n`);
-      questionsOutcome(await runGenerateQuestions(session, run, rebuilt.run, fresh), session);
+      await questionsOutcome(await runGenerateQuestions(session, run, rebuilt.run, fresh), session);
     }
     progress(`The ${CALL_NAME.generate_questions} finished.`);
   } catch (error) {
@@ -646,14 +646,14 @@ async function analysis(opened: Opened, deps: CliDeps): Promise<number> {
   return EXIT.done;
 }
 
-function questionsOutcome(
+async function questionsOutcome(
   three: Awaited<ReturnType<typeof runGenerateQuestions>>,
   session: HeldSession,
-): void {
+): Promise<void> {
   if (three.kind === "stopped") throw tokenStop("generate_questions", three.check);
   if (three.kind !== "completed") {
     if (three.kind === "failed" || three.kind === "not_sent")
-      throw new StepStop(callStop("generate_questions", three, session));
+      throw new StepStop(await callStop("generate_questions", three, session));
     throw new StepStop(`The ${CALL_NAME.generate_questions} wasn't sent.`);
   }
   if (three.allRejected) throw new StepStop(allRejectedStop("generate_questions"));

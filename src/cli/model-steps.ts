@@ -73,11 +73,11 @@ export function allRejectedStop(call: StepCall): string {
   );
 }
 
-export function callStop(
+export async function callStop(
   call: StepCall,
   outcome: { kind: "failed"; error: { kind: string; message: string } } | { kind: "not_sent" },
   session: HeldSession,
-): string {
+): Promise<string> {
   if (outcome.kind === "not_sent") {
     const calls = STEP_CALLS.find((step) => step.includes(call)) ?? [call];
     const remaining = calls.slice(calls.indexOf(call)).map((c) => `the ${CALL_NAME[c]}`);
@@ -100,7 +100,65 @@ export function callStop(
   }
   if (error.kind === "refusal")
     return `The model declined the ${CALL_NAME[call]}. ${error.message}`;
-  return `The ${CALL_NAME[call]} failed after its retries: ${error.message}`;
+  const api = error.message.startsWith("http_") ? await apiError(session) : undefined;
+  return (
+    `The ${CALL_NAME[call]} failed after its retries: ${error.message}` +
+    (api === undefined ? "" : ` ${api}`)
+  );
+}
+
+/** The most API error text shown, type and message together, in code points. */
+const API_MESSAGE_LIMIT = 300;
+
+/**
+ * The API's own error for the last failed call, read from its retained response body for display
+ * only: `invalid_request_error: Your credit balance is too low…` (IMPL §2.12). The record's
+ * `error.message` stays code-written (§4.6). Only the error body's `error.type` and
+ * `error.message` are shown, as the API sent them; the request body and the key never are. Undefined when the body wasn't retained,
+ * was purged or isn't an API error.
+ */
+export async function apiError(session: HeldSession): Promise<string | undefined> {
+  const last = session.records
+    .filter((r): r is RecordOf<"model_call"> => r.type === "model_call")
+    .at(-1);
+  if (last === undefined || last.state !== "failed" || !("retainedResponseRef" in last))
+    return undefined;
+  const ref = last.retainedResponseRef;
+  if (ref === null) return undefined;
+  const bytes = await session.readRetainedResponse(ref).catch(() => undefined);
+  if (bytes === undefined) return undefined;
+  let body: unknown;
+  try {
+    body = JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    return undefined;
+  }
+  const inner = typeof body === "object" && body !== null && "error" in body ? body.error : null;
+  if (typeof inner !== "object" || inner === null) return undefined;
+  const field = (name: string) => {
+    const value = (inner as Record<string, unknown>)[name];
+    return typeof value === "string" ? oneLine(value) : "";
+  };
+  const text = [field("type"), field("message")].filter((s) => s !== "").join(": ");
+  if (text === "") return undefined;
+  // Cut by code points, so a surrogate pair is never split.
+  const points = [...text];
+  return points.length > API_MESSAGE_LIMIT
+    ? `${points.slice(0, API_MESSAGE_LIMIT - 1).join("")}…`
+    : text;
+}
+
+/**
+ * Text from the API on one line: control characters (C0, DEL and C1, which a terminal may read
+ * as escapes), bidirectional controls and runs of whitespace become one space.
+ */
+function oneLine(text: string): string {
+  return (
+    text
+      // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are removed
+      .replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069\s]+/g, " ")
+      .trim()
+  );
 }
 
 /** A request that doesn't fit: final, since the same snapshot and settings fit no better. */

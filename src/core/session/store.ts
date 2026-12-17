@@ -156,6 +156,15 @@ export class HeldSession {
     await this.#exclusively(() => this.#writer.removeExchanges());
   }
 
+  /**
+   * A retained response body (IMPL §4.8), or undefined when it isn't there. Only a failed call's
+   * error body is read, for display (§2.12); a request body is never read back.
+   */
+  readRetainedResponse(ref: string): Promise<Uint8Array | undefined> {
+    if (!ref.startsWith("responses/")) throw new Error(`${ref} isn't a retained response`);
+    return this.#writer.read(ref);
+  }
+
   async #exclusively<R>(run: () => Promise<R>): Promise<R> {
     if (this.#changing) throw new Error("this session is already being changed");
     this.#changing = true;

@@ -91,6 +91,75 @@ describe("recommend: call 4 (IMPL §2.7)", () => {
     expect(out.split("\n").every((line) => line.length <= 80)).toBe(true);
   });
 
+  it("a rejected request shows the API's error type and message, never the request or the key", async () => {
+    const h = await atRecommend(harnesses, { env: { ANTHROPIC_API_KEY: "sk-ant-secret-key" } });
+    const body = {
+      type: "error",
+      error: {
+        type: "invalid_request_error",
+        message: "Your credit balance is too low to access the Anthropic API.\nPlease go to Plans.",
+      },
+      request_id: "req_011",
+    };
+    let sentText = "";
+    const rejected: Answer = (request: ModelRequest) => {
+      sentText = JSON.stringify(request);
+      return {
+        kind: "http_error",
+        requestBytes: new TextEncoder().encode(sentText),
+        responseBytes: new TextEncoder().encode(JSON.stringify(body)),
+        status: 400,
+      };
+    };
+    const { code, run } = await recommend(h, [rejected]);
+    expect(code).toBe(1);
+    const err = run.err();
+    expect(err).toContain(
+      "The recommendations call failed after its retries: http_400 invalid_request_error: Your " +
+        "credit balance is too low to access the Anthropic API. Please go to Plans.",
+    );
+    expect(err).not.toContain("sk-ant-secret-key");
+    expect(err).not.toContain("req_011");
+    expect(sentText).toContain("Do the tests also run in CI?");
+    expect(err).not.toContain("Do the tests also run in CI?");
+    // The record keeps the code-written message only (IMPL §4.6).
+    const call = ofType(session(h), "model_call").findLast((c) => c.purpose === "recommend");
+    expect(call).toMatchObject({
+      state: "failed",
+      error: { kind: "request", message: "http_400" },
+    });
+  });
+
+  it("a rejected request whose body isn't an API error shows the status alone", async () => {
+    const h = await atRecommend(harnesses);
+    const rejected: Answer = (request: ModelRequest) => ({
+      kind: "http_error",
+      requestBytes: new TextEncoder().encode(JSON.stringify(request)),
+      responseBytes: new TextEncoder().encode("<html>Bad gateway</html>"),
+      status: 400,
+    });
+    const { code, run } = await recommend(h, [rejected]);
+    expect(code).toBe(1);
+    expect(run.err()).toContain("The recommendations call failed after its retries: http_400\n");
+  });
+
+  it("a long API error message is cut to 300 characters", async () => {
+    const h = await atRecommend(harnesses);
+    const message = "x".repeat(400);
+    const rejected: Answer = (request: ModelRequest) => ({
+      kind: "http_error",
+      requestBytes: new TextEncoder().encode(JSON.stringify(request)),
+      responseBytes: new TextEncoder().encode(
+        JSON.stringify({ type: "error", error: { type: "invalid_request_error", message } }),
+      ),
+      status: 400,
+    });
+    const { run } = await recommend(h, [rejected]);
+    expect(run.err()).toContain(
+      `http_400 ${`invalid_request_error: ${"x".repeat(400)}`.slice(0, 299)}…\n`,
+    );
+  });
+
   it("counts the results validation left out", async () => {
     const h = await atRecommend(harnesses);
     const extra = JSON.parse(allRejected).recommendations;

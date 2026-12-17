@@ -158,7 +158,7 @@ async function run(opened: Opened, deps: CliDeps): Promise<number> {
       const four = await runRecommend(session, runDepsFor, rebuilt.run, fresh);
       if (four.kind === "stopped") throw tokenStop("recommend", four.check);
       if (four.kind === "failed" || four.kind === "not_sent")
-        throw new StepStop(callStop("recommend", four, session));
+        throw new StepStop(await callStop("recommend", four, session));
       if (four.kind !== "completed") throw new StepStop(`The ${CALL_NAME.recommend} wasn't sent.`);
       if (four.allRejected) throw new StepStop(allRejectedStop("recommend"));
       progress(`The ${CALL_NAME.recommend} finished.`);
@@ -220,7 +220,7 @@ async function regenerate(
     }
     if (part.kind === "stopped") throw tokenStop("regenerate_recommendations", part.check);
     if (part.kind === "failed" || part.kind === "not_sent")
-      throw new StepStop(callStop("regenerate_recommendations", part, session));
+      throw new StepStop(await callStop("regenerate_recommendations", part, session));
     if (part.kind !== "completed")
       throw new StepStop(`The ${CALL_NAME.regenerate_recommendations} wasn't sent.`);
     if (part.allRejected)
