@@ -475,7 +475,7 @@ The 29 `SUP-001` rejections left, by why `SUP-R01` didn't apply (approximate, in
 
 The model names things it didn't cite. That is round 2's first item.
 
-## Round 2 · prompts only (to do)
+## Round 2 · prompts only
 
 Round 2 makes new prompt versions, then does one live re-run of each of the three repositories through the CLI. Target 1 carries over: `SUP-001` rejects at most 10% of proposed items. Targets 2 and 3 still hold.
 
@@ -496,6 +496,18 @@ Caching, deferred past v0.1.0: analyse and expansion send mostly the same contex
 The `effort` comparison is deferred past v0.1.0 too; `medium` stays the default.
 
 Console: the claude-code-action discrepancy is resolved. The Console showed 1.82 USD against a priced 1.73. Its per-day view showed that this included the kutt regenerate re-run's 0.07, so the run is recorded as 1.75 USD (see that run's observations).
+
+### Round 2 result
+
+Decided on 17 December 2026: round 2 stops after kutt. claude-code-action and ofetch are not re-run.
+
+- **It ran on kutt only** (`ses_9cb95aa2`). `SUP-001` rejected 10 of the 48 items proposed in calls 1–2 (21%). The round 1 kutt run had 14 of 42 as recorded, and 11 of 42 (26%) under the round 1 validator changes.
+- **The stopping rule applied early.** To meet the 10% target across three runs, the other two would together need about 3 rejections or fewer in about 80 items. In round 1, under the validator changes (replay of calls 1–2 under `validate/0.34.0`), they had 18 of 82: ofetch 9 of 37 and claude-code-action 9 of 45. That needs a sixfold drop, where round 2's prompts took kutt from 26% to 21%, so no re-run could change the outcome.
+- **Target 1 not met.** 21% on kutt, against at most 10%.
+- **Target 2 not met on new statements.** kutt analyse `f6` and `f21`, and expansion `f6`, look like false `SUP-003` rejections (see the run's observations).
+- **Target 3 unaffected.** Round 2 changed no validator.
+- **Items 2 and 4 worked on kutt.** Item 3 is untested, because kutt has no `CLAUDE.md`. Item 1 lowered the rate but didn't meet the target.
+- **No further prompt or validator changes before v0.1.0.** The `SUP-001` rate and its causes, and the `SUP-003` false positives, go to the README as known limitations.
 
 ## Round 2 runbook
 
