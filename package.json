@@ -1,8 +1,12 @@
 {
   "name": "ai-environment-architect",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
-  "description": "Inspects a repository and proposes evidence-backed changes to its root CLAUDE.md.",
+  "description": "A command-line tool that inspects a repository, asks about what the code can't establish, and proposes evidence-backed changes to its root CLAUDE.md, writing only the exact text you approve.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thanos-product-lab/ai-environment-architect.git"
+  },
   "type": "module",
   "bin": {
     "aea": "dist/cli/main.js"
