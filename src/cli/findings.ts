@@ -61,3 +61,18 @@ export function findingsOverview(records: readonly SessionRecord[]): string[] {
   for (const g of gaps) lines.push(...wrap("  ○ ", g.statement));
   return lines;
 }
+
+/**
+ * Why an unreached question wasn't asked (IMPL §2.7, §2.8): "beyond the question budget of 5",
+ * naming the session's budget, or "not asked before the session ended".
+ */
+export function notAsked(
+  reason: "budget" | "session_ended" | undefined,
+  records: readonly SessionRecord[],
+): string {
+  if (reason !== "budget") return "not asked before the session ended";
+  const budget = records.findLast((r) => r.type === "generation_config")?.questionBudget;
+  return budget === undefined
+    ? "beyond the question budget"
+    : `beyond the question budget of ${budget}`;
+}

@@ -9,6 +9,7 @@
 
 - **Printed commands name the session (§2.1), by the developer's direction.** Every command a message prints for a session, hints, next commands and `status --json`'s `next` included, carries `--session <id>`, so it works from any directory; round 2's run on kutt ran `aea` from the product repository, where a bare `aea recommend` finds no session. `start`'s "To send it for analysis:" puts its command on a line of its own, to stay within 80 columns, and `answer`'s closing lines, with questions left open, now read "`recommend` records them as skipped. To answer them first:" with the command on its own line. Wrapping never breaks a command in backticks across lines. Recovery's "To write it now" line after an interrupted apply carries the flag too. The `inspect <repo> --list` hint is kept: the command exists, and a test runs the hint as printed.
 - **A rejected request shows the API's error (§2.12), by the developer's direction.** After `http_<status>`, the message adds the API's `error.type` and `error.message`, read from the failed call's retained response body for display only, on one line, with control and bidirectional characters removed, and cut to 300 characters together: "http_400 invalid_request_error: Your credit balance is too low…". The record's `error.message` stays code-written (§4.6), so the session format doesn't change. Only those two fields are shown, as the API sent them, never the request body or the key; the API's message may still repeat a value the request held. `HeldSession.readRetainedResponse` reads a response body only, never a request's. Without a retained body, or one that isn't an API error, the status is shown alone. §4.8's "for replay only" gains this one display-only reader. Round 2's kutt run showed only `http_400` for a credit-balance error.
+- **A topic held back by an unreached question says why (§2.7, §2.8), by the developer's direction.** `recommend`'s overview said "waits on an open question" for a question never asked, because only a skipped question was named. It now says "its question was beyond the question budget of 5", naming the session's `questionBudget`, or, beside other blockers, "waits on a skipped question; another was beyond the question budget of 5". More than one such question reads "its questions were" or "others were". The review document's held-back list says the same for the question by name.
 
 ### Changes from v0.105
 
@@ -1617,14 +1618,17 @@ Some results couldn't be verified against your repository and were left out: 1.
   Testing (new section)
     2  add · policy
 
-1 held back:
+2 held back:
   Which HTTP client new code should use (waits on a skipped question)
+  Which test runner new tests should use (its question was beyond the question
+  budget of 5)
 
 Next: aea review --session ses_01J…
 ```
 
 A recommendation is grouped under the section of its target: the target block's section, the section it adds to, or, for a new section, the new heading with "(new section)". A block is named by its section path and its place among the section's blocks of its type: `Rules › item 1`, `Setup › paragraph 2`, `Setup › code block 1`; a heading by its section path, `Rules (heading)`; a block before the first heading by its place alone, grouped under "Before the first heading". When there are none, the overview says "No recommendations for CLAUDE.md.", then the call's no-change reason when it gave one, and the next command is still `aea review`, which ends the session without changes (§2.10).
 
+A held-back topic names what blocks it: "waits on a skipped question", "an open question" or "an unresolved conflict", joined by "and". A question never asked isn't waited on: alone, it reads "its question was beyond the question budget of N", with the session's `questionBudget`, or "its question was not asked before the session ended"; beside other blockers, "waits on a skipped question; another was beyond the question budget of N". More than one such question reads "its questions were" or "others were", and questions unreached for different reasons give both reasons, joined by "and".
 
 When a regeneration part returns `emptied`, because the complete-request scan invalidated every recommendation it would have sent (§1.7), the output says that those recommendations were removed because they matched the secret scan, names the rules this run matched but never the matched text, and says that no call was needed for them. It is said once, however many parts were emptied.
 
@@ -1720,7 +1724,7 @@ Commands are always labelled **found, not run**. Recommendation wording can't be
    - **Rationale,** with each record it names shown as a label with the record's own text, such as `[decision: "Use the generated client…"]` (§3.2.6), never an ID or an alias.
    - **Support:** each supporting decision with its statement, and each supporting finding with its statement, its basis label and its cited excerpts, as path and lines followed by the lines. An excerpt whose Evidence records `added` is labelled "added by code (`SUP-R01`)". A corrected range shows the original and corrected lines.
    - **References,** each with its verification label: a path `exists`; a command `found, not run`, with the fact or decision it comes from. For a `revise`, then "Kept from the existing block:" and the paths and commands it keeps undeclared from its target block (§3.3.5): those its content holds undeclared, found as apply finds them ([`DOMAIN_MODEL.md`](DOMAIN_MODEL.md) §11.1), that the target block also holds as tokens. Each has its kind and its label, a path `exists` and a command `found, not run`, with no fact or decision to name. "None." only when there are neither.
-3. **Held back:** the current held-back topics (§4.4.2), each with what blocks it.
+3. **Held back:** the current held-back topics (§4.4.2), each with what blocks it: "waits on question "…" (skipped)", or, for a question never asked, "question "…" was beyond the question budget of 5", naming the session's `questionBudget`, or "question "…" was not asked before the session ended".
 4. **Still unresolved:** the unresolved items (§4.4.2): gaps, unresolved conflicts, and skipped, unreached or open questions, derived from the records, never from a model's held-back entries. An unreached question says why: `Not asked (question budget)` or `Not asked (session ended)`. The counts of unresolved items in §2.9 and §2.10 come from the same list.
 5. **Notes on assembly,** once a file is proposed: an addition whose anchor an accepted `remove` takes, and a section left with only its heading, worded as in §2.7.
 6. **Diff:** the full unified diff from the current `CLAUDE.md` (or an empty file) to the proposed content, with three lines of context, made with jsdiff (ADR 0002). There is none until a file is proposed.

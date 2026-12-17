@@ -1,11 +1,13 @@
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  CALLS_1_TO_3,
   type CliHarness,
   FIRST_SESSION,
   recommendations,
   recorded,
+  started,
 } from "../../test/support/cli.js";
 import {
   atClarify,
@@ -254,6 +256,76 @@ describe("recommend: call 4 (IMPL §2.7)", () => {
     expect(again.run.out()).toContain("Nothing is due: no call was needed.");
     expect(again.run.sent).toHaveLength(0);
     expect(latestState(session(h))).toMatchObject({ stage: "review" });
+  });
+});
+
+/** Call 3 with seven questions: with the budget of 5, the last two are recorded unreached. */
+function sevenQuestions(): string {
+  const first = JSON.parse(recorded("generate_questions")).questions[0];
+  const more = [["F-2"], ["F-1"], ["F-4"], ["F-1", "F-2"], ["F-2", "F-4"], ["F-1", "F-4"]].map(
+    (resolves, i) => ({
+      key: `q${i + 2}`,
+      prompt: `Which test runner should package ${i + 2} use?`,
+      reason: "The manifest names vitest, but nothing says it is required.",
+      resolves,
+      scope: { kind: "repository" },
+      options: [{ label: "vitest" }, { label: "Any runner" }],
+    }),
+  );
+  return JSON.stringify({ questions: [first, ...more] });
+}
+
+describe("recommend: topics held back by an unreached question (IMPL §2.7, §2.8)", () => {
+  it("says the question was beyond the question budget, naming it, not that it waits", async () => {
+    const h = await started({ script: [...CALLS_1_TO_3.slice(0, 2), sevenQuestions()] });
+    harnesses.push(h);
+    expect(await runCommand(["continue"], h.deps)).toBe(0);
+    expect(questions(session(h)).map((q) => q.status)).toEqual([
+      ...Array(5).fill("open"),
+      "unreached",
+      "unreached",
+    ]);
+    const answered = await onTerminal(
+      h,
+      ["answer"],
+      [
+        [QUESTION, "1"],
+        [SCOPE, ""],
+        [EXCEPTIONS, ""],
+        [QUESTION, "q"],
+        [SUMMARY, "y"],
+      ],
+    );
+    expect(answered.code).toBe(0);
+    const callFour = JSON.stringify({
+      recommendations: [],
+      heldBack: [
+        { topic: "Package 6's test runner", blockedBy: ["Q-6"] },
+        { topic: "Packages 2 and 6", blockedBy: ["Q-2", "Q-6"] },
+        { topic: "Packages 6 and 7", blockedBy: ["Q-6", "Q-7"] },
+      ],
+      noChangeReason: "Every topic waits on a question.",
+    });
+    const { code, run } = await recommend(h, [callFour]);
+    expect(code, run.err()).toBe(0);
+    const out = run.out();
+    expect(out).toContain("3 held back:");
+    expect(out).toContain("Packages 6 and 7 (its questions were beyond the question budget of 5)");
+    expect(out).toContain(
+      "Package 6's test runner (its question was beyond the question budget of 5)",
+    );
+    expect(out).toContain(
+      "Packages 2 and 6 (waits on a skipped question; another was beyond the question\n  budget of 5)",
+    );
+    expect(out).not.toContain("an open question");
+
+    // With nothing to decide, review writes the document and ends the session (IMPL §2.10).
+    expect((await onTerminal(h, ["review"], [])).code).toBe(0);
+    const document = readFileSync(join(h.storage, "sessions", ID, "review.md"), "utf8");
+    expect(document).toContain(
+      '- Package 6\'s test runner: question "Which test runner should package 6 use?" was ' +
+        "beyond the question budget of 5",
+    );
   });
 });
 

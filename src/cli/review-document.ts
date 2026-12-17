@@ -4,6 +4,7 @@ import { keptReferences, snapshotNames } from "../core/session/kept-references.j
 import type { Revised } from "../core/session/log.js";
 import type { RecordOf, SessionRecord } from "../core/session/records.js";
 import { recommendationsInOrder } from "../core/session/selections-file.js";
+import { notAsked } from "./findings.js";
 import { gitLine } from "./inspect.js";
 import type { Labels } from "./labels.js";
 import { sessionCommand } from "./sessions.js";
@@ -64,7 +65,7 @@ export function reviewDocument(input: DocumentInput): string {
   lines.push("", "## Held back", "");
   if (state.heldBack.length === 0) lines.push("Nothing is held back.");
   for (const h of state.heldBack)
-    lines.push(`- ${h.topic}: waits on ${h.blockedBy.map((id) => blocker(id, state)).join(", ")}`);
+    lines.push(`- ${h.topic}: ${heldBy(h.blockedBy, state, records)}`);
   lines.push("", "## Still unresolved", "");
   const unresolved = unresolvedItems(records);
   if (unresolved.length === 0) lines.push("Nothing is unresolved.");
@@ -260,6 +261,24 @@ export function withLabels(text: string, records: readonly SessionRecord[]): str
     if (record?.type === "decision") return `[decision: "${record.statement}"]`;
     return id;
   });
+}
+
+/**
+ * What holds a topic back: "waits on question "…" (skipped)"; a question never asked says why,
+ * "question "…" was beyond the question budget of 5" (IMPL §2.8).
+ */
+function heldBy(ids: readonly string[], state: State, records: readonly SessionRecord[]): string {
+  const waits: string[] = [];
+  const unasked: string[] = [];
+  for (const id of ids) {
+    const question = state.questions.get(id);
+    if (question?.status === "unreached")
+      unasked.push(
+        `question "${question.prompt}" was ${notAsked(question.unreachedReason, records)}`,
+      );
+    else waits.push(blocker(id, state));
+  }
+  return [...(waits.length === 0 ? [] : [`waits on ${waits.join(", ")}`]), ...unasked].join("; ");
 }
 
 function blocker(id: string, state: State): string {

@@ -14,7 +14,7 @@ import { latestState, moveTo, type RecommendStep, recommendStep } from "../core/
 import type { HeldSession } from "../core/session/store.js";
 import type { CliDeps } from "./deps.js";
 import { EXIT, refused, stopped, usageError } from "./exit.js";
-import { wrap } from "./findings.js";
+import { notAsked, wrap } from "./findings.js";
 import { render } from "./inspect.js";
 import type { Labels } from "./labels.js";
 import {
@@ -329,16 +329,34 @@ function heldBackLines(records: readonly SessionRecord[]): string[] {
   return [
     "",
     `${state.heldBack.length} held back:`,
-    ...state.heldBack.flatMap((h) => wrap("  ", `${h.topic} (${blockers(h, state)})`)),
+    ...state.heldBack.flatMap((h) => wrap("  ", `${h.topic} (${blockers(h, state, records)})`)),
   ];
 }
 
-function blockers(entry: RecordOf<"held_back">, state: ReturnType<typeof currentState>): string {
-  const what = entry.blockedBy.map((id) => {
+/**
+ * What holds a topic back: "waits on a skipped question", or, for a question never asked,
+ * "its question was beyond the question budget of 5" ("its questions were" for more than one);
+ * both, "waits on a skipped question; another was beyond the question budget of 5" ("others
+ * were"). Questions unreached for different reasons give both reasons, joined by "and" (IMPL §2.7).
+ */
+function blockers(
+  entry: RecordOf<"held_back">,
+  state: ReturnType<typeof currentState>,
+  records: readonly SessionRecord[],
+): string {
+  const waits: string[] = [];
+  const unasked: string[] = [];
+  for (const id of entry.blockedBy) {
     const question = state.questions.get(id);
-    if (question !== undefined)
-      return question.status === "skipped" ? "a skipped question" : "an open question";
-    return "an unresolved conflict";
-  });
-  return `waits on ${[...new Set(what)].join(" and ")}`;
+    if (question === undefined) waits.push("an unresolved conflict");
+    else if (question.status === "unreached")
+      unasked.push(notAsked(question.unreachedReason, records));
+    else waits.push(question.status === "skipped" ? "a skipped question" : "an open question");
+  }
+  const why = [...new Set(unasked)].join(" and ");
+  const many = unasked.length > 1;
+  if (waits.length === 0) return `its question${many ? "s were" : " was"} ${why}`;
+  const waitsOn = `waits on ${[...new Set(waits)].join(" and ")}`;
+  if (unasked.length === 0) return waitsOn;
+  return `${waitsOn}; ${many ? "others were" : "another was"} ${why}`;
 }
