@@ -1,0 +1,19 @@
+## Commands
+
+- `npm run dev`: starts the server from `server/server.js` and restarts it on file changes.
+- `npm run start`: starts the server in production mode.
+- `npm run migrate`: applies the latest Knex migrations.
+- `npm run migrate:make`: creates a new Knex migration.
+- `npm run docs:build`: generates the API docs.
+
+## Verifying changes
+
+Verify a change by running `npm run dev` and checking the change manually. For database changes, also run `npx knex migrate:latest` against both SQLite and Postgres.
+
+## Code style
+
+No linter or formatter is used. Match the style of the surrounding code.
+
+## Database compatibility
+
+Database code must stay compatible with SQLite, Postgres and MySQL/MariaDB. `server/knex.js` exposes `isPostgres`, `isSQLite`, `isMySQL` and `compatibleILIKE` on the db instance for dialect differences, and `dateToUTC` in `server/utils/utils.js` formats dates for each database.

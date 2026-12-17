@@ -584,3 +584,85 @@ rm -rf "$RUN"
 ```
 
 After all three runs, total `SUP-001` across them against target 1 and the stopping rule above. Adding the runs to the replay contract test (`test/live-replay.test.ts`) is a separate change.
+
+## ses_9cb95aa2-b69c-423d-a846-20b7a535208b · 2026-12-17 · kutt-round2
+
+- Commit: `279b491b53bbd01fbae70f603222526962772061`
+- Model: `claude-opus-5-5`, effort `medium`
+- Call 2: sent
+- Budget: not reached
+- Expansion round: 3 requests, 3 executed
+
+### Sends
+
+| Seq | Call | Attempt | State | Error | Proposed | Accepted | Corrected | Relabelled | Rejected | Input | Output | Cache read | Cache write | Cost |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 15 | analyse | 1 | completed |  | 37 | 25 | 0 | 2 | 12 | 79241 | 8106 | 0 | 0 | $0.4791 |
+| 79 | analyse_expansion | 1 | completed |  | 11 | 8 | 0 | 0 | 3 | 92786 | 3351 | 0 | 0 | $0.4382 |
+| 94 | generate_questions | 1 | completed |  | 7 | 7 | 0 | 0 | 0 | 10071 | 1268 | 0 | 0 | $0.0656 |
+| 117 | recommend | 1 | failed | request: http_400 | unknown (no_response) | 0 | 0 | 0 | unknown (no_response) | unknown (no_response) | unknown (no_response) | unknown (no_response) | unknown (no_response) | unknown (usage_unknown:input,output,cacheRead,cacheWrite) |
+| 121 | recommend | 1 | completed |  | 10 | 7 | 0 | 0 | 3 | 13233 | 4963 | 0 | 0 | $0.1522 |
+
+### By call
+
+| Call | Sends | Retries | Schema failures | Refusals | Truncated | Truncation rate | Corrected citations |
+|---|---|---|---|---|---|---|---|
+| analyse | 1 | 0 | 0 | 0 | 0 | 0.0% | 0 of 48 |
+| analyse_expansion | 1 | 0 | 0 | 0 | 0 | 0.0% | 0 of 7 |
+| generate_questions | 1 | 0 | 0 | 0 | 0 | 0.0% |  |
+| recommend | 2 | 0 | 0 | 0 | 0 | 0.0% |  |
+
+### Rejections and corrections by rule
+
+| Call | Rule | Rejected | Corrected | Relabelled |
+|---|---|---|---|---|
+| analyse | GAP-002 | 0 | 0 | 2 |
+| analyse | SUP-001 | 8 | 0 | 0 |
+| analyse | SUP-002 | 1 | 0 | 0 |
+| analyse | SUP-003 | 3 | 0 | 0 |
+| analyse_expansion | SUP-001 | 2 | 0 | 0 |
+| analyse_expansion | SUP-003 | 1 | 0 | 0 |
+| recommend | REF-001 | 1 | 0 | 0 |
+| recommend | REF-004 | 1 | 0 | 0 |
+| recommend | REF-005 | 1 | 0 | 0 |
+
+### Cost
+
+- Estimated before each send, summed: $2.3441
+- Priced from reported usage, summed: $1.1351 + 1 unknown
+- Tokens reported, summed: 213019 + 4 unknown
+- Console spend limit: 20 USD, set on 01 Dec 2026
+- Console spend for this run: 1.14 USD
+
+### Across saved runs
+
+- Call 2 ran in 4 of 4 saved sessions where it is known whether it was needed.
+
+### Observations
+
+Round 2 items:
+
+- **Item 1, `SUP-001`: 10 of 48 items proposed in calls 1–2 (21%)**, against 14 of 42 (33%) in round 1. The cause has shifted. Checked against the sent excerpts:
+  - 3 name a token beyond the cited lines of a cited file. `f17`'s `ban` is on line 105, and it cites 116–118. `f24`'s `parseQuery` is outside 78–83. `f25`'s `express-validator` is on line 2, and it cites 20–23.
+  - 7 write inline code that no file holds as written: placeholders, globs or paths the model put together. These are call 1 `f3` `<KEY>_FILE`, `f11` `Accept: text/html`, `f13` `redis.remove.*`, `f19` `docs/api/static` and `f23` `@types/*`, and call 2 `f3` `custom/views` and `f4` `custom/css` and `custom/images`. In the README, under `/custom`, they are bold **css**, **images** and **views**, and the tree has only `custom/.gitkeep`.
+  Rejecting the second group is correct: inline code should be literal. Prompt candidate: never write a paraphrase, placeholder or glob as inline code.
+- **Item 2, `replace`: worked.** Call 2 replaced `F-22`, the gap that the Contributing section wasn't sent, with `f1`, the Contributing finding. It also replaced `C-1` with `c1`, adding `.example.env` as a third member. Both were accepted. No `REV-002`.
+- **Item 3, `revise`: not applicable.** kutt has no `CLAUDE.md`.
+- **Item 4, command support: worked.** Each of `r1`'s five commands names its own script fact (`F-1` to `F-5`). `r2`'s `npm run dev` names `F-1`, and its `npx knex migrate:latest` names `D-2` (the decision route). Round 1's `r1` had cited `F-10` for `npm start`.
+
+Other:
+
+- **`SUP-003`: 4 rejections, 3 of them apparently false.** Round 1's changes cleared every case in the old runs, but these are new statements.
+  - Call 1 `f6`: "for migrations only" restates the comment "this configuration is for migrations only". The quoted-phrase rule needs a word on each side, and *only* ends the comment.
+  - Call 1 `f21`: "`JWT_SECRET` has only a `devDefault`" restates one cited line that holds the whole definition.
+  - Call 2 `f6`: "when none is given" uses *none* as a pronoun, not a quantifier.
+  - Call 1 `f14`: "run only when `NODE_APP_INSTANCE === 0`". One `if` doesn't show that nothing else starts the jobs, so this rejection looks correct. Round 1's version said "are loaded when", without *only*.
+  Target 2 is not met on new statements. Decide after all three runs: one more validator change, or a known limitation.
+- **`SUP-002`, correct.** `f10` says "often", a word the prompt forbids.
+- **The unimported `CustomError` in `users.handler.js`, third time.** `f17` is supported apart from `ban`. Lines 1–6 are the whole import block (the whole file was sent) with no `CustomError`, and line 117 throws one. It is probably a real bug in kutt: banning a user that doesn't exist would throw a `ReferenceError`. Cites the imports and the use, so an absence within a file nearly passes now.
+- **Recommend lost 3 of 10:**
+  - `r5`, `REF-005`, correct. Its content names `OIDC_POMPT`, which only `F-8` holds, and `F-8` isn't in its support.
+  - `r6`, `REF-004`, correct under the rule. `server/views` is in `F-11`'s statement and in the tree, but not in its evidence, which holds `__dirname, "views"`. The rules don't match: analyse 1.0.1 lets a statement name a tree path its excerpt doesn't hold, but a reference needs the path in the evidence. Validator candidate: a tree path in the supporting finding's accepted statement satisfies `REF-004`.
+  - `r7`, `REF-001`, false: plain-text "Node.js" read as a path. This is the second time on kutt (round 1's `r2`). The candidate from round 1 still applies: a plain-text token is a path only if it contains `/` or exactly names a snapshot entry.
+- **Applied.** Four sections, 908 bytes, in the scratch copy. Q-4 was skipped and Q-6 and Q-7 were unreached, so each blocked topic was held back.
+- **Cost.** $1.14 priced, against a $2.34 estimate (2.1×). The first call 4 send failed on "credit balance too low". The CLI showed only `http_400` (CLI bug list).
