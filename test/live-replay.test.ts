@@ -29,6 +29,7 @@ const run = (path: string) => fileURLToPath(new URL(`./fixtures/live/${path}/`, 
 const OFETCH = run("ofetch/ses_dd088742-387c-4d19-9a1b-a905eff40db9");
 const KUTT = run("kutt/ses_4c7e4dc7-0c9d-4e7e-addd-0a67d94bad8a");
 const CLAUDE_CODE_ACTION = run("claude-code-action/ses_fa6c4629-466a-4829-af36-65c6ee074510");
+const KUTT_ROUND_2 = run("kutt/ses_9cb95aa2-b69c-423d-a846-20b7a535208b");
 
 const pick = (events: readonly { itemKey: string; rule: string; outcome: string }[]) =>
   events.map(({ itemKey, rule, outcome }) => ({ itemKey, rule, outcome }));
@@ -380,6 +381,14 @@ describe("replaying every completed call of every committed run (IMPL §3.8.1)",
         },
       ],
     },
+    {
+      // Calibration round 2, through the CLI and under the current validator: nothing differs.
+      name: "kutt round 2",
+      dir: KUTT_ROUND_2,
+      calls: 4,
+      notes: [],
+      differences: [],
+    },
   ];
 
   it("runs under validate/0.34.0", () => {
@@ -459,6 +468,30 @@ describe("replaying every completed call of every committed run (IMPL §3.8.1)",
         reason: "the call failed",
       },
     ]);
+  });
+
+  it("reports the kutt round 2 run's failed first call 4 as not replayed", () => {
+    const failed = replayRun(KUTT_ROUND_2, { first: 4, last: 4 }).calls.filter(
+      (c) => c.kind !== "replayed",
+    );
+    expect(failed).toEqual([
+      {
+        kind: "not_replayed",
+        purpose: "recommend",
+        seq: 117,
+        code: "not_replayable",
+        reason: "the call failed",
+      },
+    ]);
+  });
+
+  it("gives the kutt round 2 run's SUP-001 rejections in calls 1–2: 10 of 48", () => {
+    const calls = replayed(KUTT_ROUND_2, 1, 2);
+    const sum = (f: (c: CallReplay) => number) => calls.reduce((n, c) => n + f(c), 0);
+    expect(sum((c) => c.replayed.counts.rejectedByRule["SUP-001"] ?? 0)).toBe(10);
+    const proposed = (c: CallReplay) =>
+      c.replayed.counts.proposed.state === "known" ? c.replayed.counts.proposed.value : Number.NaN;
+    expect(sum(proposed)).toBe(48);
   });
 
   it("gives the claude-code-action run's recorded rejections by rule", () => {
