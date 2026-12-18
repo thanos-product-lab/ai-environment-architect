@@ -234,9 +234,9 @@ Met: the acceptance test passes both passes on kutt's snapshot, byte for byte, a
   - partial duplication of an existing block, which no rule compares (claude-code-action `r5`).
 - [ ] CLI sessions export what `pnpm live-rates` and `pnpm live-replay` read: the retained requests and responses, the manifest, `session.json` with its root replaced and `content/`, in the live-run layout (M6 protocol, step 5). Round 2's re-runs need it. The live-run's `setup.json` and `answers.json` have no CLI equivalent: the setup each call records, and the answers file when one was used, are added if the protocol still needs them.
 - [ ] Session export, mapped to the Evaluation Requirements (DM §14, IMPL §4), with text withheld for a secret match given as hashes, including the value a `REF-001` or `REF-003` detail names (IMPL §4.10), with each rationale's record references shown as labels (IMPL §3.2.6), with retained exchanges only under `--include-inputs`, and saying when they were purged (IMPL §4.8).
-- [ ] Check every item of ADR 0001's definition of done.
+- [x] Check every item of ADR 0001's definition of done. Checked on 18 December 2026: items 1–6 and 8 are met, item 6 with the gap in IMPL §2.15 (no resume between calls 1 and 3); item 7, the export for evaluation, is not met, as the export items above are not built.
 - [ ] A recorded demo run on kutt.
-- [ ] README: limitations. List everything under "Deferred past v0.1.0", that sessions meant to measure effort must be run interactively (IMPL §2.13), and the `SUP-001` rate and its causes if round 2 misses target 1.
+- [x] README: limitations. List everything under "Deferred past v0.1.0", that sessions meant to measure effort must be run interactively (IMPL §2.13), and the `SUP-001` rate and its causes if round 2 misses target 1. The full list is `docs/KNOWN_LIMITATIONS.md`.
 - [ ] Update the README status, and tag `v0.1.0`.
 - [ ] Hand the release to the evaluation maintainer for the pilot.
 
@@ -308,3 +308,4 @@ Maintenance checks for stale paths and commands; scoped rule files; a local web 
 - **8 December 2026:** slice 6 done, and M7 with it: the acceptance test on kutt, the header first, the IMPL §2.12 tests, cost and effort in words, and the spec review's fixes (IMPL v0.105). Three §2.14 items are tested more narrowly than they ask; they're listed under M7's Done when.
 - **16 December 2026:** calibration round 2 is prompts only, and one round: prompt caching and the `effort` comparison are deferred past v0.1.0, and if `SUP-001` still rejects more than 10% of the items proposed in calls 1–2 across the three re-runs, that goes in the README as a known limitation (IMPL v0.106).
 - **17 December 2026:** calibration round 2 stops after kutt, by the developer's decision: the stopping rule already applied, so claude-code-action and ofetch are not re-run. M8's live CLI session requirement is met by kutt's round 2 run, with ofetch and claude-code-action covered by their M6 runs and the replay test. The dogfooding step becomes a recorded demo run on kutt.
+- **18 December 2026:** README rewritten for v0.1.0, with `docs/KNOWN_LIMITATIONS.md` and `docs/V0.1.0_FREEZE.md`; ADR 0001's definition of done checked. The README status is updated; the `v0.1.0` tag is left to the developer.
