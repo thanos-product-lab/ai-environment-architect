@@ -2,8 +2,6 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { checkExport } from "../src/core/export/privacy.js";
-import { exportedReader, exportRun } from "../src/core/export/run-export.js";
 import {
   type AnalyseSettings,
   analysePhase,
@@ -15,6 +13,8 @@ import {
 import { phaseSetup, withPhase } from "../scripts/live/setup.js";
 import { DEFAULT_CONTEXT_SETTINGS } from "../src/core/context/tiers.js";
 import { DEFAULT_TOKEN_SETTINGS } from "../src/core/context/token-settings.js";
+import { checkExport } from "../src/core/export/privacy.js";
+import { exportedReader, exportRun } from "../src/core/export/run-export.js";
 import { comparePaths } from "../src/core/paths.js";
 import type { ModelRequest } from "../src/core/request.js";
 import { rebuildRun } from "../src/core/run/rebuild.js";

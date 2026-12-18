@@ -13,7 +13,6 @@ import { readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { exportRun } from "../src/core/export/run-export.js";
 import { callTwoShare, renderRates, runRates } from "../scripts/live/rates.js";
 import { replayRun } from "../scripts/live/replay.js";
 import { loadRun } from "../scripts/live-rates.js";
@@ -21,6 +20,7 @@ import { bodyBytes, messageBody, readMessage } from "../src/adapters/claude/clie
 import { runCommand } from "../src/cli/commands.js";
 import type { ModelPorts } from "../src/cli/deps.js";
 import { openStorageFor } from "../src/cli/sessions.js";
+import { exportRun } from "../src/core/export/run-export.js";
 import { sha256 } from "../src/core/hash.js";
 import type { ModelRequest, SendResult } from "../src/core/request.js";
 import { scopeProblem } from "../src/core/session/answers-file.js";
@@ -325,10 +325,9 @@ async function checkExports(h: CliHarness): Promise<void> {
   try {
     const sessionDir = join(h.storage, "sessions", sessionIdOf(h));
     const file = session(h) as SessionFile;
-    const files = await exportRun(
-      file,
-      { read: (ref) => readFile(join(sessionDir, ref)).then((b) => new Uint8Array(b)) },
-    );
+    const files = await exportRun(file, {
+      read: (ref) => readFile(join(sessionDir, ref)).then((b) => new Uint8Array(b)),
+    });
     for (const [path, bytes] of files) {
       mkdirSync(dirname(join(dir, path)), { recursive: true });
       writeFileSync(join(dir, path), bytes);

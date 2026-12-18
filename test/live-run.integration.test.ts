@@ -15,8 +15,6 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { checkExport } from "../src/core/export/privacy.js";
-import { exportRun } from "../src/core/export/run-export.js";
 import {
   type AnalyseSettings,
   analysePhase,
@@ -29,6 +27,8 @@ import { openGitReader } from "../src/adapters/git/git-reader.js";
 import { openStorage } from "../src/adapters/storage/node-storage.js";
 import { DEFAULT_CONTEXT_SETTINGS } from "../src/core/context/tiers.js";
 import { DEFAULT_TOKEN_SETTINGS } from "../src/core/context/token-settings.js";
+import { checkExport } from "../src/core/export/privacy.js";
+import { exportRun } from "../src/core/export/run-export.js";
 import { comparePaths } from "../src/core/paths.js";
 import { openSession } from "../src/core/session/store.js";
 import { DEFAULT_SNAPSHOT_SETTINGS } from "../src/core/snapshot/snapshot.js";

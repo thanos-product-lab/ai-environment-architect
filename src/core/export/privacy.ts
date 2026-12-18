@@ -88,7 +88,7 @@ export function privacyHit(
  * them) or `~`, or right before or after `@`.
  */
 export function nameIn(text: string, name: string): boolean {
-  const n = escape(name);
+  const n = escapeRegExp(name);
   const before = "(?<![A-Za-z0-9_])";
   const after = "(?![A-Za-z0-9_])";
   const pattern =
@@ -105,6 +105,6 @@ export function refusalText(refusal: ExportRefusal): string {
     : `${refusal.path} contains the ${refusal.kind}`;
 }
 
-function escape(text: string): string {
+function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 }

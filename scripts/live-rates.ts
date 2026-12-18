@@ -13,9 +13,9 @@ import { existsSync } from "node:fs";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { exportedReader } from "../src/core/export/run-export.js";
 import { loadSession } from "../src/core/session/load.js";
 import type { SessionFile } from "../src/core/session/records.js";
-import { exportedReader } from "../src/core/export/run-export.js";
 import { appendRates, callTwoShare, renderRates, runRates, updateRates } from "./live/rates.js";
 
 const PRODUCT = fileURLToPath(new URL("../", import.meta.url));
