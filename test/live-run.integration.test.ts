@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { exportRun } from "../scripts/live/export.js";
+import { exportRun } from "../src/core/export/run-export.js";
 import {
   type AnalyseSettings,
   analysePhase,

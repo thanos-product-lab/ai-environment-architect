@@ -461,6 +461,8 @@ describe("responses are for replay only (IMPL §4.8)", () => {
     // and send.ts only writes the reference and the file of the response it received.
     // model-steps.ts reads a failed call's error body to show the API's error, and records
     // nothing from it (IMPL §2.12, §4.8).
+    // run-export.ts copies the retained files into an export byte for byte, without parsing
+    // them (IMPL §4.8, §4.10).
     const root = join(import.meta.dirname, "..", "..");
     const sources = (dir: string): string[] =>
       readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -476,6 +478,7 @@ describe("responses are for replay only (IMPL §4.8)", () => {
       .sort();
     expect(mentioning).toEqual([
       "cli/model-steps.ts",
+      "core/export/run-export.ts",
       "core/session/calls.ts",
       "core/session/load.ts",
       "core/session/records.ts",

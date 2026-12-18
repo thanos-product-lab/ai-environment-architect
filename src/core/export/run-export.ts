@@ -1,7 +1,7 @@
-import { comparePaths } from "../../src/core/paths.js";
-import type { ContentReader } from "../../src/core/session/load.js";
-import type { RecordOf, SessionFile } from "../../src/core/session/records.js";
-import { serialiseSession } from "../../src/core/session/serialise.js";
+import { comparePaths } from "../paths.js";
+import type { ContentReader } from "../session/load.js";
+import type { RecordOf, SessionFile } from "../session/records.js";
+import { serialiseSession } from "../session/serialise.js";
 
 // The fixture export (M6 live-run protocol, step 5): each retained request and response as
 // `<seq>-<call>.request.json` and `.response.json`, the content files the session names, a

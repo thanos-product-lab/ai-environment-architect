@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { exportedReader, exportRun, forbiddenIn } from "../scripts/live/export.js";
+import { exportedReader, exportRun, forbiddenIn } from "../src/core/export/run-export.js";
 import {
   type AnalyseSettings,
   analysePhase,

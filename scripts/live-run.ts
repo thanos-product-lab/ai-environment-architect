@@ -42,7 +42,7 @@ import {
 } from "../src/core/session/answers-file.js";
 import { openSession } from "../src/core/session/store.js";
 import { DEFAULT_SNAPSHOT_SETTINGS } from "../src/core/snapshot/snapshot.js";
-import { exportRun, forbiddenIn } from "./live/export.js";
+import { exportRun, forbiddenIn } from "../src/core/export/run-export.js";
 import {
   type AnalyseSettings,
   analysePhase,

@@ -13,7 +13,7 @@ import { readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { exportRun } from "../scripts/live/export.js";
+import { exportRun } from "../src/core/export/run-export.js";
 import { callTwoShare, renderRates, runRates } from "../scripts/live/rates.js";
 import { replayRun } from "../scripts/live/replay.js";
 import { loadRun } from "../scripts/live-rates.js";
