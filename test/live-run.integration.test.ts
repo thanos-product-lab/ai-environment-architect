@@ -15,6 +15,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
+import { checkExport } from "../src/core/export/privacy.js";
 import { exportRun } from "../src/core/export/run-export.js";
 import {
   type AnalyseSettings,
@@ -180,7 +181,13 @@ describe("analyse on a real git repository, with the real adapters", () => {
       // The export holds neither the root nor the storage directory.
       const loaded = await openSession(phase.writer);
       if (!loaded.ok) throw new Error("the session doesn't load");
-      await exportRun(loaded.file, phase.writer, [root, storageDir]);
+      const files = await exportRun(loaded.file, phase.writer);
+      expect(
+        checkExport(files, [
+          { kind: "repository root", value: root },
+          { kind: "storage directory", value: storageDir },
+        ]),
+      ).toBeUndefined();
     } finally {
       await release();
     }

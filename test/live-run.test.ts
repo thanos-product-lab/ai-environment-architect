@@ -2,7 +2,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { exportedReader, exportRun, forbiddenIn } from "../src/core/export/run-export.js";
+import { checkExport } from "../src/core/export/privacy.js";
+import { exportedReader, exportRun } from "../src/core/export/run-export.js";
 import {
   type AnalyseSettings,
   analysePhase,
@@ -611,7 +612,7 @@ describe("the fixture export (M6 live-run protocol, step 5)", () => {
   it("writes each retained request and response as <seq>-<call>, byte for byte", async () => {
     const { r } = await throughRecommend();
     const file = await savedFile(r.store);
-    const out = await exportRun(file, r.store, []);
+    const out = await exportRun(file, r.store);
     const started = file.records.filter(
       (x): x is RecordOf<"model_call"> => x.type === "model_call" && x.state === "started",
     );
@@ -634,7 +635,7 @@ describe("the fixture export (M6 live-run protocol, step 5)", () => {
   it("replaces only the session's root with the repository's name", async () => {
     const { r } = await throughRecommend();
     const file = await savedFile(r.store);
-    const out = await exportRun(file, r.store, []);
+    const out = await exportRun(file, r.store);
     const exported = JSON.parse(new TextDecoder().decode(out.get("session.json"))) as SessionFile;
     expect(exported.session.repository).toEqual({ name: "fixture", root: "fixture" });
     expect({ ...exported, session: file.session }).toEqual(file);
@@ -642,14 +643,14 @@ describe("the fixture export (M6 live-run protocol, step 5)", () => {
 
   it("gives a run directory whose session loads with every check passing", async () => {
     const { r } = await throughRecommend();
-    const out = await exportRun(await savedFile(r.store), r.store, []);
+    const out = await exportRun(await savedFile(r.store), r.store);
     const loaded = await loadSession(out.get("session.json") as Uint8Array, exportedReader(out));
     expect(loaded).toMatchObject({ ok: true });
   });
 
   it("writes a manifest with the commit, the versions, and each call's events and counts", async () => {
     const { r } = await throughRecommend();
-    const out = await exportRun(await savedFile(r.store), r.store, []);
+    const out = await exportRun(await savedFile(r.store), r.store);
     const manifest = JSON.parse(new TextDecoder().decode(out.get("manifest.json")));
     expect(manifest).toMatchObject({ repository: "fixture", commit: PIN, sessionId: "ses_live" });
     expect(manifest.calls.map((c: { purpose: string }) => c.purpose)).toEqual([
@@ -676,7 +677,7 @@ describe("the fixture export (M6 live-run protocol, step 5)", () => {
       requestBytes: new TextEncoder().encode(JSON.stringify(request)),
     });
     await analyse(r.phase([failing, failing, failing, failing]), SETTINGS);
-    const out = await exportRun(await savedFile(r.store), r.store, []);
+    const out = await exportRun(await savedFile(r.store), r.store);
     const manifest = JSON.parse(new TextDecoder().decode(out.get("manifest.json")));
     expect(manifest.calls).toHaveLength(4);
     for (const call of manifest.calls) {
@@ -689,26 +690,15 @@ describe("the fixture export (M6 live-run protocol, step 5)", () => {
     }
   });
 
-  it("refuses to export a file holding the local root, the storage path or the key", async () => {
+  it("exports no file holding the local root, which it replaces, or text the check is given", async () => {
     const { r } = await throughRecommend();
-    const file = await savedFile(r.store);
+    const out = await exportRun(await savedFile(r.store), r.store);
     // The root is replaced, so no exported file holds it.
-    expect((await exportRun(file, r.store, ["/r/fixture"])).size).toBeGreaterThan(0);
+    expect(checkExport(out, [{ kind: "repository root", value: "/r/fixture" }])).toBeUndefined();
     // A value a retained request holds, standing in for a leaked key.
-    await expect(exportRun(file, r.store, ["Run the tests before pushing."])).rejects.toThrow(
-      /forbidden/,
-    );
-  });
-});
-
-describe("the forbidden-value check", () => {
-  it("names the first file holding a value, never the value", () => {
-    const files = new Map([
-      ["setup.json", new TextEncoder().encode('{"a":1}')],
-      ["answers.json", new TextEncoder().encode('{"answer":"see /Users/dev/x"}')],
-    ]);
-    expect(forbiddenIn(files, ["/Users/dev"])).toBe("answers.json");
-    expect(forbiddenIn(files, ["", "/nowhere"])).toBeUndefined();
+    expect(
+      checkExport(out, [{ kind: "API key", value: "Run the tests before pushing." }]),
+    ).toMatchObject({ reason: "privacy", kind: "API key" });
   });
 });
 

@@ -24,6 +24,7 @@ import { API_VERSION, createClaudeClient } from "../src/adapters/claude/client.j
 import { PRICE_TABLE } from "../src/adapters/claude/prices.js";
 import { openRepositoryFs } from "../src/adapters/fs/node-repository-fs.js";
 import { openGitReader } from "../src/adapters/git/git-reader.js";
+import { readLocalIdentity } from "../src/adapters/git/local-identity.js";
 import { loadReleasedPrompts } from "../src/adapters/prompts/released.js";
 import {
   checkStorageOutsideRepository,
@@ -42,7 +43,8 @@ import {
 } from "../src/core/session/answers-file.js";
 import { openSession } from "../src/core/session/store.js";
 import { DEFAULT_SNAPSHOT_SETTINGS } from "../src/core/snapshot/snapshot.js";
-import { exportRun, forbiddenIn } from "../src/core/export/run-export.js";
+import { checkExport, type Forbidden, refusalText } from "../src/core/export/privacy.js";
+import { exportRun } from "../src/core/export/run-export.js";
 import {
   type AnalyseSettings,
   analysePhase,
@@ -128,12 +130,17 @@ export async function main(argv: readonly string[], env: NodeJS.ProcessEnv): Pro
   const runDir = join(PRODUCT, "test", "fixtures", "live", values.repo, sessionId);
   if ((await checkStorageOutsideRepository(runDir, root)).inside)
     return fail(`the run directory ${runDir} is inside ${root}`);
-  const forbidden = [
-    root,
-    storage.path,
-    homedir(),
-    PRODUCT.replace(/\/$/, ""),
-    ...(key.ok ? [key.key] : []),
+  // The privacy check (IMPL §4.10): the export's own values, and the product's directory.
+  const identity = await readLocalIdentity(root, homedir());
+  const forbidden: readonly Forbidden[] = [
+    { kind: "repository root", value: root },
+    { kind: "storage directory", value: storage.path },
+    { kind: "home directory", value: homedir() },
+    { kind: "product directory", value: PRODUCT.replace(/\/$/, "") },
+    { kind: "API key", value: key.ok ? key.key : undefined },
+    { kind: "git email", value: identity.gitEmail },
+    { kind: "host name", value: identity.hostname },
+    { kind: "user name", value: identity.username },
   ];
 
   // 2. The phase's own inputs, and for `analyse` the snapshot, clean at the pin, before the lock,
@@ -229,7 +236,7 @@ export async function main(argv: readonly string[], env: NodeJS.ProcessEnv): Pro
     const loaded = await openSession(writer);
     if (loaded.ok) {
       try {
-        const files = await exportRun(loaded.file, writer, forbidden);
+        const files = await exportRun(loaded.file, writer);
         const setupPath = join(runDir, "setup.json");
         if (phase !== "export") {
           const productCommit = (await git(PRODUCT, ["rev-parse", "HEAD"]))?.trim() ?? null;
@@ -259,9 +266,17 @@ export async function main(argv: readonly string[], env: NodeJS.ProcessEnv): Pro
             "answers.json",
             encode(serialiseAnswers(answersTemplate(sessionId, loaded.file.records))),
           );
-        const found = forbiddenIn(files, forbidden);
-        if (found !== undefined)
-          throw new Error(`${found} contains a forbidden value (a local path or the key)`);
+        const refusal = checkExport(files, forbidden);
+        if (refusal !== undefined) {
+          process.stderr.write(
+            [
+              `Not exported: ${refusalText(refusal)}. Nothing was written to ${runDir}.`,
+              `The session is saved in ${join(storage.path, "sessions", sessionId)}.`,
+              "",
+            ].join("\n"),
+          );
+          return 3;
+        }
         for (const [path, bytes] of files) {
           await mkdir(dirname(join(runDir, path)), { recursive: true });
           await writeFile(join(runDir, path), bytes);

@@ -328,7 +328,6 @@ async function checkExports(h: CliHarness): Promise<void> {
     const files = await exportRun(
       file,
       { read: (ref) => readFile(join(sessionDir, ref)).then((b) => new Uint8Array(b)) },
-      [],
     );
     for (const [path, bytes] of files) {
       mkdirSync(dirname(join(dir, path)), { recursive: true });

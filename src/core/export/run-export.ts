@@ -8,8 +8,8 @@ import { serialiseSession } from "../session/serialise.js";
 // manifest, and `session.json` with its local root replaced by the repository's name. `<seq>` is
 // the `seq` of the call's `started` revision, so each file names its record.
 //
-// Before anything is returned, every file is checked for each forbidden string (the local root,
-// the storage directory and the API key): none may leave the machine in a fixture.
+// It only builds the files. Whoever writes them runs `checkExport` (privacy.ts) over everything
+// it writes first, so a refusal writes nothing (IMPL §4.10).
 
 type ModelCall = RecordOf<"model_call">;
 
@@ -52,7 +52,6 @@ export const pad = (seq: number) => String(seq).padStart(4, "0");
 export async function exportRun(
   file: SessionFile,
   content: ContentReader,
-  forbidden: readonly string[],
 ): Promise<Map<string, Uint8Array>> {
   const name = file.session.repository.name;
   const out = new Map<string, Uint8Array>();
@@ -125,22 +124,7 @@ export async function exportRun(
     ),
   );
 
-  const found = forbiddenIn(out, forbidden);
-  if (found !== undefined)
-    throw new Error(`${found} contains a forbidden value (a local path or the key)`);
   return out;
-}
-
-/** The first file holding any of `forbidden`, which is never named in the result. */
-export function forbiddenIn(
-  files: ReadonlyMap<string, Uint8Array>,
-  forbidden: readonly string[],
-): string | undefined {
-  for (const [path, bytes] of files) {
-    const text = new TextDecoder().decode(bytes);
-    if (forbidden.some((value) => value !== "" && text.includes(value))) return path;
-  }
-  return undefined;
 }
 
 /** Every `content/` reference anywhere in the records, sorted bytewise. */
