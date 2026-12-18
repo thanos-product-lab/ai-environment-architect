@@ -1,8 +1,8 @@
 # Domain Model
 
 **AI Environment Architect · AI Product Studio**  
-**Date:** 16 December 2026  
-**Version:** 0.42 — consolidated specification  
+**Date:** 18 December 2026  
+**Version:** 0.43 — consolidated specification  
 **Status:** Proposed specification for the first implementation slice. Not implemented code.
 
 **Supersedes:** the earlier Data Model and Review Decisions v0.1 and Domain Model v0.2 design drafts, which are not kept in this repository. This is the single authoritative domain model.
@@ -10,6 +10,10 @@
 **Authorities:** [Product Thesis](../product/PRODUCT_THESIS.md) v0.1, [Product Evaluation Requirements](../product/EVALUATION_REQUIREMENTS.md) (5 October 2026), [ADR 0001: Standalone TypeScript CLI](../decisions/0001-standalone-typescript-cli.md) (5 October 2026). The evaluation requirements are a product-facing document outside the frozen evaluation materials; their export requirements are adopted directly in §14.
 
 **Companion:** [Implementation Specification](IMPLEMENTATION_SPEC.md).
+
+### Changes from v0.42
+
+- **v0.1.0 exports the session itself (§14, §15), by the developer's decision of 18 December 2026.** `aea export` writes a copy of the session: its records, the retained model exchanges, its content files, the review document and a manifest of each call's versions ([`IMPLEMENTATION_SPEC.md`](IMPLEMENTATION_SPEC.md) §4.10). It therefore holds repository content, the excerpts sent to the model included, and says so; excerpts and exchanges are no longer an option off by default. Nothing is written until the export passes the secret scan and a check for the local machine's paths, names, email and key. The projection mapped to the evaluation requirements, described below, is deferred past v0.1.0.
 
 ### Changes from v0.41
 
@@ -742,7 +746,13 @@ Active effort is the sum of these intervals. This is an approximation: a develop
 
 ## 14. Export
 
-A versioned projection generated from session records. It is never edited directly. It maps to the handoff's suggested session export:
+**In v0.1.0** the export is a copy of the session, written to a new directory: `session.json` with the repository's local path replaced by its name, the retained model requests and responses, the content files, the review document when there is one, and a manifest giving each model call's versions and the session's generation settings ([`IMPLEMENTATION_SPEC.md`](IMPLEMENTATION_SPEC.md) §4.10). Every record the evaluation needs is in it, failed items, superseded decisions and unknown values with their reasons included.
+
+- It holds repository content: the excerpts sent to the model, and the quotes in the records. It is shared only as the repository's owner would allow, and the command says so.
+- Nothing is written until every file passes the secret scan and the privacy check, which refuses the local machine's paths, user and host names, git email and API key, naming the file and the kind of value, never the value.
+- It is never written inside the repository: only apply writes there (§11).
+
+**Deferred past v0.1.0: the evaluation projection.** A versioned projection generated from session records, never edited directly, mapping to the handoff's suggested session export as below. Its design is kept for when it is built:
 
 | Handoff section | Source records |
 |---|---|
@@ -754,7 +764,7 @@ A versioned projection generated from session records. It is never edited direct
 | Measurements | Elapsed time, active developer effort and its method, model usage and cost with `costBasis`, explicit reasons for missing values |
 | Outcome | Session `outcome` and `completeness`, mapped to completed, partial or failed; apply attempts and failure details |
 
-The export always states whether its artifact content is proposed, approved or applied. It includes the findings, conflicts, questions and recommendation revisions that failed validation, with their text and rules. It contains no credentials and no source content beyond cited excerpts. Including excerpts, and the quotes in items that failed validation, is a visible export option, off by default, because they may be sensitive. The format and the mapping to the evaluation requirements are in [`IMPLEMENTATION_SPEC.md`](IMPLEMENTATION_SPEC.md) §4.10.
+The projection always states whether its artifact content is proposed, approved or applied. It includes the findings, conflicts, questions and recommendation revisions that failed validation, with their text and rules. It contains no credentials and no source content beyond cited excerpts. Including excerpts, and the quotes in items that failed validation, is a visible export option, off by default, because they may be sensitive. The format and the mapping to the evaluation requirements are in [`IMPLEMENTATION_SPEC.md`](IMPLEMENTATION_SPEC.md) §4.10.1.
 
 ## 15. Persistence
 
@@ -763,7 +773,7 @@ The export always states whether its artifact content is proposed, approved or a
 - Writes use temporary files and atomic rename. A lock file prevents two CLI processes from opening one session.
 - Load validates the schema version and all internal references. Unsupported versions are rejected with a clear message. Until v0.1.0 there are no migrations: a session in an older format is refused, and the developer starts a new one ([`IMPLEMENTATION_SPEC.md`](IMPLEMENTATION_SPEC.md) §4.9).
 - Revisions are appended, never mutated. No event-sourcing framework is needed.
-- Exact model request and response bodies may be retained in the session directory, for replay, under the `retainModelInputs` policy ([`IMPLEMENTATION_SPEC.md`](IMPLEMENTATION_SPEC.md) §1.12). They are excluded from exports by default, deleted with the session, and can be purged separately. The snapshot itself still stores no full source content.
+- Exact model request and response bodies may be retained in the session directory, for replay, under the `retainModelInputs` policy ([`IMPLEMENTATION_SPEC.md`](IMPLEMENTATION_SPEC.md) §1.12). v0.1.0's export copies them (§14); they are deleted with the session, and can be purged separately. The snapshot itself still stores no full source content.
 
 ## 16. Scenario walkthroughs
 
@@ -802,7 +812,7 @@ The export always states whether its artifact content is proposed, approved or a
 - `no_change` performs no write.
 - Unknown cost is never exported as zero.
 - Every model item that fails validation is kept with its text and rules, and never treated as current.
-- The export distinguishes proposed, approved and applied content, and its hashes match the session.
+- The export's hashes match the session, and nothing is exported that the secret scan or the privacy check refuses. The evaluation projection, when built, distinguishes proposed, approved and applied content.
 
 ## 18. Remaining implementation choices
 

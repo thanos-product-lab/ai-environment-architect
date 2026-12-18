@@ -1,9 +1,14 @@
 # Implementation Specification
 
 **AI Environment Architect · AI Product Studio**  
-**Date:** 17 December 2026  
-**Version:** 0.107  
+**Date:** 18 December 2026  
+**Version:** 0.108  
 **Status:** Proposed specification. Sections 1–4 are proposed.
+
+### Changes from v0.107
+
+- **v0.1.0's export is the run export (§4.10, §2.2, §4.8), by the developer's decision of 18 December 2026.** `aea export [--session <id>] --out <dir>` writes the session as the live-run protocol exports it: `session.json` with its root replaced by the repository's name, the retained requests and responses, the content files, `review.md` when there is one, and `manifest.json`, whose calls now give their versions in the form `docs/V0.1.0_FREEZE.md` checks, with the session's generation settings. It reuses the live-run exporter, moved from `scripts/live/export.ts` to `src/core/export/run-export.ts`. It holds repository content, the retained exchanges included, and says so; `--include-excerpts` and `--include-inputs` are gone. The projection mapped to the Evaluation Requirements becomes §4.10.1, deferred past v0.1.0: the session file holds every record it would draw on. The export copies retained responses byte for byte, which §4.8 now allows; nothing is built from them.
+- **The privacy check (§4.10), for `aea export` and `scripts/live-run.ts`.** To the forbidden values (the repository root, the storage directory, the home directory and the API key) it adds the host name, the user name and git's `user.email`, when set. A hit writes nothing, names the file and the kind of value, never the value, and exits with 3. Paths, the key and the email match exactly. A host or user name matches exactly and only standing alone; one shorter than 5 characters, or a common account name, only in a home path or next to `@`. The export also passes the secret scan (§1.7), as §4.10 already required.
 
 ### Changes from v0.106
 
@@ -1377,11 +1382,11 @@ The command is `aea`, the `bin` of the package `ai-environment-architect`. Promp
 | `aea continue [options]` | Run the next step for the session's stage, with that step's options (below) |
 | `aea delete <session-id>` | Delete a session and its retained inputs and responses, after confirmation |
 | `aea inspect [path] [--list \| --json] [--debug]` | Show the "What we read" summary (§2.4) for the repository at `path` without starting a session. Nothing is sent or written |
-| `aea export <session-id> [--include-excerpts] [--include-inputs] [--out <dir>]` | Write the session export (§4.10, [`DOMAIN_MODEL.md`](DOMAIN_MODEL.md) §14). Built in M8 |
+| `aea export [--session <id>] --out <dir>` | Write a copy of the session, with what was sent to the model, to a new directory (§4.10, [`DOMAIN_MODEL.md`](DOMAIN_MODEL.md) §14). Needs no key and sends nothing |
 
-**Which session.** `status`, `answer`, `recommend`, `review`, `apply` and `continue` take `--session <id>`. Without it they use the most recent session whose root is the repository containing the current directory (§4.3), loading each candidate with the load checks and skipping unreadable ones. Every command prints the session ID it used. `delete` always needs the ID. An ID with no session directory is reported, and nothing is created: only `start` creates a session (§4.7).
+**Which session.** `status`, `answer`, `recommend`, `review`, `apply`, `continue` and `export` take `--session <id>`. Without it they use the most recent session whose root is the repository containing the current directory (§4.3), loading each candidate with the load checks and skipping unreadable ones. Every command prints the session ID it used. `delete` always needs the ID. An ID with no session directory is reported, and nothing is created: only `start` creates a session (§4.7).
 
-**Common to every command that changes a session.** It resolves the storage directory and refuses one inside the repository before anything is read (§4.2), takes the lock (§2.11, §4.7), runs the load checks, then recovery (§2.11), and only then its own step. It releases the lock on exit, including on `SIGINT` and `SIGTERM`. `status`, `inspect` and `export` take no lock and write nothing. `--debug` adds stack traces to errors, and `--json` is accepted by `status`, `inspect` and `export`.
+**Common to every command that changes a session.** It resolves the storage directory and refuses one inside the repository before anything is read (§4.2), takes the lock (§2.11, §4.7), runs the load checks, then recovery (§2.11), and only then its own step. It releases the lock on exit, including on `SIGINT` and `SIGTERM`. `status`, `inspect` and `export` take no lock and write nothing. `--debug` adds stack traces to errors, and `--json` is accepted by `status` and `inspect`.
 
 **Stages after call 4.** Once call 4 has completed, `answer` (to correct), `recommend` and `review` are allowed at stages `recommend`, `review` and `apply`, while the session has no outcome; each appends the stage it leaves the session at. So the developer can go back to the decisions after a file was proposed, or reject a recommendation a failing regeneration left stale. A call 4 whose every result failed validation doesn't count: `review` then refuses with exit 3 and points to `recommend` and its one fresh retry, or, after it, to a new session, so it can't end the session as `no_change` in the stage's place (§2.12).
 
@@ -1409,6 +1414,7 @@ A command ended by `SIGINT` or `SIGTERM` removes its lock and raises the signal 
 | `recommend` | Stage `recommend`, or after call 4 as above; no file changed since the snapshot | Before call 4, the `skipped` revision of every question still open (`skipQuestion`); a `session_state` (`recommend`, `running`); call 4 or 5 and their records: recommendation revisions, `held_back`, `no_change_reason`, invalidations; a `session_state` to `review`, also when nothing was due; after a stop, a `session_state` back to `recommend`, `awaiting_user` | 0, 1, 3 (stage, a file changed) |
 | `review` | Stage `review`, or after call 4 as above | In one change: `selection`s, rejections first; an `artifact_revision` when at least one is accepted; a `session_state` to `apply` (`awaiting_user`), or, with none accepted or none to decide, the outcome `no_change` with stage `complete` and status `completed` (§2.10); the step's effort interval closed (opened, alone, at the first prompt), or one `file_input` interval. The review document (§2.8), outside the records | 0, 1, 2 (a file that fails its checks, such as decisions that exclude each other or can't be combined; no file and no TTY), 3 (an accepted recommendation that lost its support while the step was open; quit or not confirmed at the summary). On a terminal, a clash or a recommendation without current support is refused at its prompt, and a set that can't be combined asks for the decisions again |
 | `apply --approve <hash>` | Stage `apply` with no outcome; an active artifact revision whose `proposedHash` is `<hash>`; the destination a regular file or absent; no attempt `started` | After the freshness checks: a `review` `approved` with `contentHash` `<hash>`, unless a usable approval with that hash exists; `apply_attempt` revisions: one `blocked`, or `started` then `succeeded` or `failed`; after `succeeded`, the outcome `applied` with stage `complete` and status `completed`. A warning's prompt records its effort interval, or `--acknowledge` one `file_input` interval | 0, 1 (the write failed), 2 (`--acknowledge` on a terminal), 3 (stage or outcome, wrong hash, unsafe destination, blocked, a warning not acknowledged or acknowledged with the wrong count) |
+| `export --out <dir>` | A session; `--out` doesn't exist or is an empty directory, and isn't inside the session's repository root; the export passes the secret scan and the privacy check (§4.10) | None, and nothing in the session directory: the files of §4.10 in `--out` | 0, 1 (load failure; a write that failed part way, naming the directory), 2 (no `--out`, an argument), 3 (no session; storage inside the repository; `--out` not empty or inside the repository; a secret or privacy match, naming the file and the rule or kind) |
 | `delete <session-id>` | The session directory exists; confirmed on a terminal, `[y/N]`, defaulting to no | None: the whole directory is removed, even for a session that fails the load checks | 0, 1 (the lock was taken over at the prompt; nothing is removed), 3 (not confirmed, no TTY, locked) |
 
 ### 2.3 Start
@@ -2907,7 +2913,7 @@ An empty variable counts as unset, as in the XDG specification.
       inputs/sha256-<hex>.json     retained request bodies (§4.8)
       responses/sha256-<hex>.json  retained response bodies, for replay (§4.8)
       review.md                    the review document, derived and rewritten by `review` (§2.8)
-      exports/<timestamp>/         exports written by default (§4.10)
+      exports/<timestamp>/         the projection's default directory (§4.10.1, deferred)
 ```
 
 Files under `content/`, `inputs/` and `responses/` are **content-addressed**: the name is the SHA-256 of the file's exact bytes. Identical content is stored once, and load can verify every file against its name.
@@ -3071,7 +3077,7 @@ The Evaluation Requirements ask to "preserve the complete findings and recommend
 - **Failed citations of an accepted finding** are kept on that finding as `failedCitations`, each the citation as proposed with its `rejectedBy`, merged duplicates (`CIT-009`) included. `droppedCitations` stays their count (DM §6.3).
 - **A response that fails the schema** has no items, so it creates no failed records: only its `SCHEMA` events, with the proposed count unknown (§3.5). A response that wasn't parsed has no events either (§3.6). Its text is kept only in the retained response, for replay (§4.8).
 - **Validation events still hold no response text** (§3.5). The text lives only in the failed records, so it can be controlled in one place.
-- **Quoted source.** A failed item's citations may quote repository content. In the export these quotes follow the excerpt option (§4.10): without `--include-excerpts`, each `quote` is replaced by its `quoteHash`.
+- **Quoted source.** A failed item's citations may quote repository content. v0.1.0's export (§4.10) keeps them, as it keeps every record. In the projection (§4.10.1, deferred) these quotes follow the excerpt option: without `--include-excerpts`, each `quote` is replaced by its `quoteHash`.
 
 ### 4.5 Conflicts, findings and the `analyse_expansion` outcomes
 
@@ -3116,7 +3122,7 @@ The `started` revision is written before the request is sent:
 
 ```ts
 type Known<T> = { state: "known"; value: T } | { state: "unknown"; reason: string };
-// A total of parts, any of which may be unknown (§4.10 "Totals and unknowns").
+// A total of parts, any of which may be unknown (§4.10.1 "Totals and unknowns").
 type Total = { state: "known"; value: number }
   | { state: "unknown"; reason: string; knownPartsSum: number };
 
@@ -3216,8 +3222,8 @@ This implements §1.12, which covers responses as well as requests.
 - With `retainModelInputs` on (default), the exact request body of every model call is stored as `inputs/sha256-<hex>.json` and referenced by `retainedInputRef` on the call and in its input manifest (§1.13). The exact response body is stored as `responses/sha256-<hex>.json`, referenced by `retainedResponseRef`.
 - Requests are sent non-streaming, so the response has one body, and it is stored as the bytes received, before parsing (ADR 0003). The stored request is the body bytes sent.
 - Only bodies are retained. Request and response headers, and so the API key and any other credential, are never stored in `inputs/`, in `responses/` or in `session.json`.
-- Retained responses are for replay only. Nothing reads them to build records, the export or the review: items that failed validation have their own records (§4.4.3). One exception, for display only: when a call fails with an HTTP error, the CLI reads that call's retained error body to show the API's error type and message (§2.12). It records nothing from it.
-- Retained exchanges are never in an export unless `--include-inputs` is given.
+- Retained responses are for replay, and are copied into the export (§4.10). Nothing reads them to build records, the export's other files or the review: items that failed validation have their own records (§4.4.3). One exception, for display only: when a call fails with an HTTP error, the CLI reads that call's retained error body to show the API's error type and message (§2.12). It records nothing from it.
+- The export (§4.10) copies the retained requests and responses byte for byte, without parsing them. Nothing in the export is built from them.
 - `purge-inputs`, not in v0.1.0's CLI (§2.15), appends an `inputs_purged` record and saves it, and only then deletes `inputs/` and `responses/`, so a crash in between leaves a session that loads. Load then allows those references to point at missing files. `delete` removes the whole session directory.
 - With retention off, both references are `null`, and replay needs the original files at their recorded hashes (§1.12). With it on, the request reference is always set; the response reference is `null` when there is no response body, as after a transport failure or an interruption.
 
@@ -3246,7 +3252,46 @@ A session that passes is loaded as a list of typed records. On resume, which eve
 
 ### 4.10 Export
 
-`aea export <session-id> [--include-excerpts] [--include-inputs] [--out <dir>] [--json]` writes a directory. By default it is `sessions/<id>/exports/<timestamp>/`, in the storage directory, which is never inside the repository (§4.2). `--out` refuses any path inside the session's repository root.
+v0.1.0's export is the run export: the session as the live-run protocol exports it (M6, step 5), in the layout `pnpm live-rates` and `pnpm live-replay` read. One exporter, `src/core/export/run-export.ts`, serves `aea export` and `scripts/live-run.ts`. The projection mapped to the Evaluation Requirements (§4.10.1) is deferred past v0.1.0 (decided 18 December 2026): the session file holds every record it would draw on.
+
+`aea export [--session <id>] --out <dir>` finds the session as every command does (§2.2), takes no lock (§4.7), needs no API key and sends nothing. It writes nothing in the session directory.
+
+```text
+session.json                  the session file, with the root replaced by the repository's name
+<seq>-<call>.request.json     each retained request; <seq> is that of the call's `started` revision
+<seq>-<call>.response.json    each retained response, when there is one
+content/sha256-<hex>          every content file the records name
+review.md                     the review document (§2.8), when there is one
+manifest.json                 the calls and the settings, below
+```
+
+- **`--out`** is required. It must not exist, or must be an empty directory; anything else is refused, exit 3. It is refused when it is the session's repository root or inside it, compared by real paths as for storage (§4.2): only apply writes to a repository ([`DOMAIN_MODEL.md`](DOMAIN_MODEL.md) §11).
+- **The manifest** has `repository` (the name), `commit` (the snapshot's, or `null`), `sessionId`, `productVersion` (the session header's), `generation` (each `generation_config` revision's `revision`, `requestedModel`, `effort`, `budget`, `questionBudget` and `expansion`) and `calls`. Each call, one per model-call lineage in record order, has its `seq`, `modelCallId`, `purpose`, `attempt`, `retryOf`, final `state`, file names and retained references; `versions`, with the fields `docs/V0.1.0_FREEZE.md` checks: `promptVersion`, `promptHash`, `schemaVersion`, `schemaHash`, `validatorVersion`, `detectorVersion`, `apiVersion` and `priceTable`; `requestedModel` and `returnedModel`; and once the call ended, its `error`, `counts` and `validationEvents`. Fixtures exported before v0.108 have the older `versions`, with prompt and schema as one "version hash" string each; the readers use only the file names and references.
+- **It holds repository content.** The retained requests hold the excerpts that were sent, and the records hold quotes. The usage text and the command's output say so: share it only as the repository's owner would allow.
+- **Checks before anything is written.** Every file is built in memory first. Then the secret scan (§1.7) runs over each file: a match refuses, exit 3, naming the file and the rule, never the text. Then the privacy check, below. Only then is `--out` created and written. A write that fails part way stops, exit 1, naming the directory, which may hold part of the export.
+- **Deterministic.** The same session gives the same bytes. Nothing in the export comes from the clock.
+
+**The privacy check.** Run on every file of an export, by `aea export` and by `scripts/live-run.ts`, which adds its own product directory. A hit writes nothing, names the file and the kind of value, never the value, and exits with 3.
+
+| Kind | Value | Match |
+|---|---|---|
+| repository root | the session's root as recorded | exact |
+| storage directory | the resolved storage directory (§4.2) | exact |
+| home directory | the user's home directory | exact |
+| API key | the key variable's value, when set | exact |
+| git email | `git config --get user.email`, run in the repository root when it exists, when set | exact |
+| host name | the operating system's host name | name rule |
+| user name | the operating system's user name | name rule |
+
+Exact means the value's bytes, case included, anywhere in the file. An empty value is skipped.
+
+**The name rule.** A host or user name matches exactly, case included, and only standing alone: the characters on either side, if any, aren't ASCII letters, digits or `_`, so `dev` doesn't match in `devDependencies`. A name shorter than 5 characters, or one of the common account names `admin`, `build`, `docker`, `guest`, `runner`, `server`, `ubuntu`, `users`, `vagrant` and `worker`, matches only where it names someone: right after `/home/`, `/Users/`, `\Users\` or `~`, or right before or after `@`. Such a name is too likely to be an ordinary word in repository content, as `dev` is in `npm run dev`; what would identify the machine's user is a home path or an address. A host name of `localhost` isn't checked. The check is a guard against the local environment leaking, not a search for personal data: repository content can hold other people's names and addresses, which the export keeps.
+
+#### 4.10.1 The evaluation projection (deferred past v0.1.0)
+
+The design below was set before v0.1.0 and is kept for when the projection is built. It replaces nothing above.
+
+`aea export <session-id> [--include-excerpts] [--include-inputs] [--out <dir>] [--json]` would write a directory. By default it is `sessions/<id>/exports/<timestamp>/`, in the storage directory, which is never inside the repository (§4.2). `--out` refuses any path inside the session's repository root.
 
 ```text
 export.json            the record below
@@ -3328,7 +3373,9 @@ A `failed` session's failure details come from the `error` fields of its failed 
 - Load rejects an apply attempt whose `expectedOriginal`, `intendedHash` or `resultHash` isn't its artifact revision's, or whose review is of another artifact revision.
 - A failed regeneration action invalidates its recommendation as `not_reconsidered`, and a failed developer edit keeps its validation events.
 - Proposing with an accepted revision whose support is no longer current, after a regeneration that failed schema validation, creates nothing and names the revision; once it is rejected, proposing continues.
-- The export: each section contains its records, alias tables, input manifests and returned models included; `contentState` is right in the proposed, approved, applied and no-change cases; `evaluationStatus` follows every row of the outcome mapping; excerpts, failed items' quotes and exchanges appear only with their options; hashes match the session; unknown totals carry reasons; a seeded secret stops the export; `--out` inside the repository is refused.
+- The run export (§4.10): it writes the files of the layout, `review.md` only when there is one; the manifest's versions are each call's recorded ones; it is the same bytes twice; `--out` that exists and isn't empty, or is inside the repository, is refused with nothing written; a seeded secret is refused, naming the file and the rule; it needs no key and leaves the session directory unchanged. The kutt round 2 fixtures export again to the same `session.json` and exchanges.
+- The privacy check: a hit for each kind of value refuses with the file and the kind, never the value; a short or common name hits only in a home path or next to `@`, a longer one only standing alone; `localhost` and empty values are never checked.
+- The evaluation projection (§4.10.1, deferred): each section contains its records, alias tables, input manifests and returned models included; `contentState` is right in the proposed, approved, applied and no-change cases; `evaluationStatus` follows every row of the outcome mapping; excerpts, failed items' quotes and exchanges appear only with their options; hashes match the session; unknown totals carry reasons; a seeded secret stops the export; `--out` inside the repository is refused.
 - Nothing in `src/core/session/` or `src/core/export/` reads the clock, randomness or the filesystem directly.
 
 ### 4.12 Open points for this section
