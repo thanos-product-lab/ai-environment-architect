@@ -250,7 +250,7 @@ export type SpentCost =
 /**
  * The cost of every call so far, for `status` (IMPL §2.2): the sum of the latest revisions' known
  * costs, or unknown with the known part when any call's cost is unknown or it is still started
- * (§4.10 "Totals and unknowns"). Estimates never stand in for a cost here.
+ * (§4.10.1 "Totals and unknowns"). Estimates never stand in for a cost here.
  */
 export function spentCost(records: readonly SessionRecord[]): SpentCost {
   let sum = 0;

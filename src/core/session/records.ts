@@ -1180,7 +1180,7 @@ export const known = <T extends z.ZodType>(value: T) =>
     z.strictObject({ state: z.literal("unknown"), reason: nonEmpty }),
   ]);
 
-/** A total of parts, any of which may be unknown (§4.10 "Totals and unknowns"). */
+/** A total of parts, any of which may be unknown (§4.10.1 "Totals and unknowns"). */
 export const total = z.union([
   z.strictObject({ state: z.literal("known"), value: z.number().min(0) }),
   z.strictObject({
