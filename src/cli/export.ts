@@ -63,6 +63,11 @@ export async function exportSession(args: readonly string[], deps: CliDeps): Pro
           "choose a directory outside it. Nothing was written.",
       );
   }
+  if ((await checkStorageOutsideRepository(out, storage.path)).inside)
+    throw refused(
+      `${out} is inside the storage directory ${storage.path}, which holds the sessions. ` +
+        "Choose a directory outside it. Nothing was written.",
+    );
   await refuseUnlessEmpty(out);
 
   const review = await storage.store.readReviewDocument(sessionId);

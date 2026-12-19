@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 import {
+  chmodSync,
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -215,6 +217,42 @@ describe("aea export (IMPL §4.10)", () => {
     expect(code).toBe(3);
     expect(err).toContain("is inside the repository");
     expect(tree(h.repo)).toEqual(before);
+  });
+
+  it("refuses an --out inside the storage directory, writing nothing in the session", async () => {
+    const h = await reviewed();
+    const before = tree(sessionDir(h));
+    const { code, err } = await exportTo(h, join(sessionDir(h), "export"));
+    expect(code).toBe(3);
+    expect(err).toContain("is inside the storage directory");
+    expect(tree(sessionDir(h))).toEqual(before);
+  });
+
+  it("refuses when the storage directory is inside the repository, exit 3", async () => {
+    const h = await reviewed();
+    const inside = join(h.repo, ".aea-store");
+    mkdirSync(join(inside, "sessions"), { recursive: true });
+    cpSync(sessionDir(h), join(inside, "sessions", ID), { recursive: true });
+    const { code, err } = await exportTo(h, outDir(), {
+      env: { AI_ENVIRONMENT_ARCHITECT_HOME: inside },
+    });
+    expect(code).toBe(3);
+    expect(err).toContain("is inside the repository");
+  });
+
+  it("stops with exit 1, naming the directory, when a write fails", async () => {
+    const h = await reviewed();
+    const parent = realpathSync(mkdtempSync(join(tmpdir(), "aea-export-ro-")));
+    outs.push(parent);
+    chmodSync(parent, 0o500);
+    try {
+      const out = join(parent, "export");
+      const { code, err } = await exportTo(h, out);
+      expect(code).toBe(1);
+      expect(err).toContain(`The export stopped while writing to ${out}`);
+    } finally {
+      chmodSync(parent, 0o700);
+    }
   });
 
   it("needs --out, exit 2", async () => {

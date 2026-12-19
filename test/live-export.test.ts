@@ -27,6 +27,14 @@ const MACHINE: readonly Forbidden[] = [
   { kind: "user name", value: "dev" },
 ];
 
+/** A container's values: user `node` and home `/root`, and a macOS host name. */
+const CONTAINER: readonly Forbidden[] = [
+  { kind: "home directory", value: "/root" },
+  { kind: "host name", value: "Dev-MacBook-Pro.local" },
+  { kind: "user name", value: "node" },
+  { kind: "user name", value: "root" },
+];
+
 function filesOf(dir: string): Map<string, Uint8Array> {
   const out = new Map<string, Uint8Array>();
   const walk = (at: string): void => {
@@ -53,5 +61,6 @@ describe("the recorded live runs export again (IMPL §4.10)", () => {
       expect(bytes, path).toEqual(recorded.get(path));
     }
     expect(checkExport(out, MACHINE)).toBeUndefined();
+    expect(checkExport(out, CONTAINER)).toBeUndefined();
   });
 });

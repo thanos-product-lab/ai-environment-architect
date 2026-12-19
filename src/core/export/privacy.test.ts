@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SECRET_FIXTURES } from "../../../test/support/secret-fixtures.js";
+import { scanText } from "../context/secrets.js";
 import { checkExport, type Forbidden, nameIn, refusalText } from "./privacy.js";
 
 // The export's checks before anything is written (IMPL §4.10): the secret scan, then the
@@ -88,6 +89,49 @@ describe("the privacy check (IMPL §4.10)", () => {
   });
 });
 
+describe("paths, host names and JSON (IMPL §4.10)", () => {
+  it("matches a path only up to a path boundary", () => {
+    const home: Forbidden[] = [{ kind: "home directory", value: "/Users/dev" }];
+    expect(checkExport(files({ a: "/Users/devon/x" }), home)).toBeUndefined();
+    expect(checkExport(files({ a: "/Users/dev.backup" }), home)).toBeUndefined();
+    for (const text of ["/Users/dev", "/Users/dev/x", '"/Users/dev"', "at /Users/dev: here"])
+      expect(checkExport(files({ a: text }), home), text).toMatchObject({ kind: "home directory" });
+  });
+
+  it("doesn't check a path of one segment, such as a home of /root", () => {
+    const root: Forbidden[] = [{ kind: "home directory", value: "/root" }];
+    expect(checkExport(files({ a: "RUN --mount=type=cache,target=/root/.npm" }), root)).toBe(
+      undefined,
+    );
+  });
+
+  it("checks a host name with and without a trailing .local", () => {
+    const host: Forbidden[] = [{ kind: "host name", value: "Maria-MacBook-Pro.local" }];
+    expect(checkExport(files({ a: "maria@Maria-MacBook-Pro ~ %" }), host)).toMatchObject({
+      kind: "host name",
+    });
+    expect(checkExport(files({ a: "on Maria-MacBook-Pro.local" }), host)).toMatchObject({
+      kind: "host name",
+    });
+  });
+
+  it("scans a JSON file's decoded strings, so an escape can't hide a secret", () => {
+    // Fixtures whose match JSON's escaped quotes break, as in a retained request.
+    const hidden = SECRET_FIXTURES.flatMap((f) => f.matches).filter(
+      (m) => scanText(JSON.stringify({ text: m })) === undefined,
+    );
+    expect(hidden.length).toBeGreaterThan(0);
+    for (const match of hidden) {
+      const json = JSON.stringify({ text: match });
+      expect(checkExport(files({ "0001-analyse.request.json": json }), []), match).toMatchObject({
+        reason: "secret",
+      });
+      // Outside a JSON file, the text is scanned as it stands.
+      expect(checkExport(files({ "review.md": json }), [])).toBeUndefined();
+    }
+  });
+});
+
 describe("the name rule (IMPL §4.10)", () => {
   it("matches a name of 5 or more characters only standing alone", () => {
     expect(nameIn("owner mariak.", "mariak")).toBe(true);
@@ -113,6 +157,18 @@ describe("the name rule (IMPL §4.10)", () => {
     ])
       expect(nameIn(text, "dev"), text).toBe(true);
     expect(nameIn("/home/devon", "dev")).toBe(false);
+  });
+
+  it("doesn't take a package version for an address", () => {
+    for (const text of [
+      "uses: actions/setup-node@v6",
+      "npm i node@20",
+      "pkg/node@latest-x",
+      "a.node@b",
+    ])
+      expect(nameIn(text, "node"), text).toBe(false);
+    for (const text of ["node@buildhost", "ssh node@10.0.0.1x", '"node@host"', "(node@host)"])
+      expect(nameIn(text, "node"), text).toBe(!text.startsWith("ssh node@1"));
   });
 
   it("treats a common account name like a short one", () => {
