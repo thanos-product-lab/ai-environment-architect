@@ -1,5 +1,7 @@
 # Live runs
 
+This is the log of every real run of the tool on a public repository, and what I changed after each one. It's for anyone who wants to see how well the tool works today, with the numbers behind it. There have been five runs: ofetch, kutt and claude-code-action, then kutt twice more, once to test new prompts and once for the demo. The main reason findings get rejected is that they name code their cited lines don't contain (`SUP-001`): on kutt that went from 26% to 21%, against a target of 10%, and I stopped tuning there by a rule I set before the last round. For the results, start with [Round 2 result](#round-2-result) and the [demo run](#ses_93aa35d7-e735-4b2a-afb8-eecbd6d769da--2026-12-19--kutt--demo-run-v011).
+
 The rates of each manual live run (M6 live-run protocol in `docs/MILESTONES.md`), appended by
 `pnpm live-rates` from the run's saved session. The numbers are never edited by hand: fill in
 only the Console fields.

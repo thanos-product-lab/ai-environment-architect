@@ -1,9 +1,11 @@
 # Domain Model
 
+This is the full design of what the tool records and the rules it follows: what a session holds, what counts as evidence, and how a suggestion is reviewed, approved and written. It's for anyone changing the code, or anyone who wants to know exactly why the tool accepts or rejects something. The long list of changes below is history, so skip it on a first read. Start with §1 Purpose and §3 Three distinct decisions, then §6.4 for the evidence rules and §9 to §11 for how suggestions are built, reviewed and applied. How each part is built is in the [Implementation Specification](IMPLEMENTATION_SPEC.md).
+
 **AI Environment Architect · AI Product Studio**  
 **Date:** 18 December 2026  
 **Version:** 0.43 — consolidated specification  
-**Status:** Proposed specification for the first implementation slice. Not implemented code.
+**Status:** Implemented in v0.1.0 (tag v0.1.0, 19 December 2026). Later versions record changes below.
 
 **Supersedes:** the earlier Data Model and Review Decisions v0.1 and Domain Model v0.2 design drafts, which are not kept in this repository. This is the single authoritative domain model.
 

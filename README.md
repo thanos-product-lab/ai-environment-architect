@@ -1,83 +1,74 @@
 # AI Environment Architect
 
-A command-line tool that reads a repository and proposes changes to its root `CLAUDE.md`, the file Claude Code reads for a project's instructions. Each proposal shows the lines it came from or the answer you gave. Nothing is written until you approve the exact file, by its hash.
+I use coding agents every day, and I kept telling them the same things: which command runs the tests, where new code goes, which of the three patterns in this codebase is the one we actually want.
 
-**Status: v0.1.0, December 2026.** The first version works end to end on one repository at a time. It was released before its evaluation ran, so there is no evidence yet that it makes a coding agent need fewer corrections. That is what the evaluation will test. What it gets wrong is listed below and in [Known limitations](docs/KNOWN_LIMITATIONS.md).
+The usual answer is a `CLAUDE.md`, the file Claude Code reads before it starts work. But a good one is harder to write than it looks. Ask a model to write it for you, and you get something that sounds confident and is only partly true.
 
-**See it run:** [a recorded v0.1.1 session on kutt](docs/demo/README.md), from start to the applied `CLAUDE.md`, with its export. About 4 minutes of developer time, $1.16.
+So I built a tool that does the reading for me. It looks through a repository, tells me what it found and where, asks me about the things the code can't answer, and suggests changes I can check line by line. Nothing is written until I approve the exact file.
 
-## Why it exists
+**Status:** v0.1.1, December 2026. It works end to end on one repository at a time. It hasn't been properly evaluated yet, and it still gets things wrong. Both are explained below.
 
-I use coding agents every day, and I kept explaining the same things to them: which command runs the tests, where new code should go, which of the three patterns in the codebase is the one we actually want. Most of that knowledge already exists somewhere in the repository. The rest is in my head.
+**Watch it run:** [a 4-minute narrated session on kutt](https://www.loom.com/share/4e8ccf46355d46ecb7af1a6f53ee382f), or [the recording and its full export](docs/demo/README.md).
 
-Writing it down in a `CLAUDE.md` helps, but it's surprisingly hard to do well. You have to decide what's worth saying, what the agent can figure out on its own, and which "conventions" are really just old code nobody has cleaned up. And once the file exists, it slowly drifts away from the code.
+## How a session works
 
-So I wanted a tool that does the reading for me, tells me what it found and where, asks me about the things it can't know, and then proposes changes I can check line by line.
+1. **Look.** It picks a limited set of files and shows you exactly what will be sent before anything leaves your machine.
+2. **Analyse.** The model reports what it found. Every finding has to point at the lines it came from, and my code checks that it does.
+3. **Ask.** Where the code can't settle something, it asks you. If you skip a question, anything that depends on it waits. It never answers for you.
+4. **Suggest.** It proposes changes to your `CLAUDE.md`, each with its reason and what it's based on.
+5. **Approve.** You accept or reject each suggestion, look at the final file, and approve it by its hash. Only then is it written.
 
-## A session, step by step
+Sometimes the right answer is "no changes". If your `CLAUDE.md` is already accurate, that's a good result.
 
-1. **Inspect.** The tool picks a limited set of files from the repository and shows you exactly what it's about to send before anything leaves your machine. The model then reports what it found, and every finding points to the lines it came from.
-2. **Clarify.** Where the evidence is mixed or missing, it asks you a few questions. If you skip one, it stays open. The tool never answers for you.
-3. **Recommend.** It proposes specific additions, edits and removals to your `CLAUDE.md`, each with the reason and the evidence behind it.
-4. **Review.** You accept or reject each one, then look at the final file and its diff.
-5. **Apply.** It checks that nothing relevant changed since it looked, and writes exactly what you approved. It never commits.
+## An example
 
-A session can also end with no changes. If your current `CLAUDE.md` is already accurate, hearing that is a good result.
+This is a real run on [kutt](https://github.com/thedevs-network/kutt), an open-source URL shortener, at commit `279b491`. kutt has no `CLAUDE.md`.
 
-### A real example
-
-This is a real run on [kutt](https://github.com/thedevs-network/kutt), a URL shortener, at commit `279b491b53bbd01fbae70f603222526962772061`, on 17 December 2026. Its records are in `test/fixtures/live/kutt/ses_9cb95aa2-b69c-423d-a846-20b7a535208b/`. kutt had no `CLAUDE.md`, and its README was its only documentation.
-
-The model proposed four recommendations, and I accepted all four. This is the review screen for the last one. It was rebuilt from the session's records with the CLI's own rendering code, because the run itself was answered on a terminal and its screens weren't saved:
+Early on, the model noticed that the README documents a setting called `OIDC_POMPT`, while the code reads `OIDC_PROMPT`. The tool didn't pick one. It asked me. I said the README had a typo, and that became one of the suggestions:
 
 ```
-REVIEW · step 4 of 5 · session ses_9cb95aa2-b69c-423d-a846-20b7a535208b
-Recommendation 4 of 4 · add · policy · new section Database compatibility
+Recommendation 4 of 6 · add · fact · new section Known documentation errors
 
-  Database code must stay compatible with SQLite, Postgres and MySQL/MariaDB. `server/knex.js` exposes `isPostgres`, `isSQLite`, `isMySQL` and `compatibleILIKE` on the db instance for dialect differences, and `dateToUTC` in `server/utils/utils.js` formats dates for each database.
+  The OIDC prompt variable is `OIDC_PROMPT`, as the code reads it; the README entry `OIDC_POMPT` is a typo.
 
-Why: You decided all three dialects must be supported; the helpers in server/kn…
-Based on: your answer to 'Must database code stay compatible with SQLite,
-          Postgres and MySQL/MariaDB, using helpers like `isSQLite` and
-          `compatibleILIKE`?'
-          observed · server/knex.js
-          observed · server/utils/utils.js
-Full evidence: review.md, recommendation 4
-
-  [a] Accept   [r] Reject   [q] Quit without saving
+Why: The developer confirmed the code's OIDC_PROMPT is correct and the README's…
+Based on: your answer to 'README lists `OIDC_POMPT` but the code reads
+          `OIDC_PROMPT`. Is `OIDC_PROMPT` the intended name, with the README
+          entry a typo?'
+          documented · README.md
+          observed · server/env.js
+          observed · server/passport.js
 ```
 
-It is labelled **policy** because it states a rule for the project. The code only showed that the helpers exist, and that doesn't make supporting all three databases a rule. The rule rests on my answer to a question. A recommendation that only describes what the files show is labelled **fact**. "Why" is cut to one line on screen. The full rationale and every quoted line are in `review.md`.
+"Based on" is the point. You can see where every suggestion came from: here, my answer, the README, and the two code files on the other side of the disagreement.
 
-This is the `CLAUDE.md` it wrote, put together by code from the four accepted recommendations (908 bytes, approved as `sha256:9541af7766b7d280c42ae35aae4320ea276a1cac72fac85c568b0dac9eae7535`):
+The part I care about most is what it throws away. After the analysis, it showed me this:
 
-```markdown
-## Commands
-
-- `npm run dev`: starts the server from `server/server.js` and restarts it on file changes.
-- `npm run start`: starts the server in production mode.
-- `npm run migrate`: applies the latest Knex migrations.
-- `npm run migrate:make`: creates a new Knex migration.
-- `npm run docs:build`: generates the API docs.
-
-## Verifying changes
-
-Verify a change by running `npm run dev` and checking the change manually. For database changes, also run `npx knex migrate:latest` against both SQLite and Postgres.
-
-## Code style
-
-No linter or formatter is used. Match the style of the surrounding code.
-
-## Database compatibility
-
-Database code must stay compatible with SQLite, Postgres and MySQL/MariaDB. `server/knex.js` exposes `isPostgres`, `isSQLite`, `isMySQL` and `compatibleILIKE` on the db instance for dialect differences, and `dateToUTC` in `server/utils/utils.js` formats dates for each database.
+```
+Checked by code: 43 proposed · 31 accepted, 2 relabelled · 12 rejected
+    9  names code the cited lines don't contain (SUP-001)
+    2  claims "all", "every", "only" or "none" from code alone (SUP-003)
+    1  a replacement that failed the checks (REV-001)
 ```
 
-The run was a test on a scratch copy of kutt, not a contribution to it.
+And after the suggestions:
 
-## Quick start
+```
+Checked by code: 8 recommendations proposed · 6 accepted · 2 rejected
+    1  relies on a gap, or states a rule as fact (REC-006)
+    1  a path or command it didn't declare, or declared and didn't use (REF-001)
+  ✗ "Commands" (new section) · REF-001: the checks read "Node.js" as a path, and
+    the recommendation didn't declare it
+  ✗ "Architecture" (new section) · REC-006: …
+```
 
-You need Node 24 (the exact version is in `.node-version`), pnpm through Corepack, and an Anthropic API key. There is no npm package; install from a clone:
+One of those two rejections was right: the "Architecture" suggestion stated a rule as if it were a plain fact. The other was wrong. The checks read "Node.js" as a file name and threw away the Commands section. I'd rather the checks drop something true than let something unchecked through, but it does cost real content, and I've listed it as a known problem.
+
+The whole session cost $1.16 and about four minutes of my time. The file it wrote and every record of the session are in [docs/demo](docs/demo/README.md).
+
+## Try it
+
+You need Node 24 (the exact version is in `.node-version`), pnpm through Corepack, and an Anthropic API key. There's no npm package yet, so install from a clone:
 
 ```sh
 git clone https://github.com/thanos-product-lab/ai-environment-architect.git
@@ -87,123 +78,116 @@ corepack pnpm build
 alias aea="node $PWD/dist/cli/main.js"
 ```
 
-**On macOS, check which `aea` runs.** macOS ships its own `/usr/bin/aea` (Apple Encrypted Archive), which is on the `PATH` already. The alias above takes its place in the terminal where you set it, but not in a new terminal. To keep it, put a shell function in your `~/.zshrc`, with the path to your clone:
+**On a Mac, check which `aea` you're running.** macOS has its own built-in `aea` command (Apple Encrypted Archive). The alias above wins, but only in the terminal where you set it. To keep it, add a function to your `~/.zshrc`:
 
 ```sh
 aea() { node /path/to/ai-environment-architect/dist/cli/main.js "$@"; }
 ```
 
-`type aea` should then say `aea is a shell function` (or `an alias`), not `/usr/bin/aea`. A script doesn't read `~/.zshrc`, so in a script, or without either, run the tool by its full path: `node /path/to/ai-environment-architect/dist/cli/main.js inspect path/to/repo`. `aea --version` prints this tool's version.
+`type aea` should say it's a shell function or an alias, not `/usr/bin/aea`. In a script, use the full `node …/dist/cli/main.js` path.
 
-To see what would be sent for a repository, without a key and without sending anything:
+First, see what it would send, without a key and without sending anything:
 
 ```sh
-aea inspect path/to/repo          # the "What we read" summary
-aea inspect path/to/repo --list   # every file, and why it was or wasn't sent
+aea inspect path/to/repo          # a summary of what would be sent
+aea inspect path/to/repo --list   # every file, and why it was or wasn't included
 ```
 
-Set the key for this terminal only. `read -rs` reads it without showing it or saving it to your shell history:
+Then set your key for this terminal only. `read -rs` keeps it off the screen and out of your shell history:
 
 ```sh
 read -rs ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY
 ```
 
-Then run a session. Each command prints the next one, with the session's ID:
+Run a session. Each command tells you the next one:
 
 ```sh
-aea start path/to/repo --max-cost-usd 5   # the data notice, then what will be sent
-aea continue --session <id>               # analysis: calls 1 and 2, then the questions
-aea answer --session <id>                 # answer on the terminal, or --answers <file>
-aea recommend --session <id>              # the recommendations
-aea review --session <id>                 # accept or reject each, then the file and its hash
+aea start path/to/repo --max-cost-usd 5   # shows what will be sent; nothing is sent yet
+aea continue --session <id>               # the analysis, then the questions
+aea answer --session <id>                 # answer the questions
+aea recommend --session <id>              # the suggestions
+aea review --session <id>                 # accept or reject each, then see the file and its hash
 aea apply --session <id> --approve sha256:<hash>
-aea status --session <id>                 # stage, cost and effort at any point
-aea export --session <id> --out <dir>     # a copy of the session, for review or evaluation
+aea status --session <id>                 # where you are, what it cost, what it checked
 ```
 
-When you're done, remove the key from the terminal:
+When you're done:
 
 ```sh
 unset ANTHROPIC_API_KEY
 ```
 
-`aea export` needs no key and sends nothing. It writes the session's records, the requests and responses sent to the model, the proposed files, `review.md` and a manifest of each call's versions into a new directory. That copy holds repository content, so share it only as the repository's owner would allow. Nothing is written if any file matches the secret scan, or holds this machine's paths, user or host name, git email or API key.
+You can stop at any prompt with `q` and come back later with `aea continue`. `aea delete <id>` removes a session and everything kept with it. Sessions live outside the repository, in `~/.local/share/ai-environment-architect/sessions/` (or under `$XDG_DATA_HOME`, or `$AI_ENVIRONMENT_ARCHITECT_HOME` if you set it).
 
-You can stop at any prompt with `q` and pick up later with `aea continue`. `aea delete <id>` removes a session and everything kept with it. Sessions are stored outside the repository, in `~/.local/share/ai-environment-architect/sessions/` (or under `$XDG_DATA_HOME`, or `$AI_ENVIRONMENT_ARCHITECT_HOME` when set).
-
-**What is sent to Anthropic:** the files `aea start` lists, as excerpts with line numbers, the repository's file tree, and later your answers and the validated findings. That goes to the Claude API, under your key. Dependencies, build output, lockfiles, `.env` files, keys, personal Claude settings and files your `.gitignore` ignores (when git is available to list them) are left out. Files matching known secret patterns are blocked, but pattern matching can't catch every credential. What was sent is kept with the session on your machine.
-
-**What it never does:** run the repository's code, scripts, tests or builds. Commands in the guidance are found in manifests and documentation, never executed. It writes nowhere in the repository except the root `CLAUDE.md`, only through `apply --approve` with the hash of the exact file you reviewed, and never commits, stages or pushes.
+`aea export --session <id> --out <dir>` copies a whole session into a new folder, for review or evaluation. It needs no key and sends nothing. The copy includes repository content, so only share it the way the repository's owner would. It refuses to write anything if a file matches the secret scan, or contains your paths, user name, host name, git email or API key.
 
 `corepack pnpm check` runs the typecheck, lint, tests and build.
 
-## What code checks
+## What it sends, and what it never does
 
-- **The model proposes; code decides what stands.** Findings, questions and recommendations come back as structured output, and code checks each item against what was actually sent. There are 64 rejection rules in 16 families: citations, support, references to paths and commands, duplicates, limits and more. A rejected item is dropped and the rule ID is recorded. It isn't silently fixed.
-- **Code repairs model output in exactly two ways.** `CIT-R01` moves a citation's line range when its quote occurs exactly once, at other lines, in what was sent of that file. `SUP-R01` adds citations when every code token the finding names but doesn't cite occurs exactly once in what was sent of the files it cites; if any token doesn't, the finding is rejected. Both record the original. Apart from those, code only relabels: `GAP-002` marks a gap about a file that wasn't read as not inspected. Quotes, statements and claims are never changed.
-- **The model never supplies what code can establish.** Paths, hashes, excerpts, the evidence basis (documented, observed or existing guidance) and record IDs are all set by code.
-- **An observed pattern never becomes policy on its own.** It needs documentation behind it, or your decision.
-- **Unknowns stay unknown.** Unanswered questions stay open, and missing cost or effort is recorded as unknown, with a reason, never as zero.
-- **You approve exact text.** Accepting a recommendation writes nothing. Code assembles the file from what you accepted, and `apply` needs that file's hash. If anything it depends on changes, the approval no longer applies.
+**What's sent to Anthropic:** the files `aea start` lists (as numbered excerpts), the repository's file tree, and later your answers. It goes to the Claude API under your key. Dependencies, build output, lockfiles, `.env` files, keys, personal Claude settings and anything your `.gitignore` ignores are left out. Files that match known secret patterns are blocked, but no pattern list catches every secret. A copy of what was sent stays with the session on your machine.
+
+**What it never does:** run the repository's code, scripts, tests or builds. Commands in the suggestions are found in manifests and documentation, never executed. It writes nothing in the repository except the root `CLAUDE.md`, and only after you approve that exact file. It never commits, stages or pushes.
+
+## How the checking works
+
+- **The model suggests, and code decides what stands.** Every finding, question and suggestion is checked against what was actually sent. There are 64 checks: whether a quote really appears at the lines it points to, whether a claim says more than its evidence shows, whether a path exists, and so on. Anything that fails is dropped, and you can see why.
+- **Code doesn't quietly fix the model's mistakes.** There are two small exceptions, both about pointing at the right lines. If a quote is at different lines than the model said, and appears only once, the line numbers are corrected. If a finding names something it didn't cite, and that thing appears exactly once in the files it did cite, the citation is added. Both are recorded. The model's words are never changed.
+- **The model doesn't get to supply facts code can check itself.** File paths, quoted text, where evidence came from and record IDs are all filled in by code.
+- **Something seen in the code doesn't become a rule on its own.** It needs documentation behind it, or your answer.
+- **What isn't known stays unknown.** A skipped question stays open. A missing cost is shown as unknown, not zero.
+- **You approve the exact file.** Accepting suggestions writes nothing. Code builds the file from what you accepted, and `apply` needs that file's hash. If anything changes in between, the approval no longer counts.
 
 ## Cost and time
 
-From the kutt run above, the one complete run with v0.1.0's settings:
+On the kutt demo run:
 
-- **Cost: $1.14,** from the tokens the API reported. One call was rejected by the API (HTTP 400) and reported no usage, so the tool shows this as "at least $1.14". The Anthropic Console showed the same 1.14 USD. Before each call the tool shows an upper estimate, from the input size and the most output the call is allowed. Its total for this run was $2.34, about twice the cost.
-- **Your time: about 4 minutes,** measured by the tool while I answered the questions and reviewed the recommendations. It doesn't count reading the findings between steps. That is one run, by the person who built the tool, on one repository. It isn't a measure of how long a session takes in general. Effort is only measured on a terminal: a step answered from a file (`--answers`, `--selections`) records it as unknown.
-
-Waiting for the model isn't included. In this run each completed call took between 14 and 65 seconds.
+- **Cost: $1.16.** Before each call, the tool shows an upper estimate. For this run the estimates added up to $1.99, so they run high on purpose.
+- **Your time: about 4 minutes,** answering questions and reviewing. That's one run, by the person who built the tool, so treat it as an example, not a promise.
+- **Waiting for the model:** about three minutes in total, across four calls.
 
 ## How well it works so far
 
-Before release it ran four times against three public development repositories: [ofetch](https://github.com/unjs/ofetch), [kutt](https://github.com/thedevs-network/kutt) and [claude-code-action](https://github.com/anthropics/claude-code-action). The first round found validation rules that rejected correct findings, and the validator was changed to fix them. The second round changed the prompts and re-ran kutt. The rule for when to stop was set before that round, and it stopped after kutt, because no re-run of the other two could have met the target. The details are in [the live-run log](docs/LIVE_RUNS.md).
+Before release, I ran it on three public repositories: [ofetch](https://github.com/unjs/ofetch), [kutt](https://github.com/thedevs-network/kutt) and [claude-code-action](https://github.com/anthropics/claude-code-action). Then I ran kutt twice more, once to test new prompts and once for the demo.
 
-The validator fails closed: when it can't confirm something, it rejects it. That costs true findings. On kutt, `SUP-001`, the rule that every code token in a finding must appear in the lines it cites, rejected 26% of the items proposed in the first two calls in round 1 (11 of 42, counted under the validator as changed after that round), and 21% (10 of 48) in round 2, against a target of 10%. Most of the round 2 rejections were right: the model wrote a placeholder or a made-up path as if it were code.
+Those runs showed that some of my checks were rejecting true things. "Every 30,000 ms" was read as a sweeping claim. "Type-only imports" tripped the check for the word "only". I fixed these one at a time, re-tested each fix against every saved run, and checked every newly accepted item by hand.
 
-It has not yet been compared with a simpler setup, such as writing `CLAUDE.md` by hand or asking a model to write one directly. Until it is, there's no evidence that the extra checking pays for itself.
+The biggest remaining problem is how often findings get rejected for naming code their cited lines don't contain. On kutt, that went from 26% of suggestions to 21%, against my target of 10%. Before the last round, I wrote down when I would stop tuning: if it stayed above 10%, I'd record it as a limitation instead of tuning until the number looked good. So that's what I did. Most of those rejections are right (the model wrote a placeholder or a made-up path as if it were real code), but some are true findings lost.
 
-## Known limitations
+It hasn't been compared with a simpler setup yet, such as writing `CLAUDE.md` by hand, or asking a model to write one directly. Until it is, there's no evidence that all this checking is worth it. The full history is in [the live-run log](docs/LIVE_RUNS.md).
 
-The eight that matter most when you use it:
+## What it still gets wrong
 
-1. **It drops some true findings.** See above: on kutt, `SUP-001` rejected 21% of the items proposed in the first two calls.
-2. **Some correct statements are rejected.** `SUP-003` rejected three apparently correct statements in the kutt run, and `REF-001` reads a name like "Node.js" in a recommendation as a file path.
-3. **Selected files leave your machine.** The secret scan blocks known patterns only.
-4. **Commands are never run,** so a command in the proposed file is checked against manifests and documentation, not by running it.
-5. **You can't edit a recommendation's wording.** You accept or reject it as written.
-6. **A session can't follow changes to the repository.** If the repository changes, apply refuses or warns, and you start a new session.
-7. **Some settings are fixed in v0.1.0:** 5 questions and 5 expansion requests at most. A session that stops between the first analysis call and the questions can't be resumed.
-8. **It is tested narrowly:** four live runs on three repositories, with one model and one effort setting. Revising or removing an existing block hasn't been tried live: the one run on a repository with a `CLAUDE.md` (claude-code-action) proposed only additions.
+1. **It drops some true findings.** About one in five suggestions in the analysis is rejected.
+2. **Some correct sentences are rejected.** For example, "Node.js" in plain text is read as a file name.
+3. **It can't say "this file uses X but never imports it".** kutt has a file like that, probably a real bug. The tool has noticed it in more than one run, and rejected it every time.
+4. **Your files leave your machine.** The secret scan only catches known patterns.
+5. **Commands are never run,** so a command in the file is checked against manifests and docs, not by trying it.
+6. **You can't edit a suggestion's wording.** You accept or reject it as written.
+7. **It's tested narrowly:** five real runs on three repositories, one model, one setting. Editing an existing `CLAUDE.md` line has never been tried in a real run.
 
-The full list, with where each is recorded: [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md).
+The full list, with where each problem was first recorded: [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md).
 
-## What v0.1.0 covers
+## What it covers, and what's not built yet
 
-- One local repository at a time.
-- One output: the root `CLAUDE.md`, for Claude Code.
-- A standalone TypeScript CLI that uses the Claude API.
-- Read-only inspection. It never runs the repository's scripts.
+v0.1 works on one local repository at a time, writes one file (the root `CLAUDE.md`, for Claude Code), and never runs the repository's code. v0.1.1 only changes what's shown on screen. The settings frozen at v0.1.0 are the same, and they're listed in [docs/V0.1.0_FREEZE.md](docs/V0.1.0_FREEZE.md).
 
-**Not yet:** an export mapped section by section to the evaluation's requirements (`aea export` writes the session itself); editing a recommendation's wording; correcting the effort total by hand; `purge-inputs`, to delete what was sent while keeping the session; marking a finding wrong; adding paths or exclusions, or changing other context settings; refreshing a session after the repository changes; raising the budget or output limit, or skipping a stage, in a stopped session; listing sessions; a `cancel` command; prompt caching; comparing effort settings; declaring and checking what a `revise` keeps from its block. Beyond that: multiple repositories, scoped rule files, skills and commands, other coding agents, checks for guidance that has gone stale, and a review UI. The list is in [Milestones](docs/MILESTONES.md#deferred-past-v010).
+Not built yet: editing a suggestion's wording, refreshing a session when the repository changes, listing sessions, prompt caching, and an npm package. Further out: several repositories at once, rule files for parts of a repository, skills and commands, other coding agents, and a review screen outside the terminal. The full list is in [Milestones](docs/MILESTONES.md#deferred-past-v010).
 
 ## How it will be evaluated
 
-The real question is whether this setup means fewer corrections when you work with a coding agent. That will be tested in a separate evaluation, planned in advance. Its materials were frozen before I started building and live outside this repository, so I can't tune the tool to pass it. What the product has to record for it is in [Evaluation Requirements](docs/product/EVALUATION_REQUIREMENTS.md), and the settings v0.1.0 freezes for it are in [docs/V0.1.0_FREEZE.md](docs/V0.1.0_FREEZE.md).
+The real question is whether this means fewer corrections when you work with a coding agent. That will be tested separately, in an evaluation planned before I started building. Its materials live outside this repository, so I can't tune the tool to pass it. What each session has to record for it is in [Evaluation Requirements](docs/product/EVALUATION_REQUIREMENTS.md).
 
-## Further reading
+## More reading
 
-- [Product Thesis](docs/product/PRODUCT_THESIS.md): the problem, who it's for, and what still needs validating
-- [Domain Model](docs/architecture/DOMAIN_MODEL.md): records, evidence rules, review, approval and apply
-- [Implementation Specification](docs/architecture/IMPLEMENTATION_SPEC.md): context selection, the CLI, model calls and validation, persistence
-- [Evaluation Requirements](docs/product/EVALUATION_REQUIREMENTS.md): what each session must record
-- [ADR 0001](docs/decisions/0001-standalone-typescript-cli.md): why a standalone CLI and not a Claude Code plugin
-- [ADR 0002](docs/decisions/0002-toolchain.md): the toolchain
-- [ADR 0003](docs/decisions/0003-claude-api-sdk.md): calling the Claude API through the official SDK
-- [Live runs](docs/LIVE_RUNS.md): every live run, the calibration rounds and their results
-- [Known limitations](docs/KNOWN_LIMITATIONS.md) and [the v0.1.0 freeze](docs/V0.1.0_FREEZE.md)
-- [Milestones](docs/MILESTONES.md): the build order and what was deferred
+- [Product Thesis](docs/product/PRODUCT_THESIS.md): the problem, who it's for, and what still needs proving
+- [Domain Model](docs/architecture/DOMAIN_MODEL.md): the records, the evidence rules, review and approval
+- [Implementation Specification](docs/architecture/IMPLEMENTATION_SPEC.md): how files are chosen, the CLI, the model calls and the checks
+- [ADR 0001](docs/decisions/0001-standalone-typescript-cli.md): why a standalone CLI, not a Claude Code plugin
+- [ADR 0002](docs/decisions/0002-toolchain.md) and [ADR 0003](docs/decisions/0003-claude-api-sdk.md): the toolchain and the Claude API
+- [Live runs](docs/LIVE_RUNS.md): every real run, and what changed after each
+- [Known limitations](docs/KNOWN_LIMITATIONS.md) and [Milestones](docs/MILESTONES.md)
 
 ## Part of Thanos Product Lab
 
-This is the second project in [Thanos Product Lab](https://github.com/thanos-product-lab), after [Citizenship Workspace](https://github.com/thanos-product-lab/citizenship-workspace). Both are about the same question: how to use AI in software where being wrong matters, without letting its output quietly become the truth.
+This is the second project in [Thanos Product Lab](https://github.com/thanos-product-lab), after [Citizenship Workspace](https://github.com/thanos-product-lab/citizenship-workspace). Both come back to the same question: how do you use AI in software where being wrong matters, without letting its answers quietly become the truth?

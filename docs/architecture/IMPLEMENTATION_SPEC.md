@@ -1,9 +1,11 @@
 # Implementation Specification
 
+This is how the tool is built: how it picks files, what each command shows, how the model is called and checked, and how sessions are saved and exported. It's for anyone changing the code, and it's detailed enough to write tests from. The list of changes below runs for hundreds of lines, so skip to the [Contents](#contents) on a first read. Start with §1.1 Goals and §1.2 Call sequence for the overall flow, then §2.2 Commands for the CLI and §3.1 Principles for how the model's answers are checked. The records and rules this builds on are in the [Domain Model](DOMAIN_MODEL.md).
+
 **AI Environment Architect · AI Product Studio**  
 **Date:** 19 December 2026  
 **Version:** 0.110  
-**Status:** Proposed specification. Sections 1–4 are proposed.
+**Status:** Implemented in v0.1.0 (tag v0.1.0, 19 December 2026). v0.1.1 (tag v0.1.1, 19 December 2026) added the display changes in §2.16. Later versions record changes below.
 
 ### Changes from v0.109
 
