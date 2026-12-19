@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { createClaudeClient } from "../adapters/claude/client.js";
 import { openRepositoryFs } from "../adapters/fs/node-repository-fs.js";
 import { openGitReader } from "../adapters/git/git-reader.js";
+import { readLocalIdentity } from "../adapters/git/local-identity.js";
 import { COMMANDS, runCommand, SESSION_USAGE } from "./commands.js";
 import type { CliDeps } from "./deps.js";
 import { inspect } from "./inspect.js";
@@ -129,6 +130,7 @@ export function processDeps(): CliDeps {
     },
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     productVersion: version(),
+    localIdentity: (root) => readLocalIdentity(root, homedir()),
     signals: process,
   };
 }

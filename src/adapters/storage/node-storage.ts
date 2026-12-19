@@ -148,6 +148,8 @@ export interface NodeStorage {
   ): Promise<LockResult>;
   /** The lock as it stands, for read-only commands: nothing is taken or changed. */
   peekLock(sessionId: string): Promise<LockPeek>;
+  /** The session's `review.md` (IMPL §2.8), if one was written, for the export (§4.10). */
+  readReviewDocument(sessionId: string): Promise<Uint8Array | undefined>;
   /** Removes a lock reported stale, if it is unchanged and still stale. True if removed. */
   removeStaleLock(sessionId: string, seen: LockOwner): Promise<boolean>;
   readNotices(): Promise<Uint8Array | undefined>;
@@ -352,6 +354,9 @@ export function openStorage(directory: string, options: StorageOptions = {}): No
       };
       return { state: "acquired", session };
     },
+
+    readReviewDocument: (sessionId) =>
+      readIfPresent(join(sessionDirectory(sessionId), "review.md")),
 
     async peekLock(sessionId) {
       const bytes = await readIfPresent(join(sessionDirectory(sessionId), "session.lock"));

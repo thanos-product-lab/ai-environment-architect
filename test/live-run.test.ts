@@ -661,8 +661,12 @@ describe("the fixture export (M6 live-run protocol, step 5)", () => {
     ]);
     for (const call of manifest.calls) {
       expect(call.versions).toMatchObject({
-        validator: expect.any(String),
-        detector: expect.any(String),
+        promptVersion: expect.any(String),
+        promptHash: expect.stringMatching(/^sha256:/),
+        schemaVersion: expect.any(String),
+        schemaHash: expect.stringMatching(/^sha256:/),
+        validatorVersion: expect.any(String),
+        detectorVersion: expect.any(String),
         apiVersion: "2026-10-21",
       });
       expect(call).toHaveProperty("counts");

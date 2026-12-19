@@ -2,6 +2,7 @@ import { cpSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { PassThrough } from "node:stream";
+import type { LocalIdentity } from "../../src/adapters/git/local-identity.js";
 import type { ExitSignals, StorageOptions } from "../../src/adapters/storage/node-storage.js";
 import { runCommand } from "../../src/cli/commands.js";
 import type { CliDeps, ModelPorts } from "../../src/cli/deps.js";
@@ -51,6 +52,8 @@ export interface CliHarnessOptions {
   readonly model?: ModelPorts;
   /** The clock, in place of the harness's ticking one, to make time pass between runs. */
   readonly clock?: ReturnType<typeof tickingClock>;
+  /** The machine's names and git email the export checks for; invented by default. */
+  readonly identity?: LocalIdentity;
 }
 
 export interface CliHarness {
@@ -142,6 +145,8 @@ function build(
     model: () => options.model ?? { sender: run.sender, counter: run.counter, models: run.models },
     sleep: run.sleep,
     productVersion: "0.1.0",
+    localIdentity: async () =>
+      options.identity ?? { hostname: "devbox", username: "devuser", gitEmail: undefined },
     ...(options.signals === undefined ? {} : { signals: options.signals }),
   };
   const harness: CliHarness = {

@@ -1,3 +1,4 @@
+import type { LocalIdentity } from "../adapters/git/local-identity.js";
 import type { ExitSignals, StorageOptions } from "../adapters/storage/node-storage.js";
 import type { Clock, IdSource } from "../core/ports.js";
 import type { RunDeps } from "../core/run/analysis.js";
@@ -34,6 +35,8 @@ export interface CliDeps {
   /** Waits before a retry (IMPL §3.6). */
   sleep(ms: number): Promise<void>;
   readonly productVersion: string;
+  /** This machine's host and user names and git email, for the export's privacy check (IMPL §4.10). */
+  localIdentity(root: string): Promise<LocalIdentity>;
   /** The process, for removing the lock on exit and signals; tests leave it out. */
   readonly signals?: ExitSignals;
 }

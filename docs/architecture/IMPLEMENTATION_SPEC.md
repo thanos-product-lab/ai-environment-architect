@@ -7,7 +7,7 @@
 
 ### Changes from v0.107
 
-- **v0.1.0's export is the run export (§4.10, §2.2, §4.8), by the developer's decision of 18 December 2026.** `aea export [--session <id>] --out <dir>` writes the session as the live-run protocol exports it: `session.json` with its root replaced by the repository's name, the retained requests and responses, the content files, `review.md` when there is one, and `manifest.json`, whose calls now give their versions in the form `docs/V0.1.0_FREEZE.md` checks, with the session's generation settings. It reuses the live-run exporter, moved from `scripts/live/export.ts` to `src/core/export/run-export.ts`. It holds repository content, the retained exchanges included, and says so; `--include-excerpts` and `--include-inputs` are gone. The projection mapped to the Evaluation Requirements becomes §4.10.1, deferred past v0.1.0: the session file holds every record it would draw on. The export copies retained responses byte for byte, which §4.8 now allows; nothing is built from them.
+- **v0.1.0's export is the run export (§4.10, §2.2, §4.8), by the developer's decision of 18 December 2026.** `aea export [--session <id>] --out <dir>` writes the session as the live-run protocol exports it: `session.json` with its root replaced by the repository's name, the retained requests and responses, the content files, `review.md` when there is one, with the root in its header line replaced the same way, and `manifest.json`, whose calls now give their versions in the form `docs/V0.1.0_FREEZE.md` checks, with the session's generation settings. It reuses the live-run exporter, moved from `scripts/live/export.ts` to `src/core/export/run-export.ts`. It holds repository content, the retained exchanges included, and says so; `--include-excerpts` and `--include-inputs` are gone. The projection mapped to the Evaluation Requirements becomes §4.10.1, deferred past v0.1.0: the session file holds every record it would draw on. The export copies retained responses byte for byte, which §4.8 now allows; nothing is built from them.
 - **The privacy check (§4.10), for `aea export` and `scripts/live-run.ts`.** To the forbidden values (the repository root, the storage directory, the home directory and the API key) it adds the host name, the user name and git's `user.email`, when set. A hit writes nothing, names the file and the kind of value, never the value, and exits with 3. Paths, the key and the email match exactly. A host or user name matches exactly and only standing alone; one shorter than 5 characters, or a common account name, only in a home path or next to `@`. The export also passes the secret scan (§1.7), as §4.10 already required.
 
 ### Changes from v0.106
@@ -3261,7 +3261,7 @@ session.json                  the session file, with the root replaced by the re
 <seq>-<call>.request.json     each retained request; <seq> is that of the call's `started` revision
 <seq>-<call>.response.json    each retained response, when there is one
 content/sha256-<hex>          every content file the records name
-review.md                     the review document (§2.8), when there is one
+review.md                     the review document (§2.8), when there is one, the root in its header replaced by the name
 manifest.json                 the calls and the settings, below
 ```
 

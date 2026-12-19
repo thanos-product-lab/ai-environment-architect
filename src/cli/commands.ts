@@ -49,6 +49,7 @@ import { answer } from "./answer.js";
 import { apply } from "./apply.js";
 import type { CliDeps } from "./deps.js";
 import { CliStop, EXIT, refused, stopped, usageError } from "./exit.js";
+import { exportSession } from "./export.js";
 import { findingsOverview } from "./findings.js";
 import { cannotSend, gitLine, render, summary } from "./inspect.js";
 import {
@@ -112,6 +113,7 @@ export const COMMANDS = [
   "recommend",
   "review",
   "apply",
+  "export",
   "delete",
 ] as const;
 
@@ -130,6 +132,10 @@ export const SESSION_USAGE = `  aea start <repo> [--model <id>] [--effort <level
       Decide on the recommendations, and propose the file with its hash.
   aea apply --approve <hash> [--session <id>] [--acknowledge <n>]
       Write the proposed file: the only command that writes to the repository.
+  aea export [--session <id>] --out <dir>
+      Copy the session, with what was sent to the model, to a new directory.
+      It holds repository content: share it only as the repository's owner
+      would allow. Needs no key and sends nothing.
   aea delete <session-id>
       Delete a session and everything kept with it, after confirmation.
 `;
@@ -157,6 +163,8 @@ export async function runCommand(args: readonly string[], deps: CliDeps): Promis
         return await review(rest, deps, prompter);
       case "apply":
         return await apply(rest, deps, prompter);
+      case "export":
+        return await exportSession(rest, deps);
       default:
         throw usageError(`Unknown command: ${command ?? "(none)"}.`);
     }
