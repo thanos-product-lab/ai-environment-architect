@@ -1,14 +1,18 @@
-# Evaluation hand-off: v0.1.0
+# Evaluation hand-off: v0.1.0 and v0.1.1
 
 Draft, 19 December 2026. For the evaluation maintainer.
 
-## What v0.1.0 is
+## What v0.1.0 and v0.1.1 are
 
-The `v0.1.0` tag of this repository: a command-line tool, `aea`, that inspects one local repository and proposes changes to its root `CLAUDE.md`, writing only the exact file the developer approves by hash. It was released before the evaluation ran. The settings it freezes (model, effort, API version, prompts and schemas with their hashes, validator, detector and context-selection versions, price table and default limits) are in [V0.1.0_FREEZE.md](V0.1.0_FREEZE.md). The [release notes](RELEASE_NOTES_v0.1.0.md) summarise it.
+Two tags of this repository. `v0.1.0` is commit `193a012`; `v0.1.1` is the later commit that adds this line. Both are a command-line tool, `aea`, that inspects one local repository and proposes changes to its root `CLAUDE.md`, writing only the exact file the developer approves by hash. It was released before the evaluation ran. The settings it freezes (model, effort, API version, prompts and schemas with their hashes, validator, detector and context-selection versions, price table and default limits) are in [V0.1.0_FREEZE.md](V0.1.0_FREEZE.md). The [release notes](RELEASE_NOTES_v0.1.0.md) summarise it.
+
+- **The frozen settings are identical in both versions.** v0.1.1 only changes what the CLI displays: it shows what the checks rejected (IMPL §2.16). It sends the same requests and checks responses the same way.
+- **New sessions should use v0.1.1.**
+- **A session made with either version passes the freeze check.** Its `productVersion` reads `0.1.0` or `0.1.1`.
 
 ## Running a session and exporting it
 
-Build from the tag as the README's quick start describes, set `ANTHROPIC_API_KEY` for one terminal, then:
+Build from the `v0.1.1` tag as the README's quick start describes, set `ANTHROPIC_API_KEY` for one terminal, then:
 
 ```sh
 aea start <repo> --max-cost-usd 5
@@ -34,9 +38,9 @@ The export holds repository content, so share it only as the repository's owner 
 
 The export mapped section by section to the Evaluation Requirements (`export.json`, DM §14 and IMPL §4.10.1) is **not built**: it is deferred past v0.1.0. Read `session.json` instead, which holds every record that mapping would draw on.
 
-## Checking that a session was made with v0.1.0
+## Checking that a session was made with v0.1.0 or v0.1.1
 
-Compare the export's `manifest.json` with the tables in [V0.1.0_FREEZE.md](V0.1.0_FREEZE.md), using the command in its "How to check a build" section. Each call's prompt, schema, validator, detector, API version and price table must match, and `productVersion` should be `0.1.0`, or `0.1.1`, which changes only what the CLI displays and freezes the same settings. To check the build itself, check out the tag, run `corepack pnpm check`, and compare the prompt and schema file hashes.
+Compare the export's `manifest.json` with the tables in [V0.1.0_FREEZE.md](V0.1.0_FREEZE.md), using the command in its "How to check a build" section. Each call's prompt, schema, validator, detector, API version and price table must match, and `productVersion` should be `0.1.0` or `0.1.1`. To check the build itself, check out the tag the session's version names, run `corepack pnpm check`, and compare the prompt and schema file hashes.
 
 ## Known limitations most likely to affect the evaluation
 
