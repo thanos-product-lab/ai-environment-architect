@@ -13,7 +13,9 @@ Everything already recorded elsewhere about what v0.1.0 gets wrong, doesn't chec
 - **`SUP-001` matches a token as a substring,** so `./format.ts` is anchored by an excerpt holding `../format.ts`. ([IMPL §3.9](architecture/IMPLEMENTATION_SPEC.md#39-open-points-for-this-section))
 - **`REC-007` misses some directive language:** a task-list item (`- [ ] Run the tests`), and prose hidden by a stray backtick. ([IMPL §3.9](architecture/IMPLEMENTATION_SPEC.md#39-open-points-for-this-section))
 - **The justfile reader is line-based.** A `name:` inside a multi-line string reads as a recipe, and the word `private` anywhere in an attribute hides a public recipe. ([IMPL §3.9](architecture/IMPLEMENTATION_SPEC.md#39-open-points-for-this-section))
-- **The export's privacy check looks only for this machine's values:** the repository root, storage and home directories, API key, git email, and host and user names. A host or user name shorter than 5 characters, or a common account name, is caught only in a home path or next to `@`. Other people's names and addresses in repository content are exported as they are. ([IMPL §4.10](architecture/IMPLEMENTATION_SPEC.md#410-export))
+- **The export's privacy check looks only for this machine's values:** the repository root, storage and home directories, API key, git email, and host and user names. A host or user name shorter than 5 characters, or a common account name, is caught only in a home path, an address or after `@`, and a home of one segment such as `/root` isn't checked. The key is checked only when it is set, and the README tells you to unset it after a session. Other people's names and addresses in repository content are exported as they are. ([IMPL §4.10](architecture/IMPLEMENTATION_SPEC.md#410-export))
+- **An export holds repository content,** the excerpts sent to the model included, and has no option to leave them out. ([IMPL §4.10](architecture/IMPLEMENTATION_SPEC.md#410-export))
+- **A session with text that matched the secret scan can't be exported,** if that text is still in its records: the export's scan refuses it rather than withholding it. ([IMPL §4.10](architecture/IMPLEMENTATION_SPEC.md#410-export))
 - **The secret scan blocks known patterns only.** It can't catch every secret, and the selected files are sent to the model provider. ([IMPL §1.7](architecture/IMPLEMENTATION_SPEC.md#17-secret-scan); [ADR 0001](decisions/0001-standalone-typescript-cli.md))
 
 ## What it doesn't check
@@ -40,9 +42,6 @@ Everything already recorded elsewhere about what v0.1.0 gets wrong, doesn't chec
 - **A retry for call 2 or call 5 whose every result failed validation.** Analysis goes on with call 1's results; a regeneration's recommendations are withdrawn. ([IMPL §2.15](architecture/IMPLEMENTATION_SPEC.md#215-open-points-for-this-section))
 - **The findings overview's Commands, Structure and Conventions groups.** v0.1.0 prints Findings, Conflicts and Gaps. ([IMPL §2.15](architecture/IMPLEMENTATION_SPEC.md#215-open-points-for-this-section))
 - **Effort from files.** A step answered from an answers or selections file records effort as unknown, so sessions meant to measure effort must be run on a terminal. ([IMPL §2.13](architecture/IMPLEMENTATION_SPEC.md#213-measuring-effort))
-
-- **An export holds repository content,** the excerpts sent to the model included, and has no option to leave them out. ([IMPL §4.10](architecture/IMPLEMENTATION_SPEC.md#410-export))
-- **A session with text that matched the secret scan can't be exported,** if that text is still in its records: the export's scan refuses it rather than withholding it. ([IMPL §4.10](architecture/IMPLEMENTATION_SPEC.md#410-export))
 
 ## Provisional values
 
