@@ -49,3 +49,13 @@ The full list: [docs/KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md).
 ## Frozen settings
 
 v0.1.0 fixes the model (`claude-opus-5-5`) and effort (`medium`), the API version (`2026-10-21`), the released prompts and output schemas with their hashes, the validator (`validate/0.34.0`), the reference detector (`references/1.5.0`), context selection (`context-select/1.11.0`), the price table (`prices/1.0.0`) and the default limits. Each session records them, and `aea export` writes them per call in its manifest. The values, and how to check a build or a session against them: [docs/V0.1.0_FREEZE.md](V0.1.0_FREEZE.md).
+
+## Changes in v0.1.1
+
+A display-only release: it shows what the checks refused, which v0.1.0 recorded but didn't show.
+
+- The end of analysis and `aea recommend` print what code checked: how many items were proposed, accepted and rejected, and how many each rule rejected, with a plain-language label for each rule.
+- `aea recommend` and the review document list each rejected recommendation with its rule and the reason in plain words. The review document says these were never offered for approval.
+- `aea status` gains a Checks line, and lists unresolved items in words, such as "Q-4 skipped: Should pull requests target `develop` or `main`?", instead of record IDs.
+
+The frozen settings are unchanged: the same model, effort, prompts, schemas, validator, detector, context selection and price table as v0.1.0, so a session makes the same calls and is checked the same way. Only `productVersion` reads `0.1.1`.

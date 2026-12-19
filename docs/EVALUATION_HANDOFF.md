@@ -36,7 +36,7 @@ The export mapped section by section to the Evaluation Requirements (`export.jso
 
 ## Checking that a session was made with v0.1.0
 
-Compare the export's `manifest.json` with the tables in [V0.1.0_FREEZE.md](V0.1.0_FREEZE.md), using the command in its "How to check a build" section. Each call's prompt, schema, validator, detector, API version and price table must match, and `productVersion` should be `0.1.0`. To check the build itself, check out the tag, run `corepack pnpm check`, and compare the prompt and schema file hashes.
+Compare the export's `manifest.json` with the tables in [V0.1.0_FREEZE.md](V0.1.0_FREEZE.md), using the command in its "How to check a build" section. Each call's prompt, schema, validator, detector, API version and price table must match, and `productVersion` should be `0.1.0`, or `0.1.1`, which changes only what the CLI displays and freezes the same settings. To check the build itself, check out the tag, run `corepack pnpm check`, and compare the prompt and schema file hashes.
 
 ## Known limitations most likely to affect the evaluation
 
