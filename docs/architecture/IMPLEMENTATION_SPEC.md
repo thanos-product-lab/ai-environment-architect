@@ -1,9 +1,13 @@
 # Implementation Specification
 
 **AI Environment Architect · AI Product Studio**  
-**Date:** 18 December 2026  
-**Version:** 0.108  
+**Date:** 19 December 2026  
+**Version:** 0.109  
 **Status:** Proposed specification. Sections 1–4 are proposed.
+
+### Changes from v0.108
+
+- **What the checks refused is shown (§2.16, §2.2, §2.4, §2.7, §2.8), for v0.1.1, by the developer's request of 19 December 2026.** Display only, derived from the records every session already holds: the end of analysis and `recommend` print a summary of what code checked and rejected, by rule, with a plain-language label for each rule from one table; `recommend` lists each rejected recommendation with its rule and reason; the review document gains "Rejected by the checks", saying these were never offered for approval; `status` gains a `Checks` line and lists the unresolved items in words, never by ID. No validator, prompt, schema or session format changes, and replay is unchanged.
 
 ### Changes from v0.107
 
@@ -1374,7 +1378,7 @@ The command is `aea`, the `bin` of the package `ai-environment-architect`. Promp
 | Command | Purpose |
 |---|---|
 | `aea start <repo> [--model <id>] [--effort <level>] [--max-cost-usd <n>]` | Start a session for the repository at `repo`: start checks, data notice, snapshot and the "What we read" summary (§2.3, §2.4). Nothing is sent |
-| `aea status` | Show stage, status, the next command, unresolved items, cost and effort so far, in the words apply's DONE screen uses (§2.9): cost as "$X", or, when some is unknown, "at least $X" with why, by cause: "(N calls reported no usage)", "(N calls with no price for the model)", "(N calls still running)", joined by "; "; effort as "under a minute" or "about N minutes", "at least" before a lower bound ("at least a few seconds" under a minute), or "not measured (answered from files)". Also a Retention line, saying the requests and responses are kept with the session until `aea delete <id>`, and the unresolved items by ID. Takes no lock and writes nothing |
+| `aea status` | Show stage, status, the next command, unresolved items, cost and effort so far, in the words apply's DONE screen uses (§2.9): cost as "$X", or, when some is unknown, "at least $X" with why, by cause: "(N calls reported no usage)", "(N calls with no price for the model)", "(N calls still running)", joined by "; "; effort as "under a minute" or "about N minutes", "at least" before a lower bound ("at least a few seconds" under a minute), or "not measured (answered from files)". Also a Retention line, saying the requests and responses are kept with the session until `aea delete <id>`, a Checks line, and the unresolved items in words (§2.16). Takes no lock and writes nothing |
 | `aea answer [--answers <file>] [--template] [--correct <question>]` | Answer the questions, or change an answer (§2.6) |
 | `aea recommend` | Run the `recommend` call, or a regeneration that is due (§2.7) |
 | `aea review [--selections <file>] [--template]` | Write the review document, take decisions on the recommendations, and propose the file (§2.7, §2.8) |
@@ -1478,7 +1482,7 @@ To see every file and the reason for each: aea inspect <repo> --list
 - Each row's notes count what was excerpted, sent as an outline alone (§1.6), and not read because the budget ran out (`N not read (budget)`). The agent configuration row names the destination with its block count, or says `no CLAUDE.md yet`.
 - If the destination rule (§1.5) stops the session, the output explains why and what to do, and nothing is sent.
 
-**Analysis.** `continue` at stage `inspect` is the developer's acceptance of the summary: it runs calls 1–3 (§1.2). It first reads the repository again and compares every file with the snapshot's hashes; if one changed, it sends nothing, says so, and exits with 3 (start a new session; refresh within a session is not in v0.1.0, §2.15). If a call stops, the session goes back to `inspect`, `awaiting_user`, and running `continue` again resumes: from call 1 while no call 1 has completed, reusing the known facts already recorded for the snapshot; with the one fresh retry when the last call 1 or call 3 completed with every result rejected (§2.12), and not at all once that retry was sent and rejected everything or didn't complete; at call 3 once a call 3 was sent, with call 1's context rebuilt as recorded; and not at all after call 1 completed but before call 3 was sent, which exits with 1 and asks for a new session (§2.15). Progress shows the current call, elapsed time and cost so far. If the model requests expansion, the output shows what was requested and what was accepted or rejected, then continues: expansion has already been validated against scope, exclusions and budget. It ends with the findings overview (§2.5) and the next command.
+**Analysis.** `continue` at stage `inspect` is the developer's acceptance of the summary: it runs calls 1–3 (§1.2). It first reads the repository again and compares every file with the snapshot's hashes; if one changed, it sends nothing, says so, and exits with 3 (start a new session; refresh within a session is not in v0.1.0, §2.15). If a call stops, the session goes back to `inspect`, `awaiting_user`, and running `continue` again resumes: from call 1 while no call 1 has completed, reusing the known facts already recorded for the snapshot; with the one fresh retry when the last call 1 or call 3 completed with every result rejected (§2.12), and not at all once that retry was sent and rejected everything or didn't complete; at call 3 once a call 3 was sent, with call 1's context rebuilt as recorded; and not at all after call 1 completed but before call 3 was sent, which exits with 1 and asks for a new session (§2.15). Progress shows the current call, elapsed time and cost so far. If the model requests expansion, the output shows what was requested and what was accepted or rejected, then continues: expansion has already been validated against scope, exclusions and budget. It ends with the findings overview (§2.5), the summary of what the checks rejected (§2.16) and the next command.
 
 **Preview without a session.** `aea inspect [path]` runs the same capture and selection and prints the same summary, then exits. It starts no session, so it differs from the output above in three places: the header reads `INSPECT · preview · no session · nothing is sent`, followed by the repository path and the git state (the commit and whether there are uncommitted changes, or why git wasn't used); the heading reads "What would be sent for analysis"; and the closing lines are replaced by `Run with --list to see every file and the reason for each.` and these options:
 
@@ -1609,7 +1613,7 @@ The questions beyond the budget are already `unreached` (§3.3.4).
 
 `recommend` first reads the repository again, as analysis does (§2.4), to rebuild call 1's context (`rebuildRun`); if a file changed since the snapshot, it sends nothing, records nothing, says so, and exits with 3 (a new session; refresh is not in v0.1.0, §2.15). Then, before call 4, it records every question still open as skipped (`skipQuestion`), in the change that moves the session to `running`: a skipped question holds back what depends on it, and the review document lists it as unresolved. Once that change is saved, the skips stand even if call 4 then fails: they are part of what call 4 is sent.
 
-When a correction needs no call (`planRegeneration` returns none), or nothing is due, `recommend` sends nothing, moves the session to stage `review` and says so. It ends with the overview: the current recommendations by section, each with its number (the review's numbering, §2.8), operation and kind, then the held-back topics with what blocks each, and the next command:
+When a correction needs no call (`planRegeneration` returns none), or nothing is due, `recommend` sends nothing, moves the session to stage `review` and says so. It prints what the checks rejected (§2.16), then ends with the overview: the current recommendations by section, each with its number (the review's numbering, §2.8), operation and kind, then the held-back topics with what blocks each, and the next command:
 
 ```text
 RECOMMEND · step 3 of 5 · session ses_01J…
@@ -1617,6 +1621,11 @@ RECOMMEND · step 3 of 5 · session ses_01J…
 Sending the recommendations call…
 The recommendations call finished.  (14s · $0.31 so far)
 Some results couldn't be verified against your repository and were left out: 1.
+
+Checked by code: 3 recommendations proposed · 2 accepted · 1 rejected
+    1  a path that isn't in the repository (REF-002)
+  ✗ "Deployment" (new section) · REF-002: it names a path that isn't in the
+    repository's file list
 
 2 recommendations for CLAUDE.md · 1 add · 1 revise
   Rules
@@ -1731,9 +1740,10 @@ Commands are always labelled **found, not run**. Recommendation wording can't be
    - **Support:** each supporting decision with its statement, and each supporting finding with its statement, its basis label and its cited excerpts, as path and lines followed by the lines. An excerpt whose Evidence records `added` is labelled "added by code (`SUP-R01`)". A corrected range shows the original and corrected lines.
    - **References,** each with its verification label: a path `exists`; a command `found, not run`, with the fact or decision it comes from. For a `revise`, then "Kept from the existing block:" and the paths and commands it keeps undeclared from its target block (§3.3.5): those its content holds undeclared, found as apply finds them ([`DOMAIN_MODEL.md`](DOMAIN_MODEL.md) §11.1), that the target block also holds as tokens. Each has its kind and its label, a path `exists` and a command `found, not run`, with no fact or decision to name. "None." only when there are neither.
 3. **Held back:** the current held-back topics (§4.4.2), each with what blocks it: "waits on question "…" (skipped)", or, for a question never asked, "question "…" was beyond the question budget of 5", naming the session's `questionBudget`, or "question "…" was not asked before the session ended".
-4. **Still unresolved:** the unresolved items (§4.4.2): gaps, unresolved conflicts, and skipped, unreached or open questions, derived from the records, never from a model's held-back entries. An unreached question says why: `Not asked (question budget)` or `Not asked (session ended)`. The counts of unresolved items in §2.9 and §2.10 come from the same list.
-5. **Notes on assembly,** once a file is proposed: an addition whose anchor an accepted `remove` takes, and a section left with only its heading, worded as in §2.7.
-6. **Diff:** the full unified diff from the current `CLAUDE.md` (or an empty file) to the proposed content, with three lines of context, made with jsdiff (ADR 0002). There is none until a file is proposed.
+4. **Rejected by the checks** (§2.16): each rejected recommendation, with its content, rule and reason, then the analysis summary by rule. It says these were never offered for approval.
+5. **Still unresolved:** the unresolved items (§4.4.2): gaps, unresolved conflicts, and skipped, unreached or open questions, derived from the records, never from a model's held-back entries. An unreached question says why: `Not asked (question budget)` or `Not asked (session ended)`. The counts of unresolved items in §2.9 and §2.10 come from the same list.
+6. **Notes on assembly,** once a file is proposed: an addition whose anchor an accepted `remove` takes, and a section left with only its heading, worded as in §2.7.
+7. **Diff:** the full unified diff from the current `CLAUDE.md` (or an empty file) to the proposed content, with three lines of context, made with jsdiff (ADR 0002). There is none until a file is proposed.
 
 The terminal output says where the document is and asks only for decisions by number (§2.7).
 
@@ -1897,6 +1907,7 @@ Every prompt that waits for the developer records an effort interval ([`DOMAIN_M
 - A file-driven step records exactly one interval, closed with `leftAt` unknown, reason `file_input`, saved in one change; active effort is then `unknown`, never zero and never a lower bound. A session whose intervals are only interrupted still loads and still reports a lower bound.
 - A stale lock, by a dead process on this machine or by age on another host, is taken over only after the prompt, and the takeover then records the other process's work as interrupted; a held or unreadable lock is never removed.
 - The review document is written only to the session directory, and its diff is the change from the current destination to the proposed content.
+- What the checks refused (§2.16): the summary's counts add up, proposed being accepted plus rejected, by rule from the failed records, recommendations counted apart from calls 4 and 5's other items, ordered by count then rule ID; the end of analysis and `recommend` print it; `recommend` and the review document list each rejected recommendation with its target, rule and plain reason, aliases replaced by record text; `status` has the Checks line and the unresolved items in words, with no record ID; every rule ID has a label, and the code's table matches this section's; the same lines come from the recorded kutt session.
 - The tool never runs Git commands that change the repository.
 - Interrupted applies show the correct recovery message for each destination state.
 - Every command that runs model calls passes `loadReleasedPrompts()` as the session's prompt set, never the test placeholders, with a test that the built CLI's calls record each call's released `promptVersion` and `promptHash` (§3.7).
@@ -1919,6 +1930,134 @@ Every prompt that waits for the developer records an effort interval ([`DOMAIN_M
 - **Call 5's fresh retry** (open, v0.1.0): when a regeneration part completes with every result rejected, the CLI doesn't send the fresh retry. The completed call ends the correction's being due, and core's regeneration plan isn't rebuilt for a retry of one part. Every failed action has already invalidated its recommendation (§3.3.6), so those recommendations are gone from `review`; correcting the answer again makes a new regeneration due.
 - Seeing a finding's evidence while answering questions: `e` is gone from §2.6, and the review document is first written by `review`.
 - Diff rendering in narrow terminals: the diff is in the review document, not on the terminal.
+
+### 2.16 What the checks refused (v0.1.1)
+
+Rejecting what code can't confirm is the product's core behaviour (§3.5), so the developer sees it. This section is display only. Everything shown is derived from records every session already holds: each model call's `counts` and `validationEvents` (§3.5), and the failed records of §4.4.3. Nothing new is recorded, and no validator, prompt, schema or session format changes, so replay (§3.8.1) is unchanged.
+
+**The summary.** For a set of call purposes, over every completed model call of those purposes (each attempt, a fresh retry included, since each was checked). Every item the item or cross-item stage rejects has a failed record (§4.4.3), a merged duplicate included, with one rule, its `rejectedBy`; a rejected sub-item, such as one dropped citation, is not an item, and isn't counted.
+
+- **Calls 1 and 2** count items: findings, gaps, absence claims, conflicts and revisions alike. *Proposed*, *accepted* and *relabelled* are the sums of the calls' recorded counts; relabelled items are accepted ones, so they are counted among the accepted. *Rejected* is the number of failed records those calls produced, so proposed is accepted plus rejected.
+- **Calls 4 and 5** count recommendations, because their responses also hold held-back topics and regeneration steps, which the recorded counts include. *Proposed* is the number of `recommendation_revision` records those calls produced, *rejected* those of them that failed, and *accepted* the rest. The other items those calls' checks rejected (held-back entries, regeneration steps, a no-change reason) are counted apart: "· N other items rejected".
+- The rule lines count every failed record those calls produced, other items included;
+- a completed call whose proposed count is unknown is never counted as zero: the summary says "at least N proposed", and `status` "of at least N";
+- a call of those purposes that ended failed with `SCHEMA` events proposed nothing that was checked item by item. It adds "· N responses didn't match the expected format" to the summary line.
+
+It is printed as one line, then one line per rule, by count, most first, then by rule ID, bytewise, each with the rule's label from the table below:
+
+```text
+Checked by code: 48 proposed · 33 accepted, 2 relabelled · 15 rejected
+   10  names code the cited lines don't contain (SUP-001)
+    4  claims "all", "every", "only" or "none" from code alone (SUP-003)
+    1  a count or frequency the evidence can't support (SUP-002)
+```
+
+With nothing rejected the line ends "· none rejected", with no rule lines; with nothing relabelled, ", N relabelled" is left out. With no completed call of those purposes there is no summary.
+
+**After analysis.** The end of analysis (§2.4) prints the summary of calls 1 and 2 (`analyse` and `analyse_expansion`) after the findings overview and before "Analysis finished".
+
+**After `recommend`.** Before its overview, `recommend` (§2.7) prints the summary of calls 4 and 5 (`recommend` and `regenerate_recommendations`), which begins "Checked by code: 7 recommendations proposed", then one line for each failed `recommendation_revision` those calls produced, in `seq` order, then the overview:
+
+```text
+  ✗ "Setup and deployment" (new section) · REF-001: the checks read "Node.js"
+    as a path, and the recommendation didn't declare it
+```
+
+The recommendation is the failed record's `proposed`, or, for a regeneration's `revise`, which is recorded as the whole action (§3.3.6), its `revision`. Its target is named as the overview names one (§2.7): a new section by its heading, quoted, with "(new section)"; a block, after a block, or the end of a section, through the call's recorded alias table, as `Rules › item 1`, `after Rules › item 1` or `at the end of Rules`; a block that can't be resolved as "a block of CLAUDE.md". The reason is the item's rejecting event, the one whose `itemKey` is the record's and whose rule is its `rejectedBy`, in plain words: the rewrites below where one applies, otherwise the recorded detail. In either, an alias outside a quoted value is replaced through the same table by what it names: `the finding "…"` with its statement, `your decision "…"`, `the question "…"` with its prompt, `the conflict "…"` with its description, `the recommendation "…"` with its content, each cut at 60 characters with "…", or a block's label. A quoted value, which the model wrote, is never changed. Each line begins with `✗` and names its rule ID, so the symbol is never the only signal (§2.1).
+
+| Rule | Recorded detail | Shown as |
+|---|---|---|
+| `REF-001` | a path or command in the content is not declared: path "X" (or command) | the checks read "X" as a path (or command), and the recommendation didn't declare it |
+| `REF-001` | a path or command in the content is not declared | the content names a path or command the recommendation didn't declare |
+| `REF-001` | a declared reference is not in the content: path "X" (or command) | it declared the path (or command) "X", but its content doesn't contain it |
+| `REF-001` | a declared reference is not in the content | it declared a reference its content doesn't contain |
+| `REF-002` | a path not in the file list | it names a path that isn't in the repository's file list |
+| `REF-003` | the command X is not a known command … | the command X isn't a script of its finding, isn't written in a documentation excerpt, and wasn't stated in your answer |
+| `REF-004` | no evidence of A holds the reference | the evidence of A doesn't contain the reference it supports |
+| `REF-005` | an identifier not in the support | it names something none of its supporting evidence contains |
+| `REC-001` | A is no longer current | A has changed since the recommendation was written |
+| `REC-004` | supported by existing guidance alone | it rests only on what CLAUDE.md already says |
+| `REC-005` | policy without a decision or uncontested documented policy | it states policy without your decision or a documented rule behind it |
+| `REC-006` | A is a gap | it relies on A, which the analysis couldn't establish |
+| `REC-010` | A is an absence claim | it relies on A, an absence claim, which can't support guidance yet |
+
+A stands for the alias, replaced by its text as above. Earlier validator versions wrote some of these details without the value; those take the rows without "X".
+
+**In the review document** (§2.8), a section "Rejected by the checks", after "Held back". It says first that these were checked by code and rejected, so they were never offered for approval. Then each failed recommendation revision of calls 4 and 5, in `seq` order, with its target, operation and kind, its rule with the rule's label, the reason as above, and its proposed content quoted exactly; then, under "Analysis", the summary of calls 1 and 2: its first line, then each rule as a list item, "- 10: names code the cited lines don't contain (SUP-001)". Each rejected recommendation is a heading beginning `✗`, with its rule on the line after. With no recommendation rejected it says "No recommendation was rejected." and still gives the analysis summary; before any analysis call completed it says "No analysis call has completed."
+
+**In `status`** (§2.2):
+
+- a `Checks` line from the two summaries: "analysis items 33 of 48 accepted · recommendations 4 of 7 accepted", each part present once a call of its purposes has completed. "Analysis items", because the analysis proposes gaps, conflicts and absence claims as well as findings;
+- the `Unresolved` list (§4.4.2) in words, one item per line, never by record ID: a gap as "Not established: " and its statement; a conflict as "Conflict: " and its description; a question as `Q-<n>`, its number in the order asked (the number `answer --correct` takes, §2.6), then "skipped", "open", "not asked (question budget)" or "not asked (session ended)", a colon, and its prompt. Long lines wrap at 80 columns. `--json` keeps each item's `kind` and `id`, and adds `text`, the same words, and for a question its `number`; it adds `checks`, with each summary's unit, proposed, accepted, relabelled, rejected and other rejected counts and its rejections by rule, or `null` before its calls.
+
+**Rule labels.** One table, in the code (`src/cli/rule-labels.ts`) and here; a test checks that the two match, and that every rule ID the validator has (§3.5) has a label. A label says what was wrong with the item, in the developer's words:
+
+| Rule | Label |
+|---|---|
+| `SCHEMA` | the response didn't match the expected format |
+| `ALIAS-001` | refers to something that wasn't in the request |
+| `ALIAS-002` | uses the same key for two items |
+| `ALIAS-003` | refers to the wrong kind of item |
+| `LIMIT-001` | a field over its length or size limit |
+| `CIT-001` | cites a file that wasn't sent |
+| `CIT-002` | cites a file that changed after it was read |
+| `CIT-003` | cites lines that weren't sent |
+| `CIT-004` | quotes text the cited lines don't contain |
+| `CIT-005` | quotes text found more than once, so the lines are unclear |
+| `CIT-006` | cites a file sent only as an outline |
+| `CIT-007` | quotes too little text, or only punctuation |
+| `CIT-008` | every citation was rejected |
+| `CIT-R01` | line range moved to where the quote is |
+| `CIT-009` | gives the same citation twice |
+| `CIT-010` | cites more than 40 lines at once |
+| `SUP-001` | names code the cited lines don't contain |
+| `SUP-R01` | citation added by code for a name it found |
+| `SUP-002` | a count or frequency the evidence can't support |
+| `SUP-003` | claims "all", "every", "only" or "none" from code alone |
+| `SUP-004` | a rule with no documented rule behind it |
+| `SUP-005` | a conflict whose sides rest on the same files |
+| `SCOPE-001` | a scope that matches no file |
+| `GAP-001` | a gap about files that aren't in the repository |
+| `GAP-002` | marked not inspected: its files weren't read in full |
+| `ABS-001` | an absence claim the file list doesn't bear out |
+| `ABS-002` | an absence claim about a folder that wasn't fully listed |
+| `ABS-003` | an absence claim with an unusable pattern |
+| `LIMIT-002` | beyond the limit on requests or questions |
+| `EXP-001` | asks to read a file that can't be read |
+| `EXP-002` | a line range that ends before it starts |
+| `EXP-003` | asks only for what was already sent |
+| `EXP-004` | a search pattern that can't be used |
+| `EXP-005` | search text too short or unusable |
+| `CONF-001` | a conflict left with fewer than two sides |
+| `DUP-001` | repeats another finding |
+| `DUP-002` | restates a fact code already found |
+| `DUP-003` | asks the same as another question |
+| `REV-001` | a replacement that failed the checks |
+| `REV-002` | tries to change what code established |
+| `REV-003` | revises the same item twice |
+| `Q-001` | asks about something already documented |
+| `EXP-006` | asks for a large file without line ranges |
+| `REC-001` | relies on something that has changed |
+| `REC-002` | a place in CLAUDE.md that doesn't fit the change |
+| `REC-003` | content that isn't valid in CLAUDE.md |
+| `REC-004` | rests only on what CLAUDE.md already says |
+| `REC-005` | policy without your decision or a documented rule |
+| `REC-006` | relies on a gap, or states a rule as fact |
+| `REC-010` | relies on an absence claim |
+| `REC-007` | stated as fact but worded as an instruction |
+| `REC-008` | relies on an unresolved conflict or unanswered question |
+| `REF-001` | a path or command it didn't declare, or declared and didn't use |
+| `REF-002` | a path that isn't in the repository |
+| `REF-003` | a command that isn't a known script or documented |
+| `REF-004` | a reference its cited evidence doesn't contain |
+| `REF-005` | a name its supporting evidence doesn't contain |
+| `DUP-004` | repeats another recommendation |
+| `HELD-001` | held back by something already resolved |
+| `REC-009` | a no-change reason alongside recommendations |
+| `REGEN-001` | a regeneration that misses or repeats a recommendation |
+| `REGEN-002` | a revision that changes the kind of change |
+| `REGEN-003` | a regeneration step with the wrong fields |
+| `REGEN-004` | a target with the wrong fields |
 
 ---
 
