@@ -1,4 +1,5 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -11,6 +12,7 @@ import {
   regeneratePhase,
 } from "../scripts/live/phases.js";
 import { phaseSetup, withPhase } from "../scripts/live/setup.js";
+import { writeRunDirectory } from "../scripts/live/write-run.js";
 import { DEFAULT_CONTEXT_SETTINGS } from "../src/core/context/tiers.js";
 import { DEFAULT_TOKEN_SETTINGS } from "../src/core/context/token-settings.js";
 import { checkExport } from "../src/core/export/privacy.js";
@@ -703,6 +705,73 @@ describe("the fixture export (M6 live-run protocol, step 5)", () => {
     expect(
       checkExport(out, [{ kind: "API key", value: "Run the tests before pushing." }]),
     ).toMatchObject({ reason: "privacy", kind: "API key" });
+  });
+});
+
+describe("writing the run directory (M6 live-run protocol, step 5; IMPL §4.10)", () => {
+  /** Every file under `dir`, with its bytes as text, to compare before and after. */
+  const contents = (dir: string): Record<string, string> => {
+    const out: Record<string, string> = {};
+    const walk = (at: string): void => {
+      for (const entry of readdirSync(at, { withFileTypes: true })) {
+        const path = join(at, entry.name);
+        if (entry.isDirectory()) walk(path);
+        else out[relative(dir, path)] = readFileSync(path, "utf8");
+      }
+    };
+    walk(dir);
+    return out;
+  };
+
+  it.each([
+    ["a new run directory", false],
+    ["a run directory from an earlier phase", true],
+  ])("refuses with exit 3 and writes nothing to %s", async (_, earlier) => {
+    const { r } = await throughRecommend();
+    const files = await exportRun(await savedFile(r.store), r.store);
+    const parent = mkdtempSync(join(tmpdir(), "aea-run-dir-"));
+    try {
+      const runDir = join(parent, "ses_live");
+      if (earlier) {
+        mkdirSync(runDir);
+        writeFileSync(join(runDir, "setup.json"), '{"phases":[]}\n');
+        writeFileSync(join(runDir, "answers.json"), "{}\n");
+      }
+      const before = earlier ? contents(runDir) : undefined;
+      // A value a retained request holds, standing in for this machine's user name.
+      const result = await writeRunDirectory(
+        files,
+        [{ kind: "user name", value: "pushing" }],
+        runDir,
+      );
+      expect(result).toMatchObject({ ok: false, code: 3 });
+      if (result.ok) return;
+      expect(result.message).toMatch(
+        /^Not exported: \S+ contains the user name\. Nothing was written to /,
+      );
+      expect(result.message).not.toContain("pushing");
+      if (earlier) expect(contents(runDir)).toEqual(before);
+      else expect(readdirSync(parent)).toEqual([]);
+    } finally {
+      rmSync(parent, { recursive: true, force: true });
+    }
+  });
+
+  it("writes every file when both checks pass", async () => {
+    const { r } = await throughRecommend();
+    const files = await exportRun(await savedFile(r.store), r.store);
+    const parent = mkdtempSync(join(tmpdir(), "aea-run-dir-"));
+    try {
+      const runDir = join(parent, "ses_live");
+      expect(
+        await writeRunDirectory(files, [{ kind: "user name", value: "nobody-here" }], runDir),
+      ).toEqual({ ok: true });
+      expect(Object.keys(contents(runDir)).sort(comparePaths)).toEqual(
+        [...files.keys()].sort(comparePaths),
+      );
+    } finally {
+      rmSync(parent, { recursive: true, force: true });
+    }
   });
 });
 

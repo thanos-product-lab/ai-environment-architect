@@ -15,9 +15,9 @@
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
-import { mkdir, readFile, realpath, writeFile } from "node:fs/promises";
+import { readFile, realpath } from "node:fs/promises";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { API_VERSION, createClaudeClient } from "../src/adapters/claude/client.js";
@@ -33,7 +33,7 @@ import {
 import { openStorage, releaseOnExit } from "../src/adapters/storage/node-storage.js";
 import { DEFAULT_CONTEXT_SETTINGS } from "../src/core/context/tiers.js";
 import { DEFAULT_TOKEN_SETTINGS } from "../src/core/context/token-settings.js";
-import { checkExport, type Forbidden, refusalText } from "../src/core/export/privacy.js";
+import type { Forbidden } from "../src/core/export/privacy.js";
 import { exportRun } from "../src/core/export/run-export.js";
 import type { Effort } from "../src/core/request.js";
 import type { RunDeps } from "../src/core/run/analysis.js";
@@ -57,6 +57,7 @@ import {
 } from "./live/phases.js";
 import { phaseSetup, readApiKey, withPhase } from "./live/setup.js";
 import { checkTarget, parseDevelopmentRepositories } from "./live/targets.js";
+import { writeRunDirectory } from "./live/write-run.js";
 
 const PRODUCT = fileURLToPath(new URL("../", import.meta.url));
 const EFFORTS: readonly Effort[] = ["low", "medium", "high", "xhigh", "max"];
@@ -266,20 +267,16 @@ export async function main(argv: readonly string[], env: NodeJS.ProcessEnv): Pro
             "answers.json",
             encode(serialiseAnswers(answersTemplate(sessionId, loaded.file.records))),
           );
-        const refusal = checkExport(files, forbidden);
-        if (refusal !== undefined) {
+        const written = await writeRunDirectory(files, forbidden, runDir);
+        if (!written.ok) {
           process.stderr.write(
             [
-              `Not exported: ${refusalText(refusal)}. Nothing was written to ${runDir}.`,
+              written.message,
               `The session is saved in ${join(storage.path, "sessions", sessionId)}.`,
               "",
             ].join("\n"),
           );
-          return 3;
-        }
-        for (const [path, bytes] of files) {
-          await mkdir(dirname(join(runDir, path)), { recursive: true });
-          await writeFile(join(runDir, path), bytes);
+          return written.code;
         }
       } catch (error) {
         process.stderr.write(
