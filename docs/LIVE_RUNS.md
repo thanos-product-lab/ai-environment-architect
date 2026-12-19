@@ -678,3 +678,63 @@ Other:
   - `r7`, `REF-001`, false: plain-text "Node.js" read as a path. This is the second time on kutt (round 1's `r2`). The candidate from round 1 still applies: a plain-text token is a path only if it contains `/` or exactly names a snapshot entry.
 - **Applied.** Four sections, 908 bytes, in the scratch copy. Q-4 was skipped and Q-6 and Q-7 were unreached, so each blocked topic was held back.
 - **Cost.** $1.14 priced, against a $2.34 estimate (2.1×). The first call 4 send failed on "credit balance too low". The CLI showed only `http_400` (CLI bug list).
+
+## ses_93aa35d7-e735-4b2a-afb8-eecbd6d769da · 2026-12-19 · kutt · demo run (v0.1.1)
+
+- Commit: `279b491b53bbd01fbae70f603222526962772061`
+- Model: `claude-opus-5-5`, effort `medium`
+- Call 2: sent
+- Budget: not reached
+- Expansion round: 2 requests, 2 executed
+
+### Sends
+
+| Seq | Call | Attempt | State | Error | Proposed | Accepted | Corrected | Relabelled | Rejected | Input | Output | Cache read | Cache write | Cost |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 15 | analyse | 1 | completed |  | 35 | 26 | 1 | 2 | 9 | 79241 | 7692 | 0 | 0 | $0.4708 |
+| 85 | analyse_expansion | 1 | completed |  | 8 | 5 | 0 | 0 | 3 | 92959 | 3007 | 0 | 0 | $0.4320 |
+| 98 | generate_questions | 1 | completed |  | 8 | 8 | 0 | 0 | 0 | 10703 | 1448 | 0 | 0 | $0.0718 |
+| 122 | recommend | 1 | completed |  | 12 | 10 | 0 | 0 | 2 | 13921 | 6419 | 0 | 0 | $0.1841 |
+
+### By call
+
+| Call | Sends | Retries | Schema failures | Refusals | Truncated | Truncation rate | Corrected citations |
+|---|---|---|---|---|---|---|---|
+| analyse | 1 | 0 | 0 | 0 | 0 | 0.0% | 0 of 50 |
+| analyse_expansion | 1 | 0 | 0 | 0 | 0 | 0.0% | 0 of 10 |
+| generate_questions | 1 | 0 | 0 | 0 | 0 | 0.0% |  |
+| recommend | 1 | 0 | 0 | 0 | 0 | 0.0% |  |
+
+### Rejections and corrections by rule
+
+| Call | Rule | Rejected | Corrected | Relabelled |
+|---|---|---|---|---|
+| analyse | CIT-004 | 1 | 0 | 0 |
+| analyse | GAP-002 | 0 | 0 | 2 |
+| analyse | SUP-001 | 9 | 0 | 0 |
+| analyse | SUP-R01 | 0 | 1 | 0 |
+| analyse_expansion | REV-001 | 1 | 0 | 0 |
+| analyse_expansion | SUP-003 | 2 | 0 | 0 |
+| recommend | REC-006 | 1 | 0 | 0 |
+| recommend | REF-001 | 1 | 0 | 0 |
+
+### Cost
+
+- Estimated before each send, summed: $1.9873
+- Priced from reported usage, summed: $1.1586
+- Tokens reported, summed: 215390
+- Console spend limit: not recorded for this run
+- Console spend for this run: 1.16 USD
+
+### Across saved runs
+
+- Call 2 ran in 4 of 4 saved sessions where it is known whether it was needed.
+
+### Observations
+
+The demo run of v0.1.1, recorded for [`docs/demo/`](demo/README.md), with the settings in [`V0.1.0_FREEZE.md`](V0.1.0_FREEZE.md). Its export is in `docs/demo/kutt-export/`, not under `test/fixtures/live/`, so it isn't counted in "Across saved runs" above and isn't replayed.
+
+- **`SUP-001`: 9 of 43 items proposed in calls 1–2 (21%)**, the same rate as round 2 (10 of 48).
+- **`REF-001` on plain-text "Node.js", the third time on kutt.** `r1`, the Commands section, was rejected for "The README lists Node.js 20 or above". Round 1's `r2` and round 2's `r7` failed the same way.
+- **The OIDC conflict was found, asked and resolved again.** README's `OIDC_POMPT` against the code's `OIDC_PROMPT`: the answer, that the README is a typo, became a decision, and a recommendation from it was applied.
+- **Cost.** $1.16 priced and in the Console, against a $1.99 estimate (1.7×).
