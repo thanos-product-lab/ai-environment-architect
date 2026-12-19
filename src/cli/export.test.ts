@@ -105,9 +105,9 @@ describe("aea export (IMPL §4.10)", () => {
     for (const call of calls) {
       const base = `${String(call.seq).padStart(4, "0")}-${call.purpose}`;
       expect(files).toContain(`${base}.request.json`);
-      expect(readFileSync(join(out, `${base}.request.json`))).toEqual(
-        readFileSync(join(sessionDir(h), call.retainedInputRef as string)),
-      );
+      const exported = readFileSync(join(out, `${base}.request.json`));
+      const kept = readFileSync(join(sessionDir(h), call.retainedInputRef as string));
+      expect(exported.equals(kept), base).toBe(true);
     }
     expect(files).toContain("session.json");
     expect(files).toContain("manifest.json");

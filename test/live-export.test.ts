@@ -58,7 +58,9 @@ describe("the recorded live runs export again (IMPL §4.10)", () => {
     const out = await exportRun(loaded.file, reader);
     for (const [path, bytes] of out) {
       if (path === "manifest.json") continue;
-      expect(bytes, path).toEqual(recorded.get(path));
+      // Compared as buffers: a deep equality over megabytes of bytes is slow on CI runners.
+      const before = recorded.get(path);
+      expect(before !== undefined && Buffer.from(bytes).equals(before), path).toBe(true);
     }
     expect(checkExport(out, MACHINE)).toBeUndefined();
     expect(checkExport(out, CONTAINER)).toBeUndefined();
