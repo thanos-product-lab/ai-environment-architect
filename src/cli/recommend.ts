@@ -12,6 +12,7 @@ import type { RecordOf, SessionRecord } from "../core/session/records.js";
 import { recommendationsInOrder } from "../core/session/selections-file.js";
 import { latestState, moveTo, type RecommendStep, recommendStep } from "../core/session/stages.js";
 import type { HeldSession } from "../core/session/store.js";
+import { recommendationCheckLines } from "./checks.js";
 import type { CliDeps } from "./deps.js";
 import { EXIT, refused, stopped, usageError } from "./exit.js";
 import { notAsked, wrap } from "./findings.js";
@@ -286,7 +287,13 @@ const OPERATIONS = ["add", "revise", "remove"] as const;
 async function overview(opened: Opened): Promise<string[]> {
   const records = opened.session.records;
   const labels = (await readDestination(opened)).labels;
-  return [...recommendationLines(records, labels), ...heldBackLines(records)];
+  const checks = recommendationCheckLines(records, labels);
+  return [
+    ...checks,
+    ...(checks.length === 0 ? [] : [""]),
+    ...recommendationLines(records, labels),
+    ...heldBackLines(records),
+  ];
 }
 
 export function recommendationLines(records: readonly SessionRecord[], labels: Labels): string[] {

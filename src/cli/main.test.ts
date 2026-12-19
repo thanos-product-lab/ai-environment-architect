@@ -40,7 +40,7 @@ function git(cwd: string, ...args: string[]): void {
 
 describe("arguments", () => {
   it("prints the package version for --version", async () => {
-    expect(await run(["--version"])).toEqual({ code: 0, output: "0.1.0\n", stream: "stdout" });
+    expect(await run(["--version"])).toEqual({ code: 0, output: "0.1.1\n", stream: "stdout" });
   });
 
   it.each([[[]], [["frobnicate"]], [["inspect", "--nope"]], [["inspect", "a", "b"]]])(

@@ -4,6 +4,7 @@ import { keptReferences, snapshotNames } from "../core/session/kept-references.j
 import type { Revised } from "../core/session/log.js";
 import type { RecordOf, SessionRecord } from "../core/session/records.js";
 import { recommendationsInOrder } from "../core/session/selections-file.js";
+import { reviewSection } from "./checks.js";
 import { notAsked } from "./findings.js";
 import { gitLine } from "./inspect.js";
 import type { Labels } from "./labels.js";
@@ -66,6 +67,7 @@ export function reviewDocument(input: DocumentInput): string {
   if (state.heldBack.length === 0) lines.push("Nothing is held back.");
   for (const h of state.heldBack)
     lines.push(`- ${h.topic}: ${heldBy(h.blockedBy, state, records)}`);
+  lines.push("", ...reviewSection(records, input.labels, (text) => fenced(text)));
   lines.push("", "## Still unresolved", "");
   const unresolved = unresolvedItems(records);
   if (unresolved.length === 0) lines.push("Nothing is unresolved.");

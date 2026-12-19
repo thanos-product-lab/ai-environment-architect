@@ -47,10 +47,11 @@ import { HeldSession, SaveRefused } from "../core/session/store.js";
 import { captureSnapshot, DEFAULT_SNAPSHOT_SETTINGS } from "../core/snapshot/snapshot.js";
 import { answer } from "./answer.js";
 import { apply } from "./apply.js";
+import { analysisCheckLines, checksJson, checksLine, unresolvedTexts } from "./checks.js";
 import type { CliDeps } from "./deps.js";
 import { CliStop, EXIT, refused, stopped, usageError } from "./exit.js";
 import { exportSession } from "./export.js";
-import { findingsOverview } from "./findings.js";
+import { findingsOverview, wrap } from "./findings.js";
 import { cannotSend, gitLine, render, summary } from "./inspect.js";
 import {
   allRejectedStop,
@@ -389,6 +390,11 @@ function basename(path: string): string {
   return path.split("/").filter(Boolean).at(-1) ?? path;
 }
 
+/** `lines` after a blank line, or nothing when there are none. */
+function withBlank(lines: readonly string[]): string[] {
+  return lines.length === 0 ? [] : ["", ...lines];
+}
+
 // --- status -----------------------------------------------------------------------------------
 
 const NEXT_COMMAND: Readonly<Record<Step, string | undefined>> = {
@@ -448,7 +454,13 @@ async function status(args: readonly string[], deps: CliDeps) {
           next: next ?? null,
           cost,
           effort,
-          unresolved: unresolved.map((u) => ({ kind: u.kind, id: u.id })),
+          checks: checksJson(records),
+          unresolved: unresolvedTexts(records).map((u) => ({
+            kind: u.item.kind,
+            id: u.item.id,
+            ...(u.number === undefined ? {} : { number: u.number }),
+            text: u.text,
+          })),
           unfinished,
         },
         null,
@@ -471,8 +483,15 @@ async function status(args: readonly string[], deps: CliDeps) {
     "Retention   requests and responses are kept with the session, until",
     `            ${CLI} delete ${sessionId}`,
   ];
+  const checks = checksLine(records);
+  if (checks !== undefined) lines.splice(7, 0, ...wrap("Checks      ", checks));
   if (unresolved.length > 0)
-    lines.push("", `Unresolved  ${unresolved.map((u) => u.id).join(", ")}`);
+    lines.push(
+      "",
+      ...unresolvedTexts(records).flatMap((u, i) =>
+        wrap(i === 0 ? "Unresolved  " : "            ", u.text),
+      ),
+    );
   for (const call of unfinished.calls)
     lines.push(`Model call ${call.modelCallId} is ${call.progress.replace("_", " ")}.`);
   for (const interval of unfinished.intervals)
@@ -645,6 +664,7 @@ async function analysis(opened: Opened, deps: CliDeps): Promise<number> {
     render([
       "",
       ...findingsOverview(session.records),
+      ...withBlank(analysisCheckLines(session.records)),
       "",
       `Analysis finished, with ${open.length} question${open.length === 1 ? "" : "s"} for you.`,
       "",
