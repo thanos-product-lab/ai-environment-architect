@@ -87,6 +87,14 @@ corepack pnpm build
 alias aea="node $PWD/dist/cli/main.js"
 ```
 
+**On macOS, check which `aea` runs.** macOS ships its own `/usr/bin/aea` (Apple Encrypted Archive), which is on the `PATH` already. The alias above takes its place in the terminal where you set it, but not in a new terminal. To keep it, put a shell function in your `~/.zshrc`, with the path to your clone:
+
+```sh
+aea() { node /path/to/ai-environment-architect/dist/cli/main.js "$@"; }
+```
+
+`type aea` should then say `aea is a shell function` (or `an alias`), not `/usr/bin/aea`. A script doesn't read `~/.zshrc`, so in a script, or without either, run the tool by its full path: `node /path/to/ai-environment-architect/dist/cli/main.js inspect path/to/repo`. `aea --version` prints this tool's version.
+
 To see what would be sent for a repository, without a key and without sending anything:
 
 ```sh
