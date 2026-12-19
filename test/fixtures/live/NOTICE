@@ -3,7 +3,9 @@ Recorded live-run fixtures
 The requests and responses under this directory come from manual live runs
 (docs/MILESTONES.md, M6). They contain excerpts of the repositories below, at
 the pinned commits in docs/DEVELOPMENT_REPOSITORIES.md. Each repository's
-excerpts remain under that repository's own licence.
+excerpts remain under that repository's own licence. The demo session in
+docs/demo/ (kutt-export/ and kutt-demo.cast) holds excerpts of kutt, covered
+by kutt's entry below in the same way.
 
 ofetch
   https://github.com/unjs/ofetch

@@ -1,0 +1,25 @@
+## Verifying changes
+
+Verify changes manually: start the app with `npm run dev` and exercise the affected pages or API.
+
+## Database migrations
+
+- Make schema changes with a new migration (create it with `npm run migrate:make`); never edit the models' create-table functions such as `createUserTable`.
+- Migrations live in `server/migrations` and are configured by `knexfile.js`, which serves migrations alone.
+
+## Code style
+
+Match the surrounding code: semicolons, double quotes, 2-space indentation.
+
+## Known documentation errors
+
+The OIDC prompt variable is `OIDC_PROMPT`, as the code reads it; the README entry `OIDC_POMPT` is a typo.
+
+## Configuration
+
+- `JWT_SECRET` must be set in production; the `securekey` default in `server/env.js` applies to development.
+- The `pg-native` and `sqlite3` database clients are not installed by default and must be installed before use; the default `DB_CLIENT` is `better-sqlite3`.
+
+## Views and themes
+
+Keep view file names and the folder structure of `server/views` stable where possible: custom views follow the same naming and structure, so renaming or moving view files can break themes.

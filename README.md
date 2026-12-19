@@ -4,6 +4,8 @@ A command-line tool that reads a repository and proposes changes to its root `CL
 
 **Status: v0.1.0, December 2026.** The first version works end to end on one repository at a time. It was released before its evaluation ran, so there is no evidence yet that it makes a coding agent need fewer corrections. That is what the evaluation will test. What it gets wrong is listed below and in [Known limitations](docs/KNOWN_LIMITATIONS.md).
 
+**See it run:** [a recorded v0.1.1 session on kutt](docs/demo/README.md), from start to the applied `CLAUDE.md`, with its export. About 4 minutes of developer time, $1.16.
+
 ## Why it exists
 
 I use coding agents every day, and I kept explaining the same things to them: which command runs the tests, where new code should go, which of the three patterns in the codebase is the one we actually want. Most of that knowledge already exists somewhere in the repository. The rest is in my head.
