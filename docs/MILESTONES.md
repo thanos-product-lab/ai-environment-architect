@@ -232,9 +232,8 @@ Met: the acceptance test passes both passes on kutt's snapshot, byte for byte, a
   - claims spread across several citations, which support doesn't check file by file (ofetch `f5`, claude-code-action `f4`);
   - a prose clause no cited line supports, which support doesn't check (claude-code-action `f20`);
   - partial duplication of an existing block, which no rule compares (claude-code-action `r5`).
-- [ ] CLI sessions export what `pnpm live-rates` and `pnpm live-replay` read: the retained requests and responses, the manifest, `session.json` with its root replaced and `content/`, in the live-run layout (M6 protocol, step 5). Round 2's re-runs need it. The live-run's `setup.json` and `answers.json` have no CLI equivalent: the setup each call records, and the answers file when one was used, are added if the protocol still needs them.
-- [ ] Session export, mapped to the Evaluation Requirements (DM §14, IMPL §4), with text withheld for a secret match given as hashes, including the value a `REF-001` or `REF-003` detail names (IMPL §4.10), with each rationale's record references shown as labels (IMPL §3.2.6), with retained exchanges only under `--include-inputs`, and saying when they were purged (IMPL §4.8).
-- [x] Check every item of ADR 0001's definition of done. Checked on 18 December 2026: items 1–6 and 8 are met, item 6 with the gap in IMPL §2.15 (no resume between calls 1 and 3); item 7, the export for evaluation, is not met, as the export items above are not built.
+- [x] CLI sessions export what `pnpm live-rates` and `pnpm live-replay` read: the retained requests and responses, the manifest, `session.json` with its root replaced and `content/`, in the live-run layout (M6 protocol, step 5). Round 2's re-runs need it. The live-run's `setup.json` and `answers.json` have no CLI equivalent: the setup each call records, and the answers file when one was used, are added if the protocol still needs them. Done on 18 December 2026 as `aea export [--session <id>] --out <dir>` (IMPL §4.10), with `review.md` and a manifest in the form `docs/V0.1.0_FREEZE.md` checks, after the secret scan and the privacy check, which also guards `pnpm live-run`. It meets ADR 0001's item 7, by the developer's decision of 18 December 2026.
+- [x] Check every item of ADR 0001's definition of done. Checked on 18 December 2026: items 1–6 and 8 are met, item 6 with the gap in IMPL §2.15 (no resume between calls 1 and 3); item 7, the export for evaluation, was not met then, and is met by `aea export` (above).
 - [ ] A recorded demo run on kutt.
 - [x] README: limitations. List everything under "Deferred past v0.1.0", that sessions meant to measure effort must be run interactively (IMPL §2.13), and the `SUP-001` rate and its causes if round 2 misses target 1. The full list is `docs/KNOWN_LIMITATIONS.md`.
 - [ ] Update the README status, and tag `v0.1.0`.
@@ -264,6 +263,10 @@ Added on 16 December 2026, from calibration round 2 (IMPL §3.9):
 - Comparing `effort` settings. Each comparison is a further paid live run; `medium` stays the default.
 - Declaring the tokens a `revise` keeps from its block, with the block as support (IMPL §3.9). In v0.1.0 they stay undeclared and carry no reference: apply still checks kept paths, but a kept command has no verification.
 - Checking a new claim a `revise` makes about a token it keeps (IMPL §3.9). No rule checks it, as none checks claims spread across citations.
+
+Added on 18 December 2026, when `aea export` became the run export (IMPL §4.10):
+
+- The evaluation projection (IMPL §4.10.1, DM §14): `export.json` mapped to the Evaluation Requirements, with text withheld for a secret match given as hashes, including the value a `REF-001` or `REF-003` detail names, each rationale's record references shown as labels (IMPL §3.2.6), excerpts and retained exchanges only by option, and saying when they were purged (IMPL §4.8). `aea export`'s `session.json` holds every record it would draw on.
 
 ## Later (not scheduled)
 
@@ -309,3 +312,4 @@ Maintenance checks for stale paths and commands; scoped rule files; a local web 
 - **16 December 2026:** calibration round 2 is prompts only, and one round: prompt caching and the `effort` comparison are deferred past v0.1.0, and if `SUP-001` still rejects more than 10% of the items proposed in calls 1–2 across the three re-runs, that goes in the README as a known limitation (IMPL v0.106).
 - **17 December 2026:** calibration round 2 stops after kutt, by the developer's decision: the stopping rule already applied, so claude-code-action and ofetch are not re-run. M8's live CLI session requirement is met by kutt's round 2 run, with ofetch and claude-code-action covered by their M6 runs and the replay test. The dogfooding step becomes a recorded demo run on kutt.
 - **18 December 2026:** README rewritten for v0.1.0, with `docs/KNOWN_LIMITATIONS.md` and `docs/V0.1.0_FREEZE.md`; ADR 0001's definition of done checked. The README status is updated; the `v0.1.0` tag is left to the developer.
+- **18 December 2026 (later):** `aea export` built as the run export, with the privacy check, meeting ADR 0001's item 7; the evaluation projection moved to "Deferred past v0.1.0".
