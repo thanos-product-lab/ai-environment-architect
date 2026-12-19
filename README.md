@@ -108,6 +108,7 @@ aea recommend --session <id>              # the recommendations
 aea review --session <id>                 # accept or reject each, then the file and its hash
 aea apply --session <id> --approve sha256:<hash>
 aea status --session <id>                 # stage, cost and effort at any point
+aea export --session <id> --out <dir>     # a copy of the session, for review or evaluation
 ```
 
 When you're done, remove the key from the terminal:
@@ -115,6 +116,8 @@ When you're done, remove the key from the terminal:
 ```sh
 unset ANTHROPIC_API_KEY
 ```
+
+`aea export` needs no key and sends nothing. It writes the session's records, the requests and responses sent to the model, the proposed files, `review.md` and a manifest of each call's versions into a new directory. That copy holds repository content, so share it only as the repository's owner would allow. Nothing is written if any file matches the secret scan, or holds this machine's paths, user or host name, git email or API key.
 
 You can stop at any prompt with `q` and pick up later with `aea continue`. `aea delete <id>` removes a session and everything kept with it. Sessions are stored outside the repository, in `~/.local/share/ai-environment-architect/sessions/` (or under `$XDG_DATA_HOME`, or `$AI_ENVIRONMENT_ARCHITECT_HOME` when set).
 
@@ -172,7 +175,7 @@ The full list, with where each is recorded: [docs/KNOWN_LIMITATIONS.md](docs/KNO
 - A standalone TypeScript CLI that uses the Claude API.
 - Read-only inspection. It never runs the repository's scripts.
 
-**Not yet:** the session export for evaluation; editing a recommendation's wording; correcting the effort total by hand; `purge-inputs`, to delete what was sent while keeping the session; marking a finding wrong; adding paths or exclusions, or changing other context settings; refreshing a session after the repository changes; raising the budget or output limit, or skipping a stage, in a stopped session; listing sessions; a `cancel` command; prompt caching; comparing effort settings; declaring and checking what a `revise` keeps from its block. Beyond that: multiple repositories, scoped rule files, skills and commands, other coding agents, checks for guidance that has gone stale, and a review UI. The list is in [Milestones](docs/MILESTONES.md#deferred-past-v010).
+**Not yet:** an export mapped section by section to the evaluation's requirements (`aea export` writes the session itself); editing a recommendation's wording; correcting the effort total by hand; `purge-inputs`, to delete what was sent while keeping the session; marking a finding wrong; adding paths or exclusions, or changing other context settings; refreshing a session after the repository changes; raising the budget or output limit, or skipping a stage, in a stopped session; listing sessions; a `cancel` command; prompt caching; comparing effort settings; declaring and checking what a `revise` keeps from its block. Beyond that: multiple repositories, scoped rule files, skills and commands, other coding agents, checks for guidance that has gone stale, and a review UI. The list is in [Milestones](docs/MILESTONES.md#deferred-past-v010).
 
 ## How it will be evaluated
 
