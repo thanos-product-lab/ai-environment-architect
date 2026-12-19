@@ -125,6 +125,11 @@ describe("plain details (IMPL §2.16)", () => {
     ],
     ["REC-006", "F-3 is a gap", "it relies on F-3, which the analysis couldn't establish"],
     [
+      "REC-006",
+      "a fact cites the prescriptive finding F-29",
+      "it states a fact, but relies on F-29, which states a rule",
+    ],
+    [
       "REC-010",
       "F-4 is an absence claim",
       "it relies on F-4, an absence claim, which can't support guidance yet",
@@ -202,6 +207,29 @@ describe("kutt round 2, rendered from its records (IMPL §2.16)", () => {
       "    a path, and the recommendation didn't declare it",
     ]);
     for (const line of lines) expect([...line].length).toBeLessThanOrEqual(80);
+  });
+
+  it("names a prescriptive finding once in REC-006's reason, its alias as the finding's text", () => {
+    const records = structuredClone(kutt()).map((r) => {
+      if (r.type === "recommendation_revision" && "rejectedBy" in r && r.itemKey === "r6")
+        return { ...r, rejectedBy: ["REC-006"] };
+      if (r.type === "model_call" && "validationEvents" in r && r.purpose === "recommend")
+        return {
+          ...r,
+          validationEvents: r.validationEvents.map((e) =>
+            e.itemKey === "r6" && e.rule === "REF-004"
+              ? { ...e, rule: "REC-006", detail: "a fact cites the prescriptive finding F-11" }
+              : e,
+          ),
+        };
+      return r;
+    }) as SessionRecord[];
+    const text = recommendationCheckLines(records, NO_BLOCKS).join("\n").replace(/\n +/g, " ");
+    expect(text).toContain(
+      '"Project structure" (new section) · REC-006: it states a fact, but relies on the finding ' +
+        '"`server/server.js` resolves views from `custom/views` before…", which states a rule',
+    );
+    expect(text).not.toMatch(/finding the finding/);
   });
 
   it("writes the review section: never offered, each with content, rule and reason", () => {

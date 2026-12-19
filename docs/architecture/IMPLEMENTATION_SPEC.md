@@ -2,8 +2,12 @@
 
 **AI Environment Architect · AI Product Studio**  
 **Date:** 19 December 2026  
-**Version:** 0.109  
+**Version:** 0.110  
 **Status:** Proposed specification. Sections 1–4 are proposed.
+
+### Changes from v0.109
+
+- **`REC-006`'s second detail has a rewrite (§2.16), by the developer's request of 19 December 2026.** "a fact cites the prescriptive finding A" now reads "it states a fact, but relies on A, which states a rule". Without the row, the alias replacement gave "the prescriptive finding the finding "…"". Display only.
 
 ### Changes from v0.108
 
@@ -1979,6 +1983,7 @@ The recommendation is the failed record's `proposed`, or, for a regeneration's `
 | `REC-004` | supported by existing guidance alone | it rests only on what CLAUDE.md already says |
 | `REC-005` | policy without a decision or uncontested documented policy | it states policy without your decision or a documented rule behind it |
 | `REC-006` | A is a gap | it relies on A, which the analysis couldn't establish |
+| `REC-006` | a fact cites the prescriptive finding A | it states a fact, but relies on A, which states a rule |
 | `REC-010` | A is an absence claim | it relies on A, an absence claim, which can't support guidance yet |
 
 A stands for the alias, replaced by its text as above. Earlier validator versions wrote some of these details without the value; those take the rows without "X".

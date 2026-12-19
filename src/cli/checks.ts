@@ -261,6 +261,11 @@ const REWRITES: readonly (readonly [string, RegExp, (m: RegExpMatchArray) => str
     (m) => `it relies on ${m[1]}, which the analysis couldn't establish`,
   ],
   [
+    "REC-006",
+    /^a fact cites the prescriptive finding ([A-Z]-[1-9][0-9]*)$/,
+    (m) => `it states a fact, but relies on ${m[1]}, which states a rule`,
+  ],
+  [
     "REC-010",
     /^([A-Z]-[1-9][0-9]*) is an absence claim$/,
     (m) => `it relies on ${m[1]}, an absence claim, which can't support guidance yet`,
